@@ -41,8 +41,9 @@ test('every drill can be completed', () => {
 });
 
 test('every tour round can be played to the end, with rival names and the right floor', async () => {
-  const { TOUR, WILD } = await import('../src/tour.ts');
-  for (const [i, r] of [...TOUR, ...WILD].entries()) {
+  const { TOUR, WILD, challenger } = await import('../src/tour.ts');
+  assert.deepEqual(challenger(3, 9), challenger(3, 9)); assert.notDeepEqual(challenger(3, 9), challenger(3, 10));
+  for (const [i, r] of [...TOUR, ...WILD, ...Array.from({ length: 12 }, (_, k) => challenger(k + 1, 5))].entries()) {
     const w = new World({ chars: [['capybara', 'platypus'], r.chars], names: ['', '', ...r.names], styles: [0, 0, ...r.styles], difficulty: r.diff, points: 5, seed: 40 + i, indoor: r.venue === 'gym', wind: r.wind, ball: r.ball });
     assert.equal(w.players[2].c.name, r.names[0]); assert.equal(w.players[0].c.name, 'Capy'); let fives = 0; while (w.phase !== 'over' && w.time < 900) { w.step(); fives += w.events.filter((e) => e.t === 'five').length; w.events.length = 0; }
     assert.equal(w.phase, 'over'); assert.ok(fives > 0, 'winners celebrate together');

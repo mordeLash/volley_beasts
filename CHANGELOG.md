@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.1: King of the Court
+_2026-12-25 01:03_
+
+- A new mode: winner stays on, against an endless line of challengers who get better, with your best run kept
+- Four more medals, 24 in all
+- The release check now also plays this mode
+
 ## v2.0: Every beast its own
 _2026-12-25 00:57_
 
