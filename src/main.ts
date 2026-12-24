@@ -22,7 +22,13 @@ const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem
 loadBinds(opt.binds);
 const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
 const medals = new Medals(opt.medals, opt.wonWith); medals.onWin = (m) => { opt.medals = [...medals.have]; save(); audio.play('special'); ui.medal(m, medals.have.size === STAR ? 'and a new outfit: Superstar' : m.how); };
-const input = new Input(), audio = new Audio(), ui = new UI(document.querySelector('#ui')!, input), view = new View(document.querySelector<HTMLCanvasElement>('#game')!, { shadows: opt.shadows, scale: 1 });
+/** The court needs 3D graphics; without them, say so instead of leaving a blank page. */
+function makeView(): View {
+  try { return new View(document.querySelector<HTMLCanvasElement>('#game')!, { shadows: opt.shadows, scale: 1 }); } catch (e) {
+    document.body.style.background = '#2b6cb0'; document.querySelector('#ui')!.innerHTML = '<div class="scr"><div class="logo">Beach<b>Beasts</b></div><div class="tag" style="max-width:34em;text-align:center;line-height:1.5">This browser could not start 3D graphics (WebGL), which the game needs.<br>Turn on hardware (graphics) acceleration in the browser settings and restart it, or open the game in an up-to-date Chrome, Edge or Firefox.</div></div>'; throw e;
+  }
+}
+const input = new Input(), audio = new Audio(), ui = new UI(document.querySelector('#ui')!, input), view = makeView();
 // Resolution 0 means automatic: it steps down when this computer cannot hold 60 frames a second, and tries stepping back up later.
 let auto = 1, okT = 0, frames = 0, late = 0;
 const setRes = (): void => { view.gl.setPixelRatio(Math.min(devicePixelRatio, 1.25) * (opt.res ? opt.res / 100 : auto)); view.resize(innerWidth, innerHeight); };
@@ -209,7 +215,8 @@ addEventListener('pointerdown', (e) => { audio.unlock(); if (mode === 'title') m
 function lost(): number[] { const on = input.pads().map((g) => g.index); return devs.flatMap((d, k) => (d.kind === 'pad' && !on.includes(d.index) ? [k] : [])); }
 let lostN = 0; const checkPads = (): void => { const n = mode === 'match' ? lost().length : 0; if (mode !== 'match') return; if (n > lostN) pause(); lostN = n; };
 input.onPads = checkPads;
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); audio.sleep(document.hidden); });
+addEventListener('blur', () => { if (mode === 'match' && !capture) pause(); });
 
 if (q.has('venue')) view.setVenue(q.get('venue') as 'beach'); if (q.has('styles')) world.cfg.styles = q.get('styles')!.split(',').map(Number);
 if (q.has('lesson')) training(+q.get('lesson')!); else if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();

@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.4: Good manners
+_2026-12-25 01:24_
+
+- Clicking another window pauses the match, and the sound stops while the page is hidden
+- Computers without 3D graphics get an explanation instead of a blank page
+- The title prompt is easy to read
+- The penguin's icy serves and spikes are named correctly
+
 ## v2.3: Your pace
 _2026-12-25 01:19_
 

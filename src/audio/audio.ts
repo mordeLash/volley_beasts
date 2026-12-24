@@ -28,6 +28,8 @@ export class Audio {
   }
   /** Indoors: no surf, shoes squeak, and everything rings a little. */
   place(v: string): void { this.hall = v === 'gym'; this.night = v === 'night'; const S = SONGS[v]; if (S && S !== this.song) { this.song = S; this.beat = 0; } if (!this.ctx) return; const t = this.ctx.currentTime; this.surf.gain.setTargetAtTime(this.hall ? 0 : 1, t, 0.3); this.wet.gain.setTargetAtTime(this.hall ? 0.42 : 0, t, 0.2); }
+  /** Quiet while the page is out of sight. */
+  sleep(on: boolean): void { if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()); }
   setVol(): void { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.music * 1.15; }
   private n(t: number, dur: number, type: BiquadFilterType, f0: number, f1: number, q: number, vol: number, atk = 0.002, to?: AudioNode): void {
     const c = this.ctx!, s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(to ?? this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.02);

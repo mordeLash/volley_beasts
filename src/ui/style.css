@@ -4,7 +4,7 @@
 .big{font-family:"Lilita One","Segoe UI Black",sans-serif;font-weight:400;letter-spacing:.01em}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:in .28s cubic-bezier(.2,.9,.3,1.2)}@keyframes in{from{opacity:0;transform:translateY(14px)}}
 .logo{font-size:9.2em;line-height:.82;text-align:center;color:#fff;-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .06em 0 var(--ink));transform:rotate(-4deg)}.logo b{display:block;font-weight:400;color:var(--sun);font-size:1.16em;margin-left:.3em}
-.tag{margin-top:1.5em;font-size:1.25em;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 14px #17305c88}.pulse{animation:pu 1.2s infinite ease-in-out}@keyframes pu{50%{transform:scale(1.06)}}
+.tag{margin-top:1.5em;font-size:1.25em;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 14px #17305c88}.go{background:#13284fe0;border-radius:2em;padding:.5em 1.5em .55em;box-shadow:0 .22em 0 #0b1a38;text-shadow:none}.go+.foot{margin-top:1.1em;background:#13284f9c;border-radius:2em;padding:.35em 1.1em .4em;text-shadow:none}.pulse{animation:pu 1.2s infinite ease-in-out}@keyframes pu{50%{transform:scale(1.06)}}
 .menu{display:flex;flex-direction:column;gap:.55em;margin-top:1.8em;min-width:19em}
 .menu.long{font-size:.82em;gap:.36em}.it{display:flex;justify-content:space-between;align-items:center;gap:1.5em;background:#fffdf6;border:.2em solid var(--ink);border-radius:.9em;padding:.42em 1.1em!important;font-size:1.25em!important;box-shadow:0 .22em 0 var(--ink);transition:transform .1s}
 .it.on{background:var(--sun);transform:translateX(.5em) scale(1.045)}.it .v{color:#3b62ab;min-width:7em;text-align:right}.it.on .v{color:var(--ink)}.it.on .v:before{content:"◀ "}.it.on .v:after{content:" ▶"}

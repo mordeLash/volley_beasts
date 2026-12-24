@@ -51,7 +51,7 @@ export class UI {
   fam(): Family { return this.input.family(this.input.last); }
   g(a: keyof (typeof GLYPH)['xbox']): string { return glyph(this.fam(), a); }
 
-  title(): void { this.show('', `<div class="logo big">Beach<b>Beasts</b></div><div class="tag pulse">Press ${this.g('ok')} to play</div><div class="foot">Controller or keyboard. Up to four players.</div>`); }
+  title(): void { this.show('', `<div class="logo big">Beach<b>Beasts</b></div><div class="tag go pulse">Press ${this.g('ok')} to play</div><div class="foot">Controller or keyboard. Up to four players.</div>`); }
 
   // ---- character select: the animals themselves are 3D; these are the cards under them
   select(seats: Seat[], partner: number | null, msg: string, styles: string[]): void {
@@ -148,7 +148,7 @@ export class UI {
   onEvent(e: GameEvent, w: World, view: View): void {
     if (e.t === 'contact') {
       const p = w.players[e.player], up = { x: e.p.x, y: e.p.y + 0.3, z: e.p.z };
-      if (e.special) this.pop(view, up, (p.c.id === 'penguin' && e.kind !== 'dig' ? 'Icy Spike' : p.c.special) + '!', 'sp');
+      if (e.special) this.pop(view, up, (p.c.id !== 'penguin' || e.kind === 'dig' ? p.c.special : e.kind === 'spike' ? 'Icy Spike' : e.kind === 'serve' ? 'Icy Serve' : 'Ice Cold') + '!', 'sp');
       else if (p.human >= 0) { const late = e.kind === 'serve'; this.pop(view, up, e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank', e.grade); }
       if (e.note) this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, e.note === 'pancake' ? 'Pancake!' : 'Perfect play!', 'sp');
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');

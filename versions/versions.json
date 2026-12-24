@@ -287,5 +287,17 @@
    "King of the Court can no longer be restarted from the pause menu to save a streak",
    "The film ends with a highlight reel from the finished game"
   ]
+ },
+ {
+  "v": "v2.4",
+  "title": "Good manners",
+  "at": "2026-12-25 01:24",
+  "loc": 3997,
+  "notes": [
+   "Clicking another window pauses the match, and the sound stops while the page is hidden",
+   "Computers without 3D graphics get an explanation instead of a blank page",
+   "The title prompt is easy to read",
+   "The penguin's icy serves and spikes are named correctly"
+  ]
  }
 ]
