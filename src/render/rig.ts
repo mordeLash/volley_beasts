@@ -48,7 +48,9 @@ export class Rig {
   root = new THREE.Group(); look: Look; private body = new THREE.Group(); private head = new THREE.Group(); private hands: THREE.Object3D[] = []; private feet: THREE.Object3D[] = [];
   private limbs: Tubes; private legs: Tubes; private sleeves: Tubes | null = null; private eyes: THREE.Mesh; private shut: THREE.Mesh; private mouth: THREE.Mesh; private fierce: THREE.Mesh; private worry: THREE.Mesh; mats: THREE.ShaderMaterial[] = [];
   private s = { y: 0, pitch: 0, roll: 0, twist: 0, hy: 0, hp: 0, mouth: 0, squash: 0, sv: 0, tail: 0, tv: 0 }; private hl = V(0.3, 0.8, -0.2); private hr = V(0.3, 0.8, 0.2); private fl = V(0, 0, -0.15); private fr = V(0, 0, 0.15);
-  private phase = 0; private t = Math.random() * 9; private blink = 2; private prevYaw = 0; H: number; reach: number;
+  private phase = 0; private t = Math.random() * 9; private blink = 2; private prevYaw = 0; H: number; reach: number; /** Set on the winner who lifts the trophy. */ cup = false;
+  /** Where the two hands meet, in the world. */
+  grip(): THREE.Vector3 { this.root.updateMatrixWorld(); return this.root.localToWorld(this.hl.clone().add(this.hr).multiplyScalar(0.5)); }
 
   constructor(id: Player['c']['id'], H: number, reach: number, fit: Outfit = {}) {
     this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), kit = fit.indoor ? jerseyFor(id, fit.team ?? 0, fit.name ?? '') : null, pat = toon({ map: kit ? kit.shorts : shortsFor(id, fit.style ?? 0) }), hat = hatFor(id, fit.style ?? 0); this.mats = [m, pat];
@@ -119,6 +121,7 @@ export class Rig {
       if (p.mood > 0) {
         const k = t * 8.5 + p.id * 1.7, j = Math.max(0, Math.sin(k)); this.root.position.y += j * 0.24; q.shut = 1; q.mouth = 1; q.pitch = -0.06; q.y = 0; q.fl.y = q.fr.y = j * 0.06; q.fl.z *= 1.15; q.fr.z *= 1.15;
         const v = p.id % 2; q.hl.set(0.1, R * (0.9 + 0.08 * j), -0.3 * H * 0.8); q.hr.set(0.1, v ? 0.52 * H : R * (0.9 + 0.08 * j), v ? 0.22 * H : 0.3 * H * 0.8); q.roll = Math.sin(k * 0.5) * 0.12; q.rate = 18;
+        if (this.cup) { this.root.position.y -= j * 0.16; const up = R * (0.86 + 0.06 * j); q.hl.set(0.14, up, -0.15); q.hr.set(0.14, up, 0.15); q.roll = Math.sin(t * 2.6) * 0.1; q.pitch = -0.12; }
       } else { q.pitch = 0.42; q.y = -0.03; q.hl.set(0.12, 0.28 * H, -0.17 * H); q.hr.set(0.12, 0.28 * H, 0.17 * H); q.hp = -0.55; q.shut = Math.sin(t * 1.3 + p.id) > 0 ? 1 : 0; }
     }
     const mt = w.players[p.id ^ 1], dm = Math.hypot(mt.p.x - p.p.x, mt.p.z - p.p.z); if (w.phase === 'point' && p.mood > 0 && p.state === 'ground' && w.pt > 0.45 && dm < 1.7) {

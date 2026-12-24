@@ -33,7 +33,7 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
 ### Two cups
-The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions.
+The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions. Win a cup and you get to lift it.
 
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.

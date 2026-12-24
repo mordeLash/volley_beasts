@@ -10,6 +10,7 @@ import { Lamp, Net, type VenueId } from './stage.ts';
 import { Fx } from './fx.ts';
 import { Crowd, Prints } from './crowd.ts';
 import { Rig } from './rig.ts';
+import { Trophy } from './trophy.ts';
 import { canvasTex, ink, INKS, paint, toon } from './toon.ts';
 
 export type CamMode = 'line' | 'replay' | 'match' | 'title' | 'select' | 'win';
@@ -26,7 +27,7 @@ export class View {
 
   constructor(canvas: HTMLCanvasElement, opts: { shadows: boolean; scale: number }) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.setPixelRatio(opts.scale); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
-    const S = this.scene; this.lamp = new Lamp(opts.shadows); S.add(this.beach.root, this.net.root, this.lamp.root, this.fx.root, this.crowd.root);
+    const S = this.scene; this.lamp = new Lamp(opts.shadows); S.add(this.cup.root, this.beach.root, this.net.root, this.lamp.root, this.fx.root, this.crowd.root);
     this.prints = new Prints(canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(150,112,64,.95)'); g.addColorStop(0.62, 'rgba(176,136,84,.7)'); g.addColorStop(0.8, 'rgba(255,248,226,.75)'); g.addColorStop(1, 'rgba(255,248,226,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); })); S.add(this.prints.mesh);
     const tex = canvasTex(256, 128, (c, w, h) => { const im = c.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const la = (0.5 - j / h) * Math.PI, lo = (i / w) * Math.PI * 2, x = Math.cos(la) * Math.cos(lo), y = Math.sin(la), z = Math.cos(la) * Math.sin(lo), u = Math.atan2(z, x) * 3 + Math.sin(y * 2.6) * 2.4, s = Math.sin(u), e = Math.abs(s), o = (j * w + i) * 4, k = e < 0.09 ? [32, 44, 98] : s > 0 ? (Math.abs(y) > 0.86 ? [255, 255, 255] : [255, 207, 38]) : Math.sin(u * 0.5) > 0 ? [38, 92, 214] : [250, 250, 255]; im.data.set([...k, 255], o); } c.putImageData(im, 0, 0); });
     this.skins = { match: tex, beach: skin((x, y, _z, lo) => (Math.abs(y) > 0.93 ? [255, 255, 255] : ([[255, 93, 108], [255, 255, 255], [255, 207, 51], [255, 255, 255], [47, 125, 245], [255, 255, 255]] as Rgb[])[Math.floor((lo / 6.2832) * 6) % 6])), coconut: skin((x, y, z) => { const n = Math.sin(y * 42 + Math.sin(x * 9) * 2 + z * 5) * 0.5 + 0.5; if (y > 0.55 && [0, 2.1, 4.2].some((a) => Math.hypot(x - Math.cos(a) * 0.36, z - Math.sin(a) * 0.36) < 0.15)) return [52, 30, 18]; return [118 + n * 34, 76 + n * 26, 44 + n * 18]; }) };
@@ -59,6 +60,7 @@ export class View {
     this.wear(w.cfg.ball ?? 'match'); const pen = BALL.r - B.side * B.p.x, inNet = Math.abs(B.p.x) < 0.7 && B.p.y < COURT.netH && B.p.y > COURT.netBottom && pen > 0 && Math.abs(B.p.z) < COURT.postZ; if (this.venue === 'gym') this.gym!.update(dt); else this.beach.update(dt); this.net.update(dt, B.p, inNet ? -B.side * pen : 0);
     this.crowd.root.visible = !sel; if (!sel) this.crowd.update(dt, B.p, clamp(w.rally / 12, 0, 1)); this.stageG.visible = sel; this.net.root.visible = !sel; w.players.forEach((p, i) => { this.rigs[i].root.visible = !sel; if (!sel) { this.rigs[i].update(p, w, a, dt); this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt, Math.atan2(p.v.z, p.v.x)); if (p.state === 'dive' && p.st > 0.16) { this.slide += dt; if (this.slide > 0.03) { this.slide = 0; this.prints.add(p.p.x, p.p.z, p.yaw, 0.7, 0.62); } } } });
     if (sel) this.stage.forEach((r, i) => { this.hot[i] += ((this.picks.some((k) => k === i) ? 1 : 0) - this.hot[i]) * damp(12, dt); r.idle(dt, this.hot[i] > 0.5 ? 1 : 0, Math.PI / 2 + (1.5 - i) * -0.1); r.root.scale.setScalar(1 + this.hot[i] * 0.08); });
+    { const h = w.winner === 1 ? 2 : 0, on = !sel && w.phase === 'over' && this.trophy > 0, r = this.rigs[h]; this.rigs.forEach((q, i) => { q.cup = on && i === h; }); if (on) { const g = r.grip(); g.y -= 0.03; this.cup.show(this.trophy, g, r.root.rotation.y, Math.sin(t * 2.6) * 0.08); } else this.cup.show(0); }
     // Ball: spins with its real spin, stretches with speed
     const sp = Math.hypot(B.v.x, B.v.y, B.v.z), wl = Math.hypot(B.w.x, B.w.y, B.w.z); if (wl > 0.01 && B.live) { this.spinQ.setFromAxisAngle(new THREE.Vector3(B.w.x / wl, B.w.y / wl, B.w.z / wl), wl * dt); this.ball.quaternion.premultiply(this.spinQ); }
     this.squash *= Math.exp(-14 * dt); for (const m of [this.ball, this.ballO]) { m.visible = !sel; m.position.set(b.x, b.y, b.z); m.scale.setScalar(1 + this.squash); } this.ballO.quaternion.copy(this.ball.quaternion);
@@ -106,12 +108,12 @@ export class View {
     else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.42, 0); pos.set(0, 1.75, 12.6 * wide); }
-    else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; const side = A >= 1.4; at.set((p.x + q.x) / 2 + (side ? 1.55 : 0), side ? 1.02 : 1.25, (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 1.8, 1.8, at.z + (side ? 7.4 : 8) * wide); k = damp(2.4, dt); }
+    else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; const side = A >= 1.4; at.set((p.x + q.x) / 2 + (side ? 1.55 : 0), (side ? 1.02 : 1.25) + (this.trophy ? 0.42 : 0), (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 1.8, 1.8, at.z + ((side ? 7.4 : 8) + (this.trophy ? 1.5 : 0)) * wide); k = damp(2.4, dt); }
     if (this.cutNext) { k = 1; this.cutNext = false; } this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
   }
   /** Where a close ball came down, for the line camera. */
   spot = { x: 0, z: 0 }; lineT = 0;
-  replaySide = 1; cutNext = false; party = 0; private pop = 0;
+  replaySide = 1; cutNext = false; party = 0; /** Which cup the winners lift: 0 none, 1 Beach Tour, 2 Wild Cup. */ trophy = 0; private cup = new Trophy(); private pop = 0;
   /** Confetti for as long as party lasts. */
   private rocket = 0.4; onRocket: () => void = () => {};
   private confetti(dt: number): void { this.party -= dt; this.pop -= dt;

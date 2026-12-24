@@ -15,7 +15,7 @@ export interface Level { react: number; jit: number; iq: number; block: number; 
 const LEVELS: Record<Difficulty, Level> = {
   easy: { react: 0.42, jit: 0.1, iq: 0.18, block: 0.22, pace: 0.8, dump: 0.03 },
   normal: { react: 0.27, jit: 0.064, iq: 0.46, block: 0.46, pace: 0.9, dump: 0.07 },
-  hard: { react: 0.21, jit: 0.043, iq: 0.7, block: 0.7, pace: 1, dump: 0.12 },
+  hard: { react: 0.235, jit: 0.052, iq: 0.58, block: 0.58, pace: 0.95, dump: 0.1 },
   pro: { react: 0.12, jit: 0.016, iq: 1, block: 1, pace: 1, dump: 0.16 },
 };
 type Shot = 'hit' | 'touch' | 'dive';

@@ -197,5 +197,16 @@
    "Fixed: after a mistimed jump serve the server could sink into the sand for the rest of the rally",
    "New monkey test: random button mashing through hundreds of matches, every menu, both cups and all four courts"
   ]
+ },
+ {
+  "v": "v1.6",
+  "title": "Trophies",
+  "at": "2026-12-25 00:28",
+  "loc": 3691,
+  "notes": [
+   "The winners of a cup lift it: gold for the Beach Tour, half a coconut on a gold stem for the Wild Cup",
+   "Hard now sits between Normal and Pro instead of being as tough as Pro",
+   "Match setup leaves out choices that do nothing when more people join"
+  ]
  }
 ]

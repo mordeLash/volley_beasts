@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.6: Trophies
+_2026-12-25 00:28_
+
+- The winners of a cup lift it: gold for the Beach Tour, half a coconut on a gold stem for the Wild Cup
+- Hard now sits between Normal and Pro instead of being as tough as Pro
+- Match setup leaves out choices that do nothing when more people join
+
 ## v1.5.1: Monkey tested
 _2026-12-25 00:21_
 
