@@ -136,5 +136,12 @@
    "dur": 3.2,
    "js": "__cap.medals.give('dump')"
   }
+ ],
+ "v1.8": [
+  {
+   "query": "demo=1&seed=21",
+   "skip": 0.8,
+   "dur": 4.5
+  }
  ]
 }

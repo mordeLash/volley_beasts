@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.8: Serves that matter
+_2026-12-25 00:44_
+
+- Jump serves are now the big gamble: harder to pass, more likely to miss, and a bad pass flies off the arms
+- Good timing cuts through most of a serve's difficulty
+- Quick sets beat the block, and the computer uses them
+- Normal eased a little to match
+
 ## v1.7: Medals
 _2026-12-25 00:37_
 

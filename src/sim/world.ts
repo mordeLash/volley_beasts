@@ -313,7 +313,7 @@ export class World {
     const held = p.it, tq = held <= 0.2 ? 1 : held < 0.38 ? 0.86 : 0.68;
     let q = clamp(0.2 + 0.62 * pos + 0.28 * tq, 0, 1);
     const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
-    b.float = 0; let kind: Intent = k;
+    const floats = b.float > 0; b.float = 0; let kind: Intent = k;
     const heavy = this.heavy; this.heavy = 0;
     if (fresh) this.chain = 0; let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.21 && !special ? 'pancake' : undefined;
     const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
@@ -326,10 +326,14 @@ export class World {
       const skill = setting ? c.set : k === 'dig' ? c.dig * 0.92 : (c.dig + c.control) / 2;
       const hot = clamp((inSpeed - (setting ? 8 : 10)) / (setting ? 9 : 14), 0, 1);
       q *= 1 - hot * (setting ? 0.75 : 0.95 - 0.72 * c.dig);
+      // A served ball with pace on it, or one that wobbles, is hard to pass cleanly. Good timing cuts through most of that.
+      if (fresh && this.lastKind === 'serve' && !setting) q *= 1 - (clamp((inSpeed - 10) / 8, 0, 1) * (0.5 - 0.3 * c.dig) + (floats ? 0.14 * (1 - 0.5 * c.control) : 0)) * lerp(1, 0.3, clamp((q - 0.78) / 0.12, 0, 1));
       if (heavy) q *= 0.45;
       if (special && k !== 'dig') { q = 1; this.spend(p); this.emit({ t: 'timeSlow' }); }
       if (special && k === 'dig') q = Math.max(q, 0.9);
-      const err = (1 - q) * (2.5 - 1.1 * skill) + 0.12;
+      let err = (1 - q) * (2.5 - 1.1 * skill) + 0.12, shank = false;
+      // A hard serve met badly comes off the arms at any angle.
+      if (fresh && this.lastKind === 'serve' && !setting && !special && r.next() < clamp((0.8 - q) * 1.2, 0, 0.5) * (p.human >= 0 && this.cfg.assist ? 0.5 : 1)) { err = err * 1.6 + 1.2; q = Math.min(q, 0.3); shank = true; }
       if (third || (fresh && fwd > 0.75 && k !== 'dig' && p.human >= 0)) {
         // Over the net: a high, deep free ball unless aimed short.
         const t = over(5.2 + fwd * 2, a.z * 3.4, err * 0.8);
@@ -344,7 +348,7 @@ export class World {
         // First ball: up to the setting spot, high enough to run under.
         const z = clamp(Math.abs(a.z) > 0.25 ? a.z * 3 : this.mate(p).p.z * 0.55, -3.2, 3.2), e2 = err * 1.25;
         const dep = clamp(1.7 + (fwd < -0.3 ? 1.6 : 0) + (1 - q) * 1.4 + r.gauss() * e2, -1.4, 8.6);
-        v = solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
+        v = shank ? solveArc(b.p, v3(s * dep, 0.8, z + r.gauss() * e2), b.p.y + 0.7 + r.next() * 1.8) : solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
       }
       if (fresh && inSpeed > 13) { p.stats.digs++; this.gain(p, 14); }
       if (heavy && !special) { p.go('stun'); p.v.x = s * 3.4; this.emit({ t: 'stun', player: p.id, p: copy(p.p) }); }
@@ -443,14 +447,14 @@ export class World {
   private serveHit(p: Player, err: number, win: number): void {
     const b = this.ball, c = p.c, s = p.side, r = this.rng, kind = p.serve!.kind, a = p.aim(), fwd = a.x * -s;
     const q = 1 - Math.pow(Math.abs(err) / win, 1.4), late = Math.max(0, err) / win, early = Math.max(0, -err) / win;
-    const miss = (1 - q) * 1.1 + 0.16 * (1.4 - c.control), special = p.inp.special && p.hype >= 100;
+    const top = kind === 'jump', miss = (1 - q) * (top ? 1.5 : 1.1) + 0.16 * (1.4 - c.control) + (top ? 0.3 : kind === 'under' ? 0 : 0.08), special = p.inp.special && p.hype >= 100;
     // Early contact sails long, late contact drags it towards the tape.
     const t = v3(-s * clamp(5.7 + (fwd > 0 ? fwd * 1.9 : fwd * 2.2) + early * early * 2.2 + r.gauss() * miss * 0.7, 2.4, 10.5), BALL.r, a.z * 3.5 + r.gauss() * miss);
-    const clear = COURT.netH + BALL.r + (kind === 'jump' ? 0.16 : 0.24) + r.next() * 0.12 - late * late * 0.5;
+    const clear = COURT.netH + BALL.r + (top ? 0.2 + r.gauss() * 0.09 : 0.24 + r.next() * 0.12) - late * late * 0.5;
     let v: V3, w = v3(); b.float = 0;
     if (kind === 'under') { v = solveArc(b.p, t, special ? 12 : 7.2 + fwd * 0.6); w = spin(v.x, v.z, 10); }
     else {
-      const sp = (kind === 'jump' ? 15.8 + 5.6 * c.power : kind === 'jumpfloat' ? 14 + 2.4 * c.power : 12.4 + 2 * c.power) * (0.86 + 0.14 * q) * (special ? 1.15 : 1);
+      const sp = (kind === 'jump' ? 17.6 + 5.4 * c.power : kind === 'jumpfloat' ? 14 + 2.4 * c.power : 12.4 + 2 * c.power) * (0.86 + 0.14 * q) * (special ? 1.15 : 1);
       const d = solveDrive(b.p, t, sp, kind === 'jump' ? 34 : 1, special && c.id === 'platypus' ? 90 * (r.chance(0.5) ? 1 : -1) : 0, clear, Math.abs(t.x) + 0.1);
       v = d.v; w = d.w; if (kind !== 'jump') b.float = (kind === 'float' ? 7.5 : 7) * (special && c.id === 'penguin' ? 2.2 : 1);
       if (special && c.id === 'panda') this.heavy = 1;

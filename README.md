@@ -35,6 +35,9 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 ### Two cups
 The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions. Win a cup and you get to lift it.
 
+### Choosing a serve
+The **jump serve** is the gamble: the hardest to pass, and the one most likely to miss. The **jump float** wobbles and wins the most free points. The **standing float** is steady, and the **sky ball** hardly ever misses. A well-timed pass takes most of the sting out of any of them.
+
 ### Medals
 Twenty medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit.
 

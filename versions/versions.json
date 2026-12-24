@@ -220,5 +220,17 @@
    "The computer really dumps on the second touch now: before, it changed its mind just before jumping",
    "Older controllers the browser does not recognise work, D-pad included, and Bluetooth Xbox pads show Xbox buttons"
   ]
+ },
+ {
+  "v": "v1.8",
+  "title": "Serves that matter",
+  "at": "2026-12-25 00:44",
+  "loc": 3862,
+  "notes": [
+   "Jump serves are now the big gamble: harder to pass, more likely to miss, and a bad pass flies off the arms",
+   "Good timing cuts through most of a serve's difficulty",
+   "Quick sets beat the block, and the computer uses them",
+   "Normal eased a little to match"
+  ]
  }
 ]

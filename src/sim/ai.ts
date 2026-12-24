@@ -14,7 +14,7 @@ const TASTE: Record<CharId, { hit: number; touch: number; dive: number; sharp: n
 export interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
 const LEVELS: Record<Difficulty, Level> = {
   easy: { react: 0.42, jit: 0.1, iq: 0.18, block: 0.22, pace: 0.8, dump: 0.03 },
-  normal: { react: 0.27, jit: 0.064, iq: 0.46, block: 0.46, pace: 0.9, dump: 0.07 },
+  normal: { react: 0.29, jit: 0.07, iq: 0.42, block: 0.42, pace: 0.89, dump: 0.07 },
   hard: { react: 0.235, jit: 0.052, iq: 0.58, block: 0.58, pace: 0.95, dump: 0.1 },
   pro: { react: 0.12, jit: 0.016, iq: 1, block: 1, pace: 1, dump: 0.16 },
 };
@@ -128,7 +128,7 @@ export class AI {
     } else { if (p.intent === 'set') i.set = true; else i.touch = true; }
     // Armed: the stick is the aim now.
     i.mx = 0; i.mz = 0;
-    if (used === 1 && b.quick && useSet) i.mx = -p.side * 0.7;
+    if (used === 1 && b.quick && p.intent === 'set') i.mx = -p.side * 0.7;
   }
   private cost(p: Player): number { return distXZ(p.p, this.w.ball.p); }
 
@@ -217,7 +217,9 @@ export class AI {
       if (threat && d < 1.2) {
         const lead = tUp(p.c) * 0.9 + CROUCH - 0.03 + b.jit;
         const going = h.state === 'air' || h.state === 'crouch' || b.r < 0.3 * (1 - L.iq);
-        if (q!.t < lead && q!.t > 0.08 && going && b.r2 < 0.35 + 0.65 * L.block) i.jump = true;
+        // A quick set leaves little time to read it: the block is often still on the sand.
+        const rushed = clamp((1.35 - (q!.t + w.time - w.contactT)) / 0.35, 0, 1);
+        if (q!.t < lead && q!.t > 0.08 && going && b.r2 < (0.35 + 0.65 * L.block) * (1 - 0.6 * rushed)) i.jump = true;
       }
       return;
     }
@@ -238,7 +240,7 @@ export class AI {
         b.serveAt = 0.6 + r.next() * 0.7;
         const k = r.next(), id = p.c.id;
         b.serveKind = id === 'panda' ? (k < 0.75 ? 'jump' : 'float') : id === 'penguin' ? (k < 0.7 ? 'jumpfloat' : 'jump') : id === 'platypus' ? (k < 0.55 ? 'jumpfloat' : k < 0.85 ? 'float' : 'under') : k < 0.45 ? 'jump' : 'float';
-        b.sx = (r.next() * 1.1 - 0.2) * -p.side; b.sz = (r.chance(0.5) ? 1 : -1) * (0.25 + 0.6 * r.next()); b.jit = r.gauss() * L.jit * 0.95; b.r = r.next(); b.fired = false; b.r2 = r.range(-2.4, 2.4);
+        b.sx = (r.next() * 1.1 - 0.2) * -p.side; b.sz = (r.chance(0.5) ? 1 : -1) * (0.25 + 0.6 * r.next()) * (r.chance(0.25) ? 0.1 : 1); b.jit = r.gauss() * L.jit * 0.95; b.r = r.next(); b.fired = false; b.r2 = r.range(-2.4, 2.4);
       }
       i.mz = clamp(b.r2 - p.p.z, -1, 1);
       if (w.pt > b.serveAt) { i[BTN[b.serveKind]] = true; i.mz = 0; }
