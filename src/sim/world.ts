@@ -1,0 +1,521 @@
+import { type V3, v3, copy, clamp, lerp, damp, Rng, distXZ } from '../core/math.ts';
+import { COURT, BALL, DT } from './constants.ts';
+import { makeBall, stepBall, type Ball, type BallHit, type Plate, type Capsule } from './ball.ts';
+import { solveArc, solveDrive, fly, predict, spin, type PathPoint } from './ballistics.ts';
+import { CHARS, type CharId } from './characters.ts';
+import { Player, PG, CROUCH, jumpV, tUp, spikeY, noInput, type PInput, type Intent, type ServeKind } from './player.ts';
+import { AI, type Difficulty } from './ai.ts';
+
+export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
+export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
+export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor';
+export type GameEvent =
+  | { t: 'contact'; player: number; kind: Intent | 'serve'; grade: Grade; speed: number; p: V3; special: boolean; serve?: ServeKind }
+  | { t: 'block'; player: number; p: V3; edge: number; speed: number }
+  | { t: 'body'; player: number; p: V3; speed: number }
+  | { t: 'ball'; kind: BallHit['kind']; p: V3; n: V3; speed: number }
+  | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
+  | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
+  | { t: 'whistle' | 'serveReady' | 'timeSlow' }
+  | { t: 'set' | 'match'; team: 0 | 1 };
+
+export interface MatchConfig {
+  chars: [[CharId, CharId], [CharId, CharId]];
+  humans?: number[];                 // control slot per player id, -1 for AI
+  difficulty?: Difficulty; points?: number; sets?: number; seed?: number;
+  assist?: boolean;                  // wider timing windows for human players
+  drill?: string;                    // training mode: no score
+}
+/** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
+interface Zone { hd: number; hs: number; y: number; ys: number; ttl: number }
+
+export class World {
+  cfg: MatchConfig; rng: Rng;
+  ball: Ball = makeBall(); ballPrev: V3 = v3();
+  players: Player[] = [];
+  phase: Phase = 'ready'; pt = 0; time = 0;
+  score: [number, number] = [0, 0]; sets: [number, number] = [0, 0]; setScores: [number, number][] = [];
+  serving: 0 | 1 = 0; order: [number, number] = [0, 0];
+  touches = 0; lastTeam: 0 | 1 | -1 = -1; lastPlayer = -1; lastKind: Intent | 'serve' | 'none' = 'none'; lastBlock = false;
+  attacker = -1; heavy = 0; rally = 0; contactId = 0; contactT = 0;
+  winner: 0 | 1 | -1 = -1;
+  path: PathPoint[] = []; pathT = 0; land: V3 = v3(); landT = 0;
+  toPlay: 0 | 1 = 0; chaser: [number, number] = [0, 2];
+  events: GameEvent[] = [];
+  ai: AI;
+  holder = -1; crossed = false;
+
+  constructor(cfg: MatchConfig) {
+    this.cfg = cfg; this.rng = new Rng(cfg.seed ?? 1);
+    for (let i = 0; i < 4; i++) {
+      const p = new Player(i, i < 2 ? 0 : 1, (i % 2) as 0 | 1, CHARS[cfg.chars[i < 2 ? 0 : 1][i % 2]]);
+      p.human = cfg.humans?.[i] ?? -1; this.players.push(p);
+      p.p = this.home(p); p.p.x *= 1.25; p.prev = copy(p.p);
+    }
+    this.ai = new AI(this, cfg.difficulty ?? 'normal');
+    this.serving = this.rng.chance(0.5) ? 0 : 1;
+    this.beginServe();
+  }
+  mate(p: Player): Player { return this.players[p.id ^ 1]; }
+  server(): Player { return this.players[this.serving * 2 + this.order[this.serving]]; }
+  home(p: Player): V3 { return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
+  emit(e: GameEvent): void { this.events.push(e); }
+
+  beginServe(): void {
+    this.phase = 'ready'; this.pt = 0; this.touches = 0; this.lastTeam = -1; this.lastPlayer = -1; this.lastKind = 'none';
+    this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false;
+    const s = this.server(); this.holder = s.id; s.serveTries = 0;
+    this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
+    for (const p of this.players) { p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
+  }
+
+  /** Advances one fixed step. inputs is indexed by control slot (one per human). */
+  step(inputs: PInput[] = []): void {
+    const dt = DT; this.time += dt; this.pt += dt;
+    this.ballPrev = copy(this.ball.p);
+    for (const p of this.players) {
+      p.prev = copy(p.p); p.old = p.inp;
+      p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.ai.think(p, dt);
+    }
+    if (this.phase === 'ready') this.readyStep(dt);
+    for (const p of this.players) this.stepPlayer(p, dt);
+    this.separate();
+    if (this.ball.live) this.stepLive(dt);
+    else if (this.holder >= 0) this.carry(this.players[this.holder]);
+    if (this.phase === 'point' && this.pt > (this.cfg.drill ? 1.2 : 2.6)) this.nextPoint();
+  }
+
+  // ---------------------------------------------------------------- players
+  private readyStep(dt: number): void {
+    // Players stroll to their places; the server takes the ball behind the line.
+    let there = true;
+    for (const p of this.players) {
+      const s = p.id === this.holder, q = s ? v3(p.side * 9.2, 0, 0.8) : this.home(p);
+      if (s) q.z = clamp(p.p.z, -3, 3);
+      const d = distXZ(p.p, q), sp = Math.min(p.c.speed * 0.85, d * 6);
+      if (d > 0.15) there = there && !s;
+      p.v.x = d > 0.02 ? ((q.x - p.p.x) / d) * sp : 0; p.v.z = d > 0.02 ? ((q.z - p.p.z) / d) * sp : 0;
+      p.turn(d > 0.4 ? Math.atan2(p.v.z, p.v.x) : p.side < 0 ? 0 : Math.PI, dt, 9);
+    }
+    if (there && this.pt > 0.7) {
+      this.phase = 'serve'; this.pt = 0; const s = this.server(); s.go('serve'); s.v = v3();
+      this.emit({ t: 'whistle' }); this.emit({ t: 'serveReady' });
+    }
+  }
+  private carry(p: Player): void {
+    const b = this.ball, f = v3(Math.cos(p.yaw), 0, Math.sin(p.yaw));
+    b.p = v3(p.p.x + f.x * (p.c.radius + 0.22), p.p.y + p.c.height * 0.56, p.p.z + f.z * (p.c.radius + 0.22)); b.v = v3(); b.w = v3();
+    b.side = p.side;
+  }
+  canTouch(p: Player): boolean {
+    if (this.phase !== 'rally' || p.cool > 0 || p.state === 'stun') return false;
+    if (this.ball.p.x * p.side < -0.12) return false;
+    if (this.lastTeam !== p.team) return true;
+    return this.touches < 3 && (this.lastPlayer !== p.id || this.lastBlock);
+  }
+
+  private stepPlayer(p: Player, dt: number): void {
+    const c = p.c, i = p.inp;
+    p.st += dt; p.it += dt; p.swingT += dt; if (p.cool > 0) p.cool -= dt;
+    if (this.phase === 'ready') { p.p.x += p.v.x * dt; p.p.z += p.v.z * dt; return; }
+    const toNet = p.side < 0 ? 0 : Math.PI, b = this.ball;
+    const ballYaw = Math.atan2(b.p.z - p.p.z, b.p.x - p.p.x);
+    switch (p.state) {
+      case 'serve': this.stepServe(p, dt); return;
+      case 'ground': {
+        const sp = c.speed; let tx = i.mx * sp, tz = i.mz * sp;
+        const m = Math.hypot(i.mx, i.mz); if (m > 1) { tx /= m; tz /= m; }
+        if (this.phase === 'point') { tx *= 0.4; tz *= 0.4; }
+        if (p.intent && p.intent !== 'block') {
+          // Committed to a touch: the stick now aims, and the feet shuffle under the ball.
+          const spot = this.meet(p); tx = 0; tz = 0;
+          if (spot) {
+            const dx = spot.x - p.p.x, dz = spot.z - p.p.z, d = Math.hypot(dx, dz);
+            if (d > 0.03 && d < 2.2) { const q = Math.min(sp * 0.72, d * 11); tx = (dx / d) * q; tz = (dz / d) * q; }
+          }
+        }
+        const dv = Math.hypot(tx - p.v.x, tz - p.v.z), a = c.accel * dt, k = dv > a ? a / dv : 1;
+        p.v.x += (tx - p.v.x) * k; p.v.z += (tz - p.v.z) * k;
+        const vs = Math.hypot(p.v.x, p.v.z);
+        const face = this.phase === 'point' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
+          : vs > c.speed * 0.6 && !this.near(p, 2) ? Math.atan2(p.v.z, p.v.x) : this.toPlay === p.team ? ballYaw : toNet;
+        p.turn(face, dt, 13);
+        if (this.phase !== 'rally') break;
+        const sp1 = i.special && p.hype >= 100;
+        if (p.pressed('jump')) { p.disarm(); p.go('crouch'); }
+        else if (p.pressed('dive')) this.startDive(p, sp1);
+        else if (p.pressed('touch')) p.arm('bump', sp1);
+        else if (p.pressed('set')) p.arm('set', sp1);
+        else if (p.pressed('hit')) p.arm('stand', sp1);
+        else if (p.intent) {
+          const held = p.intent === 'bump' ? i.touch : p.intent === 'set' ? i.set : i.hit;
+          if (p.it > 0.4 && (!held || p.it > 1.1)) p.disarm();
+        }
+        break;
+      }
+      case 'crouch':
+        p.v.x *= 1 - 5 * dt; p.v.z *= 1 - 5 * dt;
+        p.turn(toNet, dt, 18);
+        if (p.st >= CROUCH) {
+          const run = clamp(Math.hypot(p.v.x, p.v.z) / c.speed, 0, 1);
+          p.v.y = jumpV(c) * (0.965 + 0.05 * run); p.v.x *= 0.5; p.v.z *= 0.5; p.go('air'); p.handsDown = false; p.push = 0; p.lean = 0;
+          this.emit({ t: 'jump', player: p.id, p: copy(p.p) });
+          if (Math.abs(p.p.x) < 1.5 && (this.toPlay !== p.team || b.p.x * p.side < 0)) p.arm('block', false);
+        }
+        break;
+      case 'air': {
+        // Letting go of jump early makes a lower, quicker jump.
+        const g = p.v.y > 1.2 && !i.jump && p.st < 0.2 && p.human >= 0 ? PG * 2.1 : PG;
+        p.v.y -= g * dt;
+        const sp1 = i.special && p.hype >= 100;
+        if (p.intent === 'block') {
+          const a = p.aim(); p.lean += (a.z - p.lean) * damp(14, dt); p.push += (clamp(a.x * -p.side, 0, 1) - p.push) * damp(10, dt);
+          p.v.z += (a.z * 1.3 - p.v.z) * damp(3, dt);
+          if (p.pressed('dive')) p.handsDown = !p.handsDown;
+        } else if (this.phase === 'rally' && this.canTouch(p) && this.near(p, 1.7)) {
+          // A little mid-air drift towards the ball keeps a good approach from being wasted.
+          const dx = b.p.x + p.side * 0.28 - p.p.x, dz = b.p.z - p.p.z;
+          p.v.x += clamp(dx * 9, -7, 7) * dt; p.v.z += clamp(dz * 9, -7, 7) * dt;
+        }
+        p.turn(toNet, dt, 10);
+        const kind: Intent | null = p.pressed('hit') ? 'spike' : p.pressed('touch') ? 'tip' : p.pressed('set') ? 'jumpset'
+          : p.pressed('dive') && p.intent !== 'block' ? 'roll' : null;
+        if (kind && (p.intent !== 'block' || this.canTouch(p)) && !(p.intent && p.intent !== 'block' && p.it < 0.2)) {
+          p.arm(kind, sp1); if (kind !== 'jumpset') this.emit({ t: 'swing', player: p.id, p: copy(p.p) });
+        }
+        if (p.intent && p.intent !== 'block' && p.it > this.zone(p, p.intent).ttl) { p.disarm(); this.emit({ t: 'whiff', player: p.id, p: copy(p.p) }); }
+        if (p.p.y + p.v.y * dt <= 0) {
+          p.p.y = 0; p.v.y = 0; p.v.x *= 0.4; p.v.z *= 0.4; p.disarm(); p.go('land');
+          this.emit({ t: 'land', player: p.id, p: copy(p.p) });
+        }
+        break;
+      }
+      case 'land': p.v.x *= 1 - 9 * dt; p.v.z *= 1 - 9 * dt; if (p.st > 0.13) p.go('ground'); break;
+      case 'dive': {
+        const T = 0.52, k = clamp(p.st / T, 0, 1), d = p.c.dive * (p.armedSpecial ? 1.75 : 1) + 0.4;
+        const s = (d / T) * 1.7 * (1 - k) * (1 - k * 0.3) + 0.3; p.v.x = p.diveDir.x * s; p.v.z = p.diveDir.z * s;
+        p.p.y = Math.max(0, Math.sin(Math.min(1, p.st / 0.24) * Math.PI) * 0.16);
+        if (p.st > T) { p.disarm(); p.p.y = 0; p.go('getup'); }
+        break;
+      }
+      case 'getup': p.v.x *= 1 - 10 * dt; p.v.z *= 1 - 10 * dt; if (p.st > 0.3) p.go('ground'); break;
+      case 'stun': p.v.x *= 1 - 5 * dt; p.v.z *= 1 - 5 * dt; if (p.st > 0.75) p.go('ground'); break;
+    }
+    p.p.x += p.v.x * dt; p.p.y += p.v.y * dt; p.p.z += p.v.z * dt;
+    // Stay on your own side and inside the arena.
+    const nx = p.side * p.p.x; if (nx < 0.34) { p.p.x = p.side * 0.34; if (p.v.x * p.side < 0) p.v.x = 0; }
+    if (nx > 12) p.p.x = p.side * 12;
+    p.p.z = clamp(p.p.z, -6.4, 6.2);
+  }
+  private near(p: Player, r: number): boolean { return distXZ(p.p, this.ball.p) < r; }
+  private separate(): void {
+    for (const t of [0, 2]) {
+      const a = this.players[t], b = this.players[t + 1], d = distXZ(a.p, b.p), m = a.c.radius + b.c.radius + 0.12;
+      if (d < m && d > 1e-4 && Math.abs(a.p.y - b.p.y) < 1) {
+        const k = (m - d) / d / 2, x = (b.p.x - a.p.x) * k, z = (b.p.z - a.p.z) * k; a.p.x -= x; a.p.z -= z; b.p.x += x; b.p.z += z;
+      }
+    }
+  }
+  private startDive(p: Player, special: boolean): void {
+    const i = p.inp; let x = i.mx, z = i.mz;
+    const q = this.meetAt(p, 0.35), tx = (q?.x ?? this.ball.p.x) - p.p.x, tz = (q?.z ?? this.ball.p.z) - p.p.z, l = Math.hypot(tx, tz) || 1, m = Math.hypot(x, z);
+    // The dive bends towards the ball when you are roughly pointing at it, or not pointing at all.
+    if (m < 0.3) { x = tx / l; z = tz / l; } else { x /= m; z /= m; if (x * tx / l + z * tz / l > 0.45) { x = x * 0.25 + (tx / l) * 0.75; z = z * 0.25 + (tz / l) * 0.75; } }
+    const n = Math.hypot(x, z) || 1; p.diveDir = v3(x / n, 0, z / n); p.yaw = Math.atan2(z, x);
+    p.go('dive'); p.arm('dig', special); if (special) this.spend(p);
+    this.emit({ t: 'dive', player: p.id, p: copy(p.p) });
+  }
+
+  // ---------------------------------------------------------------- touching the ball
+  zone(p: Player, k: Intent): Zone {
+    const c = p.c, wide = p.human >= 0 && this.cfg.assist ? 1.18 : 1;
+    switch (k) {
+      case 'bump': return { hd: 0.42, hs: (0.62 + 0.14 * c.dig) * wide, y: c.height * 0.46, ys: 0.62, ttl: 9 };
+      case 'dig': return { hd: 0.55, hs: 0.85 * wide, y: 0.3, ys: 0.75, ttl: 9 };
+      case 'set': return { hd: 0.12, hs: 0.72 * wide, y: c.height + 0.28, ys: 0.5, ttl: 9 };
+      case 'stand': return { hd: 0.22, hs: 0.75 * wide, y: c.reach + 0.02, ys: 0.6, ttl: 9 };
+      case 'jumpset': return { hd: 0.15, hs: 0.8 * wide, y: c.height + 0.32, ys: 0.6, ttl: 0.5 };
+      case 'tip': return { hd: 0.3, hs: 0.85 * wide, y: c.reach + 0.03, ys: 0.62, ttl: 0.34 * wide };
+      default: return { hd: 0.3, hs: 0.8 * wide, y: c.reach + 0.02, ys: 0.6, ttl: 0.26 * wide };
+    }
+  }
+  private cost(p: Player, z: Zone): number {
+    const b = this.ball.p, hd = Math.hypot(b.x - p.p.x, b.z - p.p.z), dh = Math.max(0, hd - z.hd) / z.hs, dy = (b.y - p.p.y - z.y) / z.ys;
+    return dh * dh + dy * dy;
+  }
+  /** Where the feet should be for the touch this player has committed to. */
+  private meet(p: Player): V3 | null { return this.meetAt(p, this.zone(p, p.intent ?? 'bump').y); }
+  meetAt(p: Player, y: number): V3 | null {
+    const e = this.time - this.pathT;
+    let last: V3 | null = null;
+    for (const q of this.path) {
+      if (q.t < e || q.p.x * p.side < 0) continue;
+      last = q.p; if (q.v.y < 0 && q.p.y <= y) break;
+    }
+    return last && v3(last.x + p.side * 0.3, 0, last.z);
+  }
+  private grade(q: number): Grade { return q > 0.86 ? 'perfect' : q > 0.62 ? 'good' : q > 0.35 ? 'ok' : 'poor'; }
+  private gain(p: Player, n: number): void { p.hype = Math.min(100, p.hype + n); }
+  private spend(p: Player): void { p.hype = 0; }
+
+  private tryContact(p: Player): void {
+    const k = p.intent; if (!k || k === 'block' || !this.canTouch(p)) return;
+    const c = this.cost(p, this.zone(p, k)), was = p.lastCost; p.lastCost = c;
+    if (c > 1 && was > 1) return;
+    // Take the ball at its best moment: as soon as it stops getting closer to ideal.
+    if (c < was - 1e-5 && c > 0.012) return;
+    this.contact(p, k, 1 - Math.sqrt(Math.min(1, Math.min(c, was))));
+  }
+
+  private registerTouch(p: Player, kind: Intent | 'serve', block = false): void {
+    if (this.lastTeam !== p.team) { this.touches = 0; }
+    this.touches++; this.lastTeam = p.team; this.lastPlayer = p.id; this.lastKind = kind; this.lastBlock = block;
+    this.contactId++; this.contactT = this.time; this.rally++; p.stats.touches++;
+  }
+
+  private contact(p: Player, k: Intent, pos: number): void {
+    const b = this.ball, c = p.c, r = this.rng, s = p.side, inSpeed = Math.hypot(b.v.x, b.v.y, b.v.z);
+    const second = this.lastTeam === p.team && this.touches === 1, third = this.lastTeam === p.team && this.touches === 2;
+    const fresh = this.lastTeam !== p.team, special = p.armedSpecial;
+    const tq = p.it <= 0.2 ? 1 : p.it < 0.38 ? 0.86 : 0.68;
+    let q = clamp(0.2 + 0.62 * pos + 0.28 * tq, 0, 1);
+    const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
+    b.float = 0; let kind: Intent = k;
+    const heavy = this.heavy; this.heavy = 0;
+    const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
+    let v: V3, w = v3();
+    const over = (depth: number, z: number, sloppy: number): V3 =>
+      tx(clamp(depth + r.gauss() * sloppy, 0.8, 9.5), z + r.gauss() * sloppy);
+
+    if (k === 'bump' || k === 'dig' || k === 'set' || k === 'jumpset') {
+      const setting = k === 'set' || k === 'jumpset';
+      const skill = setting ? c.set : k === 'dig' ? c.dig * 0.92 : (c.dig + c.control) / 2;
+      const hot = clamp((inSpeed - (setting ? 8 : 10)) / (setting ? 9 : 14), 0, 1);
+      q *= 1 - hot * (setting ? 0.75 : 0.95 - 0.72 * c.dig);
+      if (heavy) q *= 0.45;
+      if (special && k !== 'dig') { q = 1; this.spend(p); this.emit({ t: 'timeSlow' }); }
+      if (special && k === 'dig') q = Math.max(q, 0.9);
+      const err = (1 - q) * (2.5 - 1.1 * skill) + 0.12;
+      if (third || (fresh && fwd > 0.75 && k !== 'dig' && p.human >= 0)) {
+        // Over the net: a high, deep free ball unless aimed short.
+        const t = over(5.2 + fwd * 2, a.z * 3.4, err * 0.8);
+        v = solveArc(b.p, t, Math.max(b.p.y + 0.6, 4.3 + r.gauss() * 0.2));
+      } else if (setting || second) {
+        // A set to the partner. Stick forward: low and quick. Stick back: off the net. Up/down picks the spot along it.
+        const m = this.mate(p), z0 = clamp(m.p.z * 0.75 + p.p.z * 0.1, -3, 3);
+        const z = clamp(Math.abs(a.z) > 0.25 ? a.z * 3.4 : z0, -3.5, 3.5), off = fwd < -0.4 ? 2.6 : setting ? 0.95 : 1.4;
+        const apex = (fwd > 0.45 ? 3.75 : 5.0) + (setting ? 0 : 0.3);
+        v = solveArc(b.p, v3(s * clamp(off + r.gauss() * err * 0.5, 0.35, 7), 2.6, z + r.gauss() * err * 0.8), Math.max(apex, b.p.y + 0.7));
+      } else {
+        // First ball: up to the setting spot, high enough to run under.
+        const z = clamp(Math.abs(a.z) > 0.25 ? a.z * 3 : this.mate(p).p.z * 0.55, -3.2, 3.2), e2 = err * 1.25;
+        const dep = clamp(1.7 + (fwd < -0.3 ? 1.6 : 0) + (1 - q) * 1.4 + r.gauss() * e2, -1.4, 8.6);
+        v = solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
+      }
+      if (fresh && inSpeed > 13) { p.stats.digs++; this.gain(p, 14); }
+      if (heavy && !special) { p.go('stun'); p.v.x = s * 3.4; this.emit({ t: 'stun', player: p.id, p: copy(p.p) }); }
+      w = v3(r.gauss() * 3, r.gauss() * 3, r.gauss() * 3);
+    } else {
+      // Attacks. Neutral stick is deep-middle-ish straight ahead; the stick bends it to the corners.
+      const h = b.p.y, tall = COURT.netH + BALL.r, miss = (1 - q) * (1.5 - c.control * 0.7) + 0.1;
+      const z = clamp(Math.abs(a.z) > 0.15 ? a.z * 3.65 : p.p.z * 0.45, -3.7, 3.7);
+      if (k === 'tip') {
+        kind = 'tip';
+        const dep = fwd > 0.4 ? 5.6 : 2.0 - fwd * -0.6, t = over(dep, z * 0.92, miss * 0.45);
+        v = solveArc(b.p, t, Math.max(h + (fwd > 0.4 ? 0.95 : 0.42), tall + 0.45));
+        w = spin(v.x, v.z, 6);
+      } else if (k === 'roll') {
+        const d = solveDrive(b.p, over(4.6 + fwd * 2.2, z, miss * 0.6), 10.8 + c.power, 48, 0, tall + 0.62, 7.6);
+        v = d.v; w = d.w;
+      } else {
+        const stand = k === 'stand', run = clamp(Math.hypot(p.v.x, p.v.z) / 3, 0, 1);
+        let sp = stand ? 11 + 3 * c.power : (15 + 7.2 * c.power) * (0.72 + 0.28 * q) * (0.97 + 0.04 * run);
+        let side = 0, top = stand ? 22 : 26 + 8 * c.control, target = over(5.4 + (fwd > 0 ? fwd * 2.05 : fwd * 2.9), z, miss * (stand ? 0.8 : 1));
+        let margin = 0.05 + 0.1 * r.next() - (1 - q) * 0.22 * r.next();
+        if (special && !stand) {
+          this.spend(p); q = Math.max(q, 0.9); margin = 0.12;
+          if (c.id === 'panda') { sp *= 1.28; this.heavy = 1; }
+          else if (c.id === 'platypus') { side = (Math.abs(a.z) > 0.15 ? Math.sign(a.z) : r.chance(0.5) ? 1 : -1) * -s * 115; top = 18; sp *= 0.95; }
+          else if (c.id === 'penguin') { b.float = 34; top = 0; sp *= 0.98; }
+          else { sp = 0; }
+        }
+        if (sp === 0) { target = tx(1.25, z * 0.9); v = solveArc(b.p, target, Math.max(h + 0.25, tall + 0.35)); w = spin(v.x, v.z, -30); }
+        else { const d = solveDrive(b.p, target, sp, top, side, tall + margin, 7.75); v = d.v; w = d.w; }
+      }
+      this.attacker = p.id;
+    }
+    this.registerTouch(p, kind);
+    b.v = v; b.w = w; b.age = 0; b.phase = r.range(0, 6.28); b.side = s;
+    p.cool = 0.3; p.swing = k; p.swingT = 0; p.disarm();
+    if (p.state === 'dive') p.arm('dig', special);
+    const g = this.grade(q); this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
+    this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special });
+    this.repath();
+  }
+
+  // ---------------------------------------------------------------- serving
+  private stepServe(p: Player, dt: number): void {
+    const c = p.c, i = p.inp, toNet = p.side < 0 ? 0 : Math.PI, b = this.ball;
+    p.turn(toNet, dt);
+    if (!p.serve) {
+      const tz = i.mz * 3.2; p.v.z += (tz - p.v.z) * damp(12, dt); p.v.x = 0;
+      p.p.z = clamp(p.p.z + p.v.z * dt, -3.8, 3.8); p.p.x += (p.side * 9.2 - p.p.x) * damp(8, dt);
+      if (this.pt < 0.25) return;
+      const kind: ServeKind | null = p.pressed('hit') ? 'jump' : p.pressed('set') ? 'jumpfloat' : p.pressed('jump') ? 'float' : p.pressed('touch') ? 'under' : null;
+      if (kind) this.toss(p, kind);
+      return;
+    }
+    const sv = p.serve; sv.t += dt; p.v.z = 0;
+    const jumps = sv.kind === 'jump' || sv.kind === 'jumpfloat', up = tUp(c) * (sv.kind === 'jump' ? 0.97 : 0.85);
+    if (!sv.jumped && p.p.y === 0) {
+      const t1 = sv.tc - up, t0 = Math.max(0.1, t1 - 0.75), k = clamp((sv.t - t0) / (sv.tc - t0), 0, 1), old = p.p.x;
+      if (p.st < 90) p.p.x = lerp(sv.x0, sv.x1, k);
+      p.v.x = (p.p.x - old) / dt;
+      if (jumps && sv.t >= t1) { sv.jumped = true; p.v.y = jumpV(c); this.emit({ t: 'jump', player: p.id, p: copy(p.p) }); }
+    } else if (sv.jumped) {
+      p.v.y -= PG * dt; p.p.y += p.v.y * dt; p.p.x += (sv.done ? -p.side * 1.6 : (sv.x1 - p.p.x) * 3) * dt;
+      if (p.p.y <= 0) { p.p.y = 0; p.v.y = 0; p.v.x = 0; if (sv.done) { p.serve = null; p.go('land'); this.emit({ t: 'land', player: p.id, p: copy(p.p) }); return; } sv.jumped = false; p.st = 99; }
+    }
+    if (sv.done) { if (!sv.jumped && sv.t > sv.tc + 0.3) { p.serve = null; p.go('ground'); } return; }
+    const err = sv.t - sv.tc, win = p.human >= 0 && this.cfg.assist ? 0.24 : 0.19;
+    if ((p.pressed('hit') || p.pressed('touch') || p.pressed('set') || p.pressed('jump')) && err > -win - 0.08) {
+      if (Math.abs(err) < win) this.serveHit(p, err, win); else this.emit({ t: 'whiff', player: p.id, p: copy(p.p) });
+    } else if (b.p.y < c.height * 0.62 && b.v.y < 0 && err > 0) {
+      // Nobody swung: catch it and try again, once.
+      if (++p.serveTries > 1) { p.serve = null; p.go('ground'); this.phase = 'rally'; this.lastTeam = p.team; return this.award(p.team === 0 ? 1 : 0, 'fault', p.id, copy(b.p), false); }
+      p.serve = null; p.p.y = 0; b.live = false; this.holder = p.id; this.pt = 0; p.go('serve');
+    }
+  }
+  private toss(p: Player, kind: ServeKind): void {
+    const c = p.c, s = p.side, b = this.ball, jump = kind === 'jump' || kind === 'jumpfloat';
+    const x1 = s * (jump ? 7.95 : 8.35), y = kind === 'jump' ? spikeY(c) : kind === 'jumpfloat' ? c.reach + c.jump * 0.85 : kind === 'float' ? c.reach - 0.02 : 1.0;
+    const apex = kind === 'jump' ? y + 1.5 : kind === 'jumpfloat' ? y + 0.75 : kind === 'float' ? y + 0.75 : 1.65;
+    const from = v3(p.p.x - s * 0.35, c.height * 0.72, p.p.z), q = v3(x1 - s * 0.32, y, p.p.z);
+    b.p = from; b.v = solveArc(from, q, apex); b.w = v3(0, 0, kind === 'jump' ? s * 14 : 0); b.live = true; b.float = 0; this.holder = -1;
+    p.serve = { kind, t: 0, tc: fly(from, b.v, b.w, y).t, x0: p.p.x, x1, jumped: false, done: false };
+    p.swing = 'toss'; p.swingT = 0; p.st = 0; this.emit({ t: 'toss', player: p.id, p: copy(from) });
+  }
+  private serveHit(p: Player, err: number, win: number): void {
+    const b = this.ball, c = p.c, s = p.side, r = this.rng, kind = p.serve!.kind, a = p.aim(), fwd = a.x * -s;
+    const q = 1 - Math.pow(Math.abs(err) / win, 1.4), late = Math.max(0, err) / win, early = Math.max(0, -err) / win;
+    const miss = (1 - q) * 1.1 + 0.16 * (1.4 - c.control), special = p.inp.special && p.hype >= 100;
+    // Early contact sails long, late contact drags it towards the tape.
+    const t = v3(-s * clamp(5.7 + (fwd > 0 ? fwd * 1.9 : fwd * 2.2) + early * early * 2.2 + r.gauss() * miss * 0.7, 2.4, 10.5), BALL.r, a.z * 3.5 + r.gauss() * miss);
+    const clear = COURT.netH + BALL.r + (kind === 'jump' ? 0.16 : 0.24) + r.next() * 0.12 - late * late * 0.5;
+    let v: V3, w = v3(); b.float = 0;
+    if (kind === 'under') { v = solveArc(b.p, t, special ? 12 : 7.2 + fwd * 0.6); w = spin(v.x, v.z, 10); }
+    else {
+      const sp = (kind === 'jump' ? 15.8 + 5.6 * c.power : kind === 'jumpfloat' ? 14 + 2.4 * c.power : 12.4 + 2 * c.power) * (0.86 + 0.14 * q) * (special ? 1.15 : 1);
+      const d = solveDrive(b.p, t, sp, kind === 'jump' ? 34 : 1, special && c.id === 'platypus' ? 90 * (r.chance(0.5) ? 1 : -1) : 0, clear, Math.abs(t.x) + 0.1);
+      v = d.v; w = d.w; if (kind !== 'jump') b.float = (kind === 'float' ? 7.5 : 7) * (special && c.id === 'penguin' ? 2.2 : 1);
+      if (special && c.id === 'panda') this.heavy = 1;
+    }
+    if (special) this.spend(p);
+    this.phase = 'rally'; this.pt = 0; p.serve!.done = true;
+    this.registerTouch(p, 'serve'); this.touches = 3; this.attacker = p.id;
+    b.v = v; b.w = w; b.age = 0; b.phase = r.range(0, 6.28); b.side = s; p.cool = 0.4; p.swing = 'serve'; p.swingT = 0;
+    this.emit({ t: 'contact', player: p.id, kind: 'serve', grade: this.grade(q), speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, serve: kind });
+    this.repath();
+  }
+
+  // ---------------------------------------------------------------- ball in play
+  private hits: BallHit[] = [];
+  private stepLive(dt: number): void {
+    const b = this.ball, px = b.p.x, py = b.p.y, pz = b.p.z, plates: Plate[] = [], caps: Capsule[] = [];
+    if (this.phase === 'rally') {
+      for (const p of this.players) this.tryContact(p);
+      const sp = Math.hypot(b.v.x, b.v.y, b.v.z);
+      for (const p of this.players) {
+        if (p.cool > 0) continue;
+        if (p.blocking() && this.lastTeam !== p.team) { const s = p.blockShape(); plates.push(...s.plates); caps.push(...s.caps); }
+        // Driven balls also bounce off anyone who is simply in the way.
+        else if (sp > 6 && this.lastTeam !== p.team && !p.intent && p.state !== 'dive') {
+          const r = p.c.radius * 0.85; caps.push({ a: v3(p.p.x, p.p.y + r, p.p.z), b: v3(p.p.x, p.p.y + p.c.height - r, p.p.z), r, v: p.v, e: 0.45, mu: 0.4, tag: p.id });
+        }
+      }
+      if (this.heavy) for (const q of plates) { q.e = 0; q.mu = 0.1; q.hu *= 0.45; q.ht *= 0.45; }
+    }
+    this.hits.length = 0; stepBall(b, dt, this.hits, plates, caps);
+    let touched = false;
+    for (const h of this.hits) {
+      if (h.kind === 'plate' || h.kind === 'capsule') {
+        const p = this.players[h.tag!]; if (touched || p.cool > 0) continue; touched = true;
+        if (p.blocking()) {
+          this.registerTouch(p, 'block', true); p.cool = 0.22; b.float = 0; p.swing = 'block'; p.swingT = 0; this.gain(p, 8);
+          this.emit({ t: 'block', player: p.id, p: h.p, edge: h.edge ?? 1, speed: h.speed });
+          if (this.heavy) { p.v.x = p.side * 2.5; this.emit({ t: 'stun', player: p.id, p: copy(p.p) }); }
+        } else { this.registerTouch(p, 'bump'); p.cool = 0.35; b.float = 0; this.emit({ t: 'body', player: p.id, p: h.p, speed: h.speed }); }
+        this.repath();
+      } else {
+        this.emit({ t: 'ball', kind: h.kind, p: h.p, n: h.n, speed: h.speed });
+        if (h.kind !== 'ground') this.repath();
+        if (this.phase === 'rally') {
+          if (h.kind === 'ground') { this.floor(h.p); }
+          else if (h.kind === 'antenna') this.award(this.lastTeam === 0 ? 1 : 0, 'antenna', this.lastPlayer, h.p, false);
+        }
+      }
+    }
+    if (this.phase === 'rally' && px * b.p.x < 0) {
+      const k = px / (px - b.p.x), y = lerp(py, b.p.y, k), z = lerp(pz, b.p.z, k);
+      if (y < COURT.netBottom || (Math.abs(z) > COURT.antennaZ && y < 6)) this.award(this.lastTeam === 0 ? 1 : 0, y < COURT.netBottom ? 'net' : 'out', this.lastPlayer, copy(b.p), false);
+    }
+    if (this.phase === 'rally' && this.time - this.pathT > 0.2) this.repath();
+  }
+  private floor(p: V3): void {
+    const inside = Math.abs(p.x) <= COURT.halfL + BALL.r * 0.6 && Math.abs(p.z) <= COURT.halfW + BALL.r * 0.6;
+    const team = (p.x < 0 ? 0 : 1) as 0 | 1, last = this.lastTeam as 0 | 1, other = (t: number): 0 | 1 => (t === 0 ? 1 : 0);
+    if (inside && team !== last) {
+      const k = this.lastKind;
+      this.award(last, k === 'serve' ? 'ace' : k === 'block' ? 'block' : k === 'tip' ? (this.touches === 2 ? 'dump' : 'tip') : 'kill', this.lastPlayer, p, true);
+    } else if (inside) {
+      // Down on the side of whoever touched it last: a block stuffed them, or they failed to get it over.
+      const att = this.attacker >= 0 && this.players[this.attacker].team !== last && this.touches <= 1;
+      const own = this.lastKind !== 'bump' && this.lastKind !== 'set' && this.lastKind !== 'dig' && this.lastKind !== 'jumpset';
+      this.award(other(last), att ? (this.rally <= 2 ? 'ace' : 'kill') : own ? 'net' : 'floor', att ? this.attacker : this.lastPlayer, p, true);
+    } else {
+      const tool = this.lastBlock && this.attacker >= 0;
+      this.award(other(last), tool ? 'tool' : 'out', tool ? this.attacker : this.lastPlayer, p, false);
+    }
+  }
+  private award(team: 0 | 1, why: PointWhy, player: number, p: V3, inside: boolean): void {
+    if (this.phase !== 'rally') return;
+    this.phase = 'point'; this.pt = 0; this.heavy = 0; this.ball.float = 0;
+    if (!this.cfg.drill) this.score[team]++;
+    const pl = this.players[player];
+    if (pl) {
+      if (pl.team === team) { if (why === 'ace') pl.stats.aces++; else if (why === 'block') pl.stats.blocks++; else pl.stats.kills++; this.gain(pl, 18); }
+      else pl.stats.errors++;
+    }
+    for (const q of this.players) { q.mood = q.team === team ? 1 : -1; if (q.intent !== 'block') q.disarm(); if (q.team !== team) this.gain(q, 5); }
+    if (team !== this.serving) { this.serving = team; this.order[team] ^= 1; }
+    this.emit({ t: 'whistle' }); this.emit({ t: 'point', team, why, player, p: copy(p), inside });
+  }
+  private nextPoint(): void {
+    if (this.cfg.drill) return this.beginServe();
+    const target = this.target(), [a, b] = this.score;
+    if (Math.max(a, b) >= target && Math.abs(a - b) >= 2) {
+      const t = (a > b ? 0 : 1) as 0 | 1; this.sets[t]++; this.setScores.push([a, b]);
+      if (this.sets[t] > (this.cfg.sets ?? 1) / 2) { this.phase = 'over'; this.winner = t; this.pt = 0; for (const p of this.players) p.mood = p.team === t ? 1 : -1; this.emit({ t: 'match', team: t }); return; }
+      this.emit({ t: 'set', team: t }); this.score = [0, 0];
+    }
+    this.beginServe();
+  }
+  target(): number { return this.cfg.points ?? 11; }
+  matchPoint(): 0 | 1 | -1 {
+    const [a, b] = this.score, t = this.target(), last = (n: number): boolean => this.sets[n] + 1 > (this.cfg.sets ?? 1) / 2;
+    return a >= t - 1 && a > b && last(0) ? 0 : b >= t - 1 && b > a && last(1) ? 1 : -1;
+  }
+
+  /** Refreshes the predicted path, and with it which team and player should go for the ball. */
+  repath(): void {
+    this.path = predict(this.ball); this.pathT = this.time;
+    const e = this.path[this.path.length - 1]; this.land = e.p; this.landT = this.time + e.t;
+    this.toPlay = this.land.x < 0 ? 0 : 1;
+    for (const t of [0, 1] as const) {
+      const [a, b] = [this.players[t * 2], this.players[t * 2 + 1]];
+      if (this.lastTeam === t && !this.lastBlock && this.lastPlayer >= 0) { this.chaser[t] = this.lastPlayer ^ 1; continue; }
+      const cost = (p: Player): number => { const q = this.meetAt(p, 0.9) ?? this.land; return distXZ(p.p, q) / p.c.speed + (p.state === 'ground' ? 0 : 0.35) + (this.chaser[t] === p.id ? -0.08 : 0); };
+      this.chaser[t] = cost(a) <= cost(b) ? a.id : b.id;
+    }
+  }
+}

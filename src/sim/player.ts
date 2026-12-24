@@ -1,0 +1,82 @@
+import { type V3, v3, clamp, damp } from '../core/math.ts';
+import { COURT } from './constants.ts';
+import type { CharDef } from './characters.ts';
+import type { Plate, Capsule } from './ball.ts';
+
+export interface PInput {
+  mx: number; mz: number;          // move / aim stick, screen directions
+  ax: number; az: number;          // optional second aim stick
+  jump: boolean; hit: boolean; touch: boolean; set: boolean; dive: boolean; special: boolean;
+}
+export const noInput = (): PInput => ({ mx: 0, mz: 0, ax: 0, az: 0, jump: false, hit: false, touch: false, set: false, dive: false, special: false });
+
+export type PState = 'ground' | 'crouch' | 'air' | 'land' | 'dive' | 'getup' | 'serve' | 'stun';
+export type Intent = 'bump' | 'set' | 'stand' | 'spike' | 'roll' | 'tip' | 'jumpset' | 'block' | 'dig';
+export type ServeKind = 'under' | 'float' | 'jumpfloat' | 'jump';
+
+export const PG = 12;            // player gravity: a little stronger than real, for a crisp jump
+export const CROUCH = 0.07;
+export const jumpV = (c: CharDef): number => Math.sqrt(2 * PG * c.jump);
+export const tUp = (c: CharDef): number => jumpV(c) / PG;
+/** Height of the hand when it meets the ball near the top of a jump. */
+export const spikeY = (c: CharDef): number => c.reach + c.jump * 0.94;
+
+export class Player {
+  id: number; team: 0 | 1; slot: 0 | 1; c: CharDef;
+  /** -1 for the left team, +1 for the right team. */
+  side: number;
+  human = -1;
+  p: V3 = v3(); prev: V3 = v3(); v: V3 = v3();
+  yaw = 0;                         // facing: 0 looks along +x
+  state: PState = 'ground'; st = 0;
+  intent: Intent | null = null; it = 0; lastCost = 9; armedSpecial = false;
+  /** Last completed arm action, for animation. */
+  swing: Intent | 'serve' | 'toss' | null = null; swingT = 9;
+  lean = 0; push = 0;              // block: hands sideways / over the net
+  handsDown = false;
+  hype = 0;
+  cool = 0;                        // no ball contact while > 0
+  inp: PInput = noInput(); old: PInput = noInput();
+  serve: { kind: ServeKind; t: number; tc: number; x0: number; x1: number; jumped: boolean; done: boolean } | null = null;
+  serveTries = 0;
+  diveDir: V3 = v3(1, 0, 0);
+  mood = 0;                        // after a point: 1 happy, -1 sad
+  stats = { kills: 0, aces: 0, blocks: 0, digs: 0, errors: 0, touches: 0 };
+
+  constructor(id: number, team: 0 | 1, slot: 0 | 1, c: CharDef) {
+    this.id = id; this.team = team; this.slot = slot; this.c = c; this.side = team === 0 ? -1 : 1;
+    this.yaw = team === 0 ? 0 : Math.PI;
+  }
+  get airborne(): boolean { return this.state === 'air'; }
+  pressed(k: 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special'): boolean { return this.inp[k] && !this.old[k]; }
+  aim(): { x: number; z: number } {
+    const i = this.inp, m = Math.hypot(i.ax, i.az);
+    let x = m > 0.3 ? i.ax : i.mx, z = m > 0.3 ? i.az : i.mz;
+    const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    // Square the circle, so a corner of the stick is a corner of the court.
+    const k = Math.max(Math.abs(x), Math.abs(z)); if (k > 0.01) { const s = Math.min(1, Math.hypot(x, z)) / k; x = clamp(x * s, -1, 1); z = clamp(z * s, -1, 1); }
+    return { x, z };
+  }
+  go(s: PState): void { this.state = s; this.st = 0; }
+  arm(k: Intent, special: boolean): void { this.intent = k; this.it = 0; this.lastCost = 9; this.armedSpecial = special; }
+  disarm(): void { this.intent = null; }
+  turn(target: number, dt: number, rate = 14): void {
+    let d = target - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * damp(rate, dt);
+  }
+  blocking(): boolean { return this.state === 'air' && this.intent === 'block' && !this.handsDown && this.st > 0.06 && this.v.y > -3.6; }
+
+  /** The two palms and forearms of a block, as real colliders. */
+  blockShape(): { plates: Plate[]; caps: Capsule[] } {
+    const s = this.side, k = 0.75 + this.c.block * 0.4, plates: Plate[] = [], caps: Capsule[] = [];
+    const y = this.p.y + this.c.reach - 0.02, tilt = 0.3 + this.push * 0.18, nx = -s * Math.cos(tilt), ny = -Math.sin(tilt);
+    // Hands reach over the tape only once they are above it.
+    const over = clamp((y - 0.15 - COURT.netH) / 0.2, 0, 1), x = s * (0.24 - over * (0.2 + this.push * 0.16));
+    const v = v3(this.v.x - s * (1.1 + this.push * 1.3) * over, this.v.y * 0.4, this.v.z);
+    for (const h of [-1, 1]) {
+      const z = this.p.z + this.lean * 0.34 + h * 0.215 * k, c = v3(x, y, z);
+      plates.push({ c, n: v3(nx, ny, 0), u: v3(0, 0, 1), t: v3(-ny * Math.sign(nx), Math.abs(nx), 0), hu: 0.15 * k, ht: 0.16 * k, v, e: 0.42, mu: 0.35, tag: this.id });
+      caps.push({ a: v3(this.p.x, this.p.y + this.c.height * 0.72, this.p.z + h * this.c.radius * 0.8), b: v3(x + s * 0.05, y - 0.2, z), r: 0.07, v, e: 0.35, mu: 0.4, tag: this.id });
+    }
+    return { plates, caps };
+  }
+}

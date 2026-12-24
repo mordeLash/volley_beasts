@@ -1,0 +1,14 @@
+[
+ {
+  "v": "v0.1",
+  "title": "Grey-box prototype",
+  "at": "2026-12-24 22:22",
+  "loc": 1461,
+  "notes": [
+   "Ball physics with drag, spin, float wobble, springy net, tape and antennas",
+   "Blocks are two real palms and forearms, so tool shots happen from the collision",
+   "Full match rules, AI and controller input",
+   "Placeholder capsules for players"
+  ]
+ }
+]
