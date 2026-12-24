@@ -18,6 +18,21 @@ export type Binds = typeof MAP;
 export function resetBinds(): void { MAP.pad = structuredClone(PAD); MAP.keys = structuredClone(KEYS); }
 export function loadBinds(b: Binds | null | undefined): void { if (b?.pad && ACTIONS.every((a) => Array.isArray(b.pad[a]) && b.pad[a].length) && b.keys?.length === 2) { MAP.pad = b.pad; MAP.keys = b.keys; } }
 const DEAD = 0.2;
+type Btn = { pressed: boolean; value: number };
+const off: Btn = { pressed: false, value: 0 };
+/**
+ * Browsers put known controllers in one standard order. Others arrive raw, mostly in the order old Windows pads use:
+ * left, bottom, right, top face buttons, the D-pad as one eight-way axis, and the right stick on axes 2 and 5.
+ */
+export function standard(g: Gamepad): Gamepad {
+  if (g.mapping === 'standard' || g.mapping === undefined || g.buttons.length < 4) return g;
+  const at = (i: number): Btn => g.buttons[i] ?? off, buttons: Btn[] = [at(1), at(2), at(0), at(3), ...[4, 5, 6, 7, 8, 9, 10, 11].map(at)], hat = g.axes[9];
+  // The hat reads -1 for up and climbs by 2/7 clockwise; at rest it sits outside -1 to 1, or at exactly 0 before it is first touched.
+  const h = hat === undefined || Math.abs(hat) > 1.01 || hat === 0 ? -1 : Math.round((hat + 1) * 3.5), dir = (...k: number[]): Btn => (k.includes(h) ? { pressed: true, value: 1 } : off);
+  buttons.push(hat === undefined ? at(12) : dir(7, 0, 1), hat === undefined ? at(13) : dir(3, 4, 5), hat === undefined ? at(14) : dir(5, 6, 7), hat === undefined ? at(15) : dir(1, 2, 3));
+  const axes = [g.axes[0] ?? 0, g.axes[1] ?? 0, g.axes[2] ?? 0, (g.axes.length > 5 ? g.axes[5] : g.axes[3]) ?? 0];
+  return { index: g.index, id: g.id, connected: g.connected, mapping: g.mapping, timestamp: g.timestamp, buttons, axes, vibrationActuator: g.vibrationActuator } as unknown as Gamepad;
+}
 
 export class Input {
   keys = new Set<string>(); taps = new Set<string>();
@@ -53,11 +68,11 @@ export class Input {
       default: return null;
     }
   }
-  pads(): Gamepad[] { return navigator.getGamepads ? [...navigator.getGamepads()].filter((g): g is Gamepad => !!g && g.connected) : []; }
+  pads(): Gamepad[] { return navigator.getGamepads ? [...navigator.getGamepads()].filter((g): g is Gamepad => !!g && g.connected).map(standard) : []; }
   family(d: Device): Family {
     if (d.kind === 'kb') return d.set ? 'kb2' : 'kb1';
     const id = (this.pads().find((g) => g.index === d.index)?.id ?? '').toLowerCase();
-    return /054c|dualshock|dualsense|playstation|wireless controller/.test(id) ? 'ps' : /057e|nintendo|switch|joy-con/.test(id) ? 'switch' : 'xbox';
+    return /045e|xbox|xinput/.test(id) ? 'xbox' : /054c|dualshock|dualsense|playstation|wireless controller/.test(id) ? 'ps' : /057e|nintendo|switch|joy-con/.test(id) ? 'switch' : 'xbox';
   }
 
   /** Called once per frame before reading; collects menu presses from controllers, with key-repeat on directions. */

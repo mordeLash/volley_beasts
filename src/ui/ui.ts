@@ -1,3 +1,4 @@
+import type { Medal } from '../medals.ts';
 import type { World, GameEvent } from '../sim/world.ts';
 import type { DrillId } from '../sim/drills.ts';
 import type { Player } from '../sim/player.ts';
@@ -82,6 +83,14 @@ export class UI {
     this.menu('dim', `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. At the net on defence: block')}${r(g('dive'), 'Dive')}
     <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
     <h3>Serving</h3>${r(g('hit'), 'Jump serve: fast topspin')}${r(g('set'), 'Jump float: wobbles')}${r(g('jump'), 'Standing float')}${r(g('touch'), 'Underhand sky ball')}<span style="grid-column:1/-1">Press once to toss, then again as the ball meets your hand.</span></div></div>`, [...(change ? [{ label: 'Change buttons', act: change }] : []), { label: 'Back', act: back }]); (this.screen!.querySelector('.menu') as HTMLElement).style.cssText = 'flex-direction:row;margin-top:1em;min-width:0';
+  }
+
+  private queue: string[] = [];
+  /** A medal slides in at the side; several wait their turn. */
+  medal(m: Medal, note: string): void { this.queue.push(`<i>★</i><div><b class="big">${m.name}</b><small>${note}</small></div>`); if (this.queue.length === 1) this.nextMedal(); }
+  private nextMedal(): void { const e = el('medal', this.queue[0]); this.root.append(e); setTimeout(() => { e.remove(); this.queue.shift(); if (this.queue.length) this.nextMedal(); }, 3400); }
+  medals(all: Medal[], have: Set<string>, star: number, back: () => void): void {
+    const n = have.size; this.menu('dim', `<div class="h big">Medals</div><div class="tag" style="margin-top:-.5em">${n} of ${all.length}${n < star ? ` &nbsp;·&nbsp; ${star - n} more for the Superstar outfit` : ''}</div><div class="panel medals">${all.map((m) => `<div class="${have.has(m.id) ? 'got' : ''}"><i>★</i><p><b>${m.name}</b><small>${m.how}</small></p></div>`).join('')}</div>`, [{ label: 'Back', act: back }]);
   }
 
   /** The tour map: four stops on a string, the next one lit. */

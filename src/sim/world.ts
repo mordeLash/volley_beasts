@@ -1,7 +1,7 @@
 import { type V3, v3, copy, clamp, lerp, damp, Rng, distXZ } from '../core/math.ts';
 import { COURT, BALL, DT, useBall, type BallKind } from './constants.ts';
 import { AIR, makeBall, stepBall, type Ball, type BallHit, type Plate, type Capsule } from './ball.ts';
-import { solveArc, solveDrive, fly, predict, spin, type PathPoint } from './ballistics.ts';
+import { solveArc, solvePoke, solveDrive, fly, predict, spin, type PathPoint } from './ballistics.ts';
 import { CHARS, type CharId } from './characters.ts';
 import { Player, PG, CROUCH, jumpV, tUp, spikeY, noInput, type PInput, type Intent, type ServeKind } from './player.ts';
 import { AI, type Difficulty } from './ai.ts';
@@ -356,7 +356,10 @@ export class World {
       if (k === 'tip') {
         kind = 'tip';
         const dep = fwd > 0.4 ? 5.6 : 2.0 - fwd * -0.6, t = over(dep, z * 0.92, miss * 0.45);
-        v = solveArc(b.p, t, Math.max(h + (fwd > 0.4 ? 0.95 : 0.42), tall + 0.45));
+        // Over the tape, or over the hands of whoever is up at the net in front of it.
+        const cz = lerp(b.p.z, t.z, Math.abs(b.p.x) / (Math.abs(b.p.x) + Math.abs(t.x))); let clear = tall + 0.14;
+        for (const q of this.players) if (q.team !== p.team && Math.abs(q.p.x) < 1.2 && Math.abs(q.p.z - cz) < 0.75 && (q.state === 'air' || q.state === 'crouch')) clear = Math.max(clear, Math.min(h + 0.5, q.p.y + q.c.reach + 0.2));
+        v = solvePoke(b.p, t, clear, 1.04 + (1 - q) * 0.45);
         w = spin(v.x, v.z, 6);
       } else if (k === 'roll') {
         const d = solveDrive(b.p, over(4.6 + fwd * 2.2, z, miss * 0.6), 10.8 + c.power, 48, 0, tall + 0.62, 7.6);

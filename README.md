@@ -35,6 +35,9 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 ### Two cups
 The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions. Win a cup and you get to lift it.
 
+### Medals
+Twenty medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit.
+
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.
 

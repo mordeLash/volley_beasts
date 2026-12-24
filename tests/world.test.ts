@@ -64,8 +64,8 @@ test('party balls: every ball can be played to the end, and the next match gets 
 });
 
 test('a mistimed jump serve is caught and tried again, and the server stays on top of the sand', () => {
-  const w = new World({ chars: [['panda', 'capybara'], ['platypus', 'penguin']], humans: [0, 1, -1, -1], points: 5, seed: 3 }), a = noInput(), b = noInput(); let served = 0, low = 0, high = 0, tosses = 0; w.serving = 0; w.beginServe();
-  while (w.phase !== 'over' && w.time < 60) {
+  const w = new World({ chars: [['panda', 'capybara'], ['platypus', 'penguin']], humans: [0, 1, -1, -1], points: 15, seed: 3 }), a = noInput(), b = noInput(); let served = 0, low = 0, high = 0, tosses = 0; w.serving = 0; w.beginServe();
+  while (w.phase !== 'over' && w.time < 150) {
     // Toss a jump serve and never swing at it; on the second try, serve standing up.
     const p = w.server(), me = p.human === 0 ? a : b; a.hit = b.hit = a.jump = b.jump = false; if (p.human >= 0 && p.state === 'serve' && w.pt > 0.8) { const again = p.serveTries > 0; if (!p.serve) { if (Math.round(w.time * 120) % 2) { me[again ? 'jump' : 'hit'] = true; tosses++; } } else if (again && p.serve.t > p.serve.tc) me.jump = Math.round(w.time * 120) % 2 > 0; }
     w.step([a, b]); for (const e of w.events) if (e.t === 'contact' && e.kind === 'serve' && w.players[e.player].human >= 0) served++; w.events.length = 0; for (const q of w.players) { low = Math.min(low, q.p.y); if (!['air', 'serve', 'dive'].includes(q.state)) high = Math.max(high, q.p.y); }

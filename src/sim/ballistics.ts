@@ -46,6 +46,17 @@ function arc(p0: V3, target: V3, apexY: number, w: V3): V3 {
   return v3(vx, vy, vz);
 }
 
+/** A poke: the quickest flight to the target that still passes over the net at height clear. slow above 1 lets it hang. */
+export const solvePoke = (p0: V3, target: V3, clear: number, slow = 1): V3 => reading(() => {
+  const at = (T: number): { v: V3; netY: number } => {
+    let vx = (target.x - p0.x) / T, vz = (target.z - p0.z) / T, l: Landing; const vy = (target.y - p0.y) / T + (G * T) / 2;
+    for (let i = 0; ; i++) { l = fly(p0, v3(vx, vy, vz), v3(), target.y); if (i === 3) break; vx += (target.x - l.x) / l.t; vz += (target.z - l.z) / l.t; }
+    return { v: v3(vx, vy, vz), netY: l.netY };
+  };
+  let lo = 0.45, hi = 1.5; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (at(m).netY >= clear) hi = m; else lo = m; }
+  return at(hi * slow).v;
+});
+
 export interface Drive { v: V3; w: V3; land: Landing; speed: number; clears: boolean }
 
 /**

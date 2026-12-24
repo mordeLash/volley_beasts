@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.7: Medals
+_2026-12-25 00:37_
+
+- Twenty medals for classic plays, with a page to see them all and a Superstar outfit at twelve
+- Tips are now quick pokes over the net or the block instead of high loops: they score about a third of the time, up from 7%
+- The computer really dumps on the second touch now: before, it changed its mind just before jumping
+- Older controllers the browser does not recognise work, D-pad included, and Bluetooth Xbox pads show Xbox buttons
+
 ## v1.6: Trophies
 _2026-12-25 00:28_
 

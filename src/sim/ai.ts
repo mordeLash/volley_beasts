@@ -21,7 +21,7 @@ const LEVELS: Record<Difficulty, Level> = {
 type Shot = 'hit' | 'touch' | 'dive';
 interface Brain {
   cid: number; jit: number; r: number; r2: number; leave: number; dump: boolean; quick: boolean; fake: boolean;
-  shot: { b: Shot; x: number; z: number } | null; fired: boolean; jumped: boolean;
+  shot: { b: Shot; x: number; z: number } | null; fired: boolean; jumped: boolean; /** Committed to going over on the second touch. */ going: boolean;
   serveAt: number; serveKind: ServeKind; sx: number; sz: number;
 }
 const BTN: Record<ServeKind, 'hit' | 'set' | 'jump' | 'touch'> = { jump: 'hit', jumpfloat: 'set', float: 'jump', under: 'touch' };
@@ -31,7 +31,7 @@ export class AI {
   private custom?: Level;
   constructor(w: World, level: Difficulty, custom?: Level) {
     this.w = w; this.level = level; this.custom = custom;
-    this.brains = [0, 1, 2, 3].map(() => ({ cid: -1, jit: 0, r: 0, r2: 0, leave: 0, dump: false, quick: false, fake: false, shot: null, fired: false, jumped: false, serveAt: 0, serveKind: 'float', sx: 0, sz: 0 }));
+    this.brains = [0, 1, 2, 3].map(() => ({ cid: -1, jit: 0, r: 0, r2: 0, leave: 0, dump: false, quick: false, fake: false, shot: null, fired: false, jumped: false, going: false, serveAt: 0, serveKind: 'float', sx: 0, sz: 0 }));
   }
   private lv(p: Player): Level {
     if (this.custom) return this.custom;
@@ -52,7 +52,7 @@ export class AI {
     if (w.phase !== 'rally') return i;
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
-      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump * TASTE[p.c.id].dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = false;
+      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump * TASTE[p.c.id].dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = b.going = false;
     }
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
@@ -94,7 +94,8 @@ export class AI {
     if (p.state === 'dive' || p.state === 'getup' || p.state === 'land') return;
     if (used === 2) return this.attack(p, i, b, L);
     if (used === 1 && (b.dump || b.jumped)) {
-      const q = this.when(p, spikeY(p.c)); if (b.jumped || (q && Math.abs(q.p.x) < 1.7 && q.top > spikeY(p.c) - 0.15 && q.t > 0.5)) return this.attack(p, i, b, L, true);
+      if (b.going) return this.attack(p, i, b, L, true);
+      const q = this.when(p, spikeY(p.c)); if (b.jumped || (q && Math.abs(q.p.x) < 2.9 && q.top > spikeY(p.c) - 0.15 && q.t > 0.5 && distXZ(q.p, p.p) < p.c.speed * L.pace * (q.t - 0.4))) { b.going = true; return this.attack(p, i, b, L, true); }
     }
     // An overpass: the other side has put it right above the net, so hit it straight away.
     if (used === 0 && !w.lastBlock && (b.jumped || b.r2 < 0.3 + 0.7 * L.iq)) {
@@ -169,8 +170,8 @@ export class AI {
     if (L0 && L0.team !== p.team) return { b: 'hit', x: 0.4 * f, z: clamp(w.ball.p.z / 3.6 + r.gauss() * 0.03, -0.9, 0.9) };
     const foes = w.players.filter((q) => q.team !== p.team), ball = w.ball.p;
     let best = { b: 'hit' as Shot, x: 0.3 * f, z: 0 }, top = -1e9;
-    for (const s of [['hit', 0.7, -0.85], ['hit', 0.7, 0.85], ['hit', 0.4, 0], ['hit', -0.5, -0.9], ['hit', -0.5, 0.9], ['touch', 0, -0.7], ['touch', 0, 0.7], ['touch', 0, 0], ['dive', 0.6, -0.8], ['dive', 0.6, 0.8]] as [Shot, number, number][]) {
-      const depth = s[0] === 'hit' ? 5.4 + (s[1] > 0 ? s[1] * 2 : s[1] * 2.9) : s[0] === 'touch' ? 2.1 : 4.6 + s[1] * 2.2, tx = f * depth, tz = s[2] * 3.6;
+    for (const s of [['hit', 0.7, -0.85], ['hit', 0.7, 0.85], ['hit', 0.4, 0], ['hit', -0.5, -0.9], ['hit', -0.5, 0.9], ['touch', 0, -0.7], ['touch', 0, 0.7], ['touch', 0, 0], ['touch', 0.7, -0.8], ['touch', 0.7, 0.8], ['dive', 0.6, -0.8], ['dive', 0.6, 0.8]] as [Shot, number, number][]) {
+      const depth = s[0] === 'hit' ? 5.4 + (s[1] > 0 ? s[1] * 2 : s[1] * 2.9) : s[0] === 'touch' ? (s[1] > 0.4 ? 5.6 : 2.1) : 4.6 + s[1] * 2.2, tx = f * depth, tz = s[2] * 3.6;
       let v = 0, open = 9;
       for (const q of foes) {
         const reach = q.p.y > 0.1 || q.state === 'crouch' ? 2 : 0; open = Math.min(open, Math.hypot(tx - q.p.x, tz - q.p.z) + reach);
