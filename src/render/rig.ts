@@ -118,6 +118,13 @@ export class Rig {
     const mt = w.players[p.id ^ 1], dm = Math.hypot(mt.p.x - p.p.x, mt.p.z - p.p.z); if (w.phase === 'point' && p.mood > 0 && p.state === 'ground' && w.pt > 0.45 && dm < 1.7) {
       const k = loc({ x: (p.p.x + mt.p.x) / 2, y: (this.reach + mt.c.reach) / 2 - 0.25, z: (p.p.z + mt.p.z) / 2 }), on = dm < 1.35 ? 1 : 0; q.hl.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z - 0.12); q.hr.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z + 0.12); q.hand = 1; q.rate = 24; q.roll = 0; q.pitch = 0.08;
     }
+    if (p.emoteT < 1.3 && p.state === 'ground' && w.phase === 'point') {
+      const u = p.emoteT, b = Math.sin(u * 14); q.hy = q.hp = 0; q.rate = 22; q.roll = 0; q.shut = 0; q.fl.set(0.02, 0, -L.hipZ * 1.5); q.fr.set(0.02, 0, L.hipZ * 1.5); this.root.position.y = y;
+      if (p.emote === 1) { const k = 0.04 * b; q.pitch = -0.12; q.y = -0.03; q.hl.set(0.06, (0.8 + k) * H, -0.33 * H); q.hr.set(0.06, (0.8 + k) * H, 0.33 * H); q.mouth = 1; q.brow = 1; }
+      else if (p.emote === 2) { const k = Math.sign(Math.sin(u * 9)); q.shut = 1; q.mouth = 0.8; q.roll = 0.16 * k; q.y = -0.05 + Math.abs(b) * 0.05; q.hl.set(0.12, (k > 0 ? 0.95 : 0.45) * H, -0.28 * H); q.hr.set(0.12, (k > 0 ? 0.45 : 0.95) * H, 0.28 * H); (k > 0 ? q.fl : q.fr).y = 0.14; }
+      else if (p.emote === 3) { const k = smooth(Math.min(u, 1.3 - u) / 0.25); q.pitch = 0.95 * k; q.hl.set(0.1, 0.3 * H, -0.16 * H); q.hr.set(0.3 * k * H, 0.34 * H, 0.05); q.shut = 1; q.hp = -0.3 * k; }
+      else { const k = clamp(u / 0.75, 0, 1); this.root.position.y = y + Math.sin(k * Math.PI) * 0.85; this.root.rotation.y = -p.yaw + smooth(k) * Math.PI * 4; q.hl.set(0.05, R * 0.95, -0.12); q.hr.set(0.05, R * 0.95, 0.12); q.fl.y = q.fr.y = Math.sin(k * Math.PI) * 0.16; q.mouth = 1; q.shut = 1; }
+    }
     if (ready && p.state === 'ground' && !it) { q.y -= 0.03 * H; }
     q.brow = p.state === 'stun' || p.state === 'dive' || (p.mood < 0 && w.phase !== 'rally') ? -1 : (air && w.phase === 'rally') || p.state === 'crouch' || (w.touches === 2 && ready) || (p.state === 'serve' && p.serve) ? 1 : 0;
     this.apply(q, dt, p, ball);
@@ -132,7 +139,7 @@ export class Rig {
     const s = this.s, L = this.look, k = damp(q.rate, dt), ks = damp(13, dt);
     for (const n of ['y', 'pitch', 'roll', 'twist'] as const) s[n] += (q[n] - s[n]) * k; s.hy += (q.hy - s.hy) * ks; s.hp += (q.hp - s.hp) * ks; s.mouth += (q.mouth - s.mouth) * ks;
     // Squash and stretch on a spring, fed by vertical speed changes
-    if (p) { const tgt = p.state === 'crouch' ? -0.13 : p.state === 'land' ? -0.12 : p.state === 'air' && p.v.y > 1.5 ? 0.07 : 0; s.sv += ((tgt - s.squash) * 320 - s.sv * 22) * dt; s.squash += s.sv * dt; }
+    if (p) { const tgt = p.state === 'crouch' ? -0.13 : p.state === 'land' ? -0.12 : p.state === 'air' && p.v.y > 1.5 ? 0.07 : 0; for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 1 / 60) { const h = Math.min(left, 1 / 60); s.sv += ((tgt - s.squash) * 320 - s.sv * 22) * h; s.squash += s.sv * h; } }
     const sq = clamp(s.squash, -0.2, 0.16); this.hl.lerp(q.hl, k); this.hr.lerp(q.hr, k); const kf = damp(Math.max(q.rate, 26), dt); this.fl.lerp(q.fl, kf); this.fr.lerp(q.fr, kf);
     this.body.position.set(0, L.hip + s.y, 0); this.body.rotation.set(s.roll, s.twist * 0.6, -s.pitch, 'YZX'); this.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5); this.body.updateMatrix();
     this.head.position.set(L.neck[0] + L.head0[0], L.neck[1] + L.head0[1], 0); this.head.rotation.set(0, -s.hy - s.twist * 0.5, s.hp + s.pitch * 0.85, 'YZX');
@@ -152,7 +159,7 @@ export class Rig {
       const g = this.feet[i]; g.position.copy(f); const tilt = clamp(f.y * 2.2, 0, 1.1) + (p?.state === 'dive' ? 1.2 : 0); g.rotation.set(0, -sd * 0.22, -tilt, 'YZX');
     }
     if (L.tail) {
-      const tl = L.tail, yaw = p ? p.yaw : 0; let dy = yaw - this.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.prevYaw = yaw; s.tv += (-s.tail * 90 - s.tv * 8 + (dy / Math.max(dt, 1e-3)) * 6 + Math.sin(this.t * 3) * 3) * dt; s.tail = clamp(s.tail + s.tv * dt, -1, 1);
+      const tl = L.tail, yaw = p ? p.yaw : 0; let dy = yaw - this.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.prevYaw = yaw; const td = Math.min(dt, 1 / 30); s.tv += (-s.tail * 90 - s.tv * 8 + clamp(dy / Math.max(dt, 1e-3), -20, 20) * 6 + Math.sin(this.t * 3) * 3) * td; s.tail = clamp(s.tail + s.tv * td, -1, 1);
       const a = V(...tl.from).applyMatrix4(m), lift = (p ? clamp(-p.v.y * 0.07, -0.25, 0.3) : 0) + 0.05, b = a.clone().add(V(-tl.len * 0.95, -tl.len * 0.32 + lift, s.tail * tl.len * 0.7)); b.y = Math.max(b.y, 0.05 - this.root.position.y * 0);
       T.add(a, a.clone().add(V(-tl.len * 0.55, -tl.len * 0.3, s.tail * 0.1)), b, tl.r, tl.flat);
     }

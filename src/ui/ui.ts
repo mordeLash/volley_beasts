@@ -34,7 +34,7 @@ export class UI {
 
   // ---- generic menus, usable with a controller, keyboard or mouse
   menu(cls: string, head: string, items: MenuItem[], foot = '', sel = 0): void {
-    const s = this.show(cls, `${head}<div class="menu"></div>${foot ? `<div class="foot">${foot}</div>` : ''}`), m = s.querySelector('.menu')!; this.items = items; this.sel = sel;
+    const s = this.show(cls, `${head}<div class="menu${items.length > 7 ? ' long' : ''}"></div>${foot ? `<div class="foot">${foot}</div>` : ''}`), m = s.querySelector('.menu')!; this.items = items; this.sel = sel;
     items.forEach((it, i) => { const b = document.createElement('button'); b.className = 'it'; b.onmouseenter = () => { if (this.sel !== i) { this.sel = i; this.onMove(); this.paint(); } }; b.onclick = (e) => { if (it.change) it.change(e.offsetX < b.offsetWidth * 0.6 && e.detail ? 1 : 1); else it.act?.(); this.paint(); }; m.append(b); }); this.paint();
   }
   private paint(): void { this.screen?.querySelectorAll('.it').forEach((b, i) => { const it = this.items[i]; if (!it) return; b.classList.toggle('on', i === this.sel); b.innerHTML = `<span>${it.label}</span>${it.value ? `<span class="v">${it.value()}</span>` : ''}`; }); }
@@ -126,8 +126,10 @@ export class UI {
     const T: Record<string, string> = { serve: g('hit', 'Jump serve') + g('set', 'Jump float') + g('jump', 'Float') + g('touch', 'Underhand'), swing: g('hit', 'Hit it at the top!'), pass: g('touch', 'Pass') + g('dive', 'Dive'), set: g('set', 'Set') + g('jump', 'Jump, then dump or fake'), att: g('jump', 'Jump when the rings meet') , air: g('hit', 'Spike') + g('touch', 'Tip') + g('dive', 'Roll shot') + g('set', 'Fake set'), def: g('jump', 'Block') + g('dive', 'Dive'), blk: '<span>Stick moves your hands</span>', wait: '<span>Get ready to attack</span>' };
     h.innerHTML = T[k] ?? ''; h.style.display = T[k] ? '' : 'none';
   }
-  replay(on: boolean): void { this.root.querySelector('.rp')?.remove(); this.root.classList.toggle('inrp', on); if (on) { this.annE?.remove(); this.root.append(el('rp big', '<span></span>Replay')); } }
-  announce(text: string, sub = '', cls = ''): void { this.annE?.remove(); const a = el('ann big ' + cls, `${text}${sub ? `<small>${sub}</small>` : ''}`); this.annE = a; this.root.append(a); setTimeout(() => a.remove(), 1750); }
+  /** Anime speed lines closing in on the ball. */
+  rush(view: View, p: { x: number; y: number; z: number }, col: string): void { const q = view.project(p), d = el('rush'); d.style.setProperty('--x', q.x + 'px'); d.style.setProperty('--y', q.y + 'px'); d.style.setProperty('--c', col); this.root.prepend(d); setTimeout(() => d.remove(), 420); }
+  replay(on: boolean, name = 'Replay'): void { this.root.querySelector('.rp')?.remove(); this.root.classList.toggle('inrp', on); if (on) { this.annE?.remove(); this.root.append(el('rp big', `<span></span>${name}`)); } }
+  announce(text: string, sub = '', cls = ''): void { this.annE?.remove(); const a = el('ann big ' + cls, `${text}${sub ? `<small>${sub}</small>` : ''}`); this.annE = a; this.root.append(a); setTimeout(() => a.remove(), cls.includes('low') ? 2650 : 1750); }
   pop(view: View, p: { x: number; y: number; z: number }, text: string, cls = ''): void { const q = view.project(p), d = el('pop big ' + cls, text); d.style.left = q.x + 'px'; d.style.top = q.y - 26 + 'px'; this.root.append(d); setTimeout(() => d.remove(), 850); }
   coach(title: string, text: string): void { if (!this.hud) return; if (!this.coachE) { this.coachE = el('coach panel'); this.hud.append(this.coachE); } const h = `<b>${title}</b><br>${text}`; if (this.coachE.innerHTML !== h) this.coachE.innerHTML = h; }
 
@@ -146,7 +148,7 @@ export class UI {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
     const val = (p: Player): number => p.stats.kills + p.stats.aces * 1.3 + p.stats.blocks * 1.4 + p.stats.digs * 0.4 - p.stats.errors * 0.7 + (p.team === t ? 0.5 : 0), mvp = w.players.reduce((a, b) => (val(b) > val(a) ? b : a));
     const rows = w.players.map((p) => `<tr class="${p.id === 2 ? 'sep' : ''}"><td>${p.c.name}${p.human >= 0 ? ` <b style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</b>` : ''}${p === mvp ? ' <span class="mvp">★ MVP</span>' : ''}</td><td>${p.stats.kills}</td><td>${p.stats.aces}</td><td>${p.stats.blocks}</td><td>${p.stats.digs}</td><td>${p.stats.errors}</td></tr>`).join('');
-    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div style="flex:1"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table></div>`, items);
+    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div style="flex:1"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches</small></div>`, items);
     (this.screen!.querySelector('.menu') as HTMLElement).style.cssText = 'flex-direction:row;margin:1em 0 1.4em';
   }
 }

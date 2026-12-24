@@ -2,6 +2,17 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.1: Line calls
+_2026-12-24 23:31_
+
+- Slow-motion line calls that measure how far in or out a close ball was
+- Polished gym floor that mirrors the players
+- Show off between points: flex, dance, bow or spin
+- Speed lines on specials and perfect plays
+- The camera turns to the winners after a point
+- Every menu fits every window size, checked by a new tool
+- Longest rally on the results screen
+
 ## v1.0: The full game
 _2026-12-24 23:15_
 

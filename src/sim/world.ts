@@ -18,6 +18,7 @@ export type GameEvent =
   | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
   | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
   | { t: 'five'; p: V3 }
+  | { t: 'emote'; player: number; kind: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
@@ -50,7 +51,7 @@ export class World {
   ai: AI;
   holder = -1; crossed = false;
   /** Perfect touches in a row on this side of the net. Two of them make the third one count for more. */
-  chain = 0; private fived = false;
+  chain = 0; longest = 0; private fived = false;
   drill: Drill | null = null; drillOk = 0; private drillHit = false;
 
   constructor(cfg: MatchConfig) {
@@ -79,7 +80,7 @@ export class World {
     if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
     if (this.cfg.follow && s.human < 0 && this.mate(s).human >= 0) this.swap(this.mate(s), s);
-    for (const p of this.players) { p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
+    for (const p of this.players) { p.emoteT = 9; p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
   }
 
   /** Advances one fixed step. inputs is indexed by control slot (one per human). */
@@ -163,6 +164,8 @@ export class World {
         const face = five ? Math.atan2(m2.p.z - p.p.z, m2.p.x - p.p.x) : this.phase === 'point' || this.phase === 'over' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
           : vs > c.speed * 0.6 && !this.near(p, 2) ? Math.atan2(p.v.z, p.v.x) : this.toPlay === p.team ? ballYaw : toNet;
         p.turn(face, dt, 13);
+        // Between points the buttons are for showing off.
+        p.emoteT += dt; if (this.phase === 'point' && this.pt > 0.5) { const k = p.human >= 0 ? (p.pressed('jump') ? 4 : p.pressed('hit') ? 1 : p.pressed('set') ? 2 : p.pressed('touch') ? 3 : 0) : p.mood > 0 && this.fived && this.pt > 1.5 && p.emoteT > 3 ? 1 + ((this.contactId + p.id) % 4) : 0; if (k && p.emoteT > 0.5) { p.emote = k; p.emoteT = 0; if (p.human >= 0) this.emit({ t: 'emote', player: p.id, kind: k }); } }
         if (this.phase !== 'rally') break;
         const sp1 = i.special && p.hype >= 100;
         if (p.pressed('jump')) { p.disarm(); p.go('crouch'); }
@@ -303,7 +306,7 @@ export class World {
     const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
     b.float = 0; let kind: Intent = k;
     const heavy = this.heavy; this.heavy = 0;
-    if (fresh) this.chain = 0; let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.4 && !special ? 'pancake' : undefined;
+    if (fresh) this.chain = 0; let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.21 && !special ? 'pancake' : undefined;
     const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
     let v: V3, w = v3();
     const over = (depth: number, z: number, sloppy: number): V3 =>
@@ -510,7 +513,7 @@ export class World {
   private award(team: 0 | 1, why: PointWhy, player: number, p: V3, inside: boolean): void {
     if (this.phase !== 'rally') return;
     this.phase = 'point'; this.pt = 0; this.heavy = 0; this.ball.float = 0;
-    if (!this.drill) this.score[team]++;
+    if (!this.drill) this.score[team]++; this.longest = Math.max(this.longest, this.rally);
     const pl = this.players[player];
     if (pl) {
       if (pl.team === team) { if (why === 'ace') pl.stats.aces++; else if (why === 'block') pl.stats.blocks++; else pl.stats.kills++; this.gain(pl, 18); }

@@ -1,0 +1,22 @@
+// Opens every menu at several window sizes and reports anything that does not fit. Usage: node tools/screens.ts [outPrefix]
+import { chromium } from 'playwright-core';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const out = process.argv[2], SIZES = [[1366, 768], [1280, 600], [1920, 1080], [1024, 768], [800, 600], [2560, 1080]];
+const SCREENS: Record<string, string> = {
+  title: '', menu: "nav('ok')", select: "nav('ok');nav('ok')", setup: "nav('ok');nav('ok');nav('ok');nav('ok')", tour: '__cap.board(1)', controls: "nav('ok');nav('down');nav('down');nav('down');nav('ok')", buttons: "nav('ok');nav('down');nav('down');nav('down');nav('ok');nav('ok')", options: "nav('ok');nav('up');nav('ok')", match: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok')", pause: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok');nav('start')", lesson: "nav('ok');nav('down');nav('down');nav('ok')",
+};
+const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await br.newPage(), errs: string[] = []; let bad = 0; pg.on('pageerror', (e) => errs.push('' + e));
+for (const [name, js] of Object.entries(SCREENS)) {
+  await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap');
+  await pg.evaluate((code) => { const c = (window as any).__cap; (window as any).nav = (n: string) => { c.input.queue.push({ nav: n, dev: { kind: 'kb', set: 0 } }); c.advance(1 / 60); }; c.advance(1 / 60); (0, eval)(code); for (let i = 0; i < 3; i++) c.advance(1 / 30); }, js);
+  for (const [w, h] of SIZES) {
+    await pg.setViewportSize({ width: w, height: h });
+    const res = await pg.evaluate(([W, H]) => {
+      (window as any).__cap.advance(1 / 60); document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless */ } });
+      const o: string[] = []; document.querySelectorAll('#ui *').forEach((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!r.width || !r.height || s.visibility === 'hidden' || e.closest('.tagp,.pop,.vsc,.rush')) return; if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) o.push(`${e.className || e.tagName} [${[r.left, r.top, r.right, r.bottom].map(Math.round)}]`); }); return o;
+    }, [w, h] as const);
+    if (res.length) { bad++; console.log(`${w}x${h} ${name}: ${res.length} outside, e.g. ${res.slice(0, 2).join('  ')}`); } if (out) await pg.screenshot({ path: `${out}-${name}-${w}.jpg`, type: 'jpeg', quality: 70 });
+  }
+}
+console.log(bad ? `${bad} screens do not fit` : 'every screen fits', errs.slice(0, 3)); await br.close();

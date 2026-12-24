@@ -26,7 +26,7 @@ let auto = 1, slowT = 0, okT = 0;
 const setRes = (): void => { view.gl.setPixelRatio(Math.min(devicePixelRatio, 1.25) * (opt.res ? opt.res / 100 : auto)); view.resize(innerWidth, innerHeight); };
 function watch(dt: number): void {
   if (opt.res || document.hidden || dt > 0.2) return; slowT = Math.max(0, slowT + (dt > 0.0195 ? dt : -dt * 1.5)); okT = dt > 0.0195 ? Math.max(0, okT - dt * 10) : okT + dt;
-  if (slowT > 0.7 && auto > 0.55) { auto -= 0.1; slowT = 0; okT = -30; setRes(); } else if (okT > 25 && auto < 1) { auto = Math.min(1, auto + 0.1); okT = 0; setRes(); }
+  if (slowT > 0.7 && auto > 0.55) { auto -= 0.1; view.shine = auto > 0.75; slowT = 0; okT = -30; setRes(); } else if (okT > 25 && auto < 1) { auto = Math.min(1, auto + 0.1); view.shine = auto > 0.75; okT = 0; setRes(); }
 }
 const apply = (): void => { audio.vol = { music: opt.music / 10, sfx: opt.sfx / 10 }; audio.setVol(); input.rumble = opt.rumble; ui.hints = opt.hints; }; apply(); ui.onMove = () => audio.play('move');
 addEventListener('resize', setRes); setRes();
@@ -124,19 +124,20 @@ function pause(): void {
 function resume(): void { mode = 'match'; ui.clear(); held = true; audio.play('ok'); }
 
 // ---------------------------------------------------------------- game events: sound, rumble, slow motion
-const log: string[] = [], replay = new Replay(); let want = 0, lastSpecial = false;
+const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSpecial = false;
 function endReplay(): void { replay.playing = false; replay.ghost = null; ui.replay(false); view.mode = 'match'; view.cutNext = true; view.fx.resetTrail(); want = 0; if (world.phase === 'point') world.pt = Math.max(world.pt, 2.3); }
 function onEvent(e: GameEvent): void {
   if (capture) log.push(e.t === 'contact' ? e.kind + (e.special ? '*' : '') : e.t === 'point' ? 'point ' + e.why : e.t);
   view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
   const buzz = (id: number, s: number, w: number, ms: number): void => { const p = world.players[id]; if (live && p && p.human >= 0) input.shake(devs[p.human], s, w, ms); };
   switch (e.t) {
-    case 'contact': { lastSpecial = e.special; const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (e.special) audio.play('special', vol); if (e.note === 'chain' && live) { audio.play('special', 0.7); stop = Math.max(stop, 0.09); } if (live) incoming(e.player, e.kind); break; }
+    case 'contact': { lastSpecial = e.special; const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (live && hard && (e.special || e.note === 'chain')) ui.rush(view, e.p, e.special ? '#d9b8ff' : '#ffe08a'); if (e.special) audio.play('special', vol); if (e.note === 'chain' && live) { audio.play('special', 0.7); stop = Math.max(stop, 0.09); } if (live) incoming(e.player, e.kind); break; }
     case 'block': audio.play('block', vol); if (live) stop = Math.max(stop, 0.06); buzz(e.player, 1, 1, 200); break;
     case 'body': audio.play('bump', vol); buzz(e.player, 0.8, 0.5, 160); break;
     case 'ball': if (e.kind === 'ground') audio.play('sand', vol * Math.min(1, 0.25 + e.speed / 14)); else audio.play(e.kind === 'net' ? 'net' : e.kind === 'tape' ? 'tape' : 'post', vol * Math.min(1, e.speed / 8)); break;
-    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay') && replay.wants(world, e.why, lastSpecial)) want = 1; for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
+    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
     case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
+    case 'emote': audio.play('perfect', 0.6); break;
     case 'five': audio.play('clap', vol); break;
     case 'drill': audio.play('perfect'); audio.play('cheer', 0.5); break;
     case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
@@ -157,15 +158,17 @@ function finish(): void {
   if (!last) { opt.tour++; save(); ui.results(world, [{ label: 'Next round', act: board }, { label: 'Main menu', act: () => mainMenu() }]); return; }
   opt.wins++; opt.tour = 0; save(); audio.play('special'); audio.play('cheer', 1.2); view.party = 24; view.onRocket = () => audio.play('rocket'); ui.results(world, [{ label: 'Main menu', act: () => mainMenu() }], 'Tour champions!', opt.wins === 1 ? 'New outfit unlocked for every beast: Champion' : `Tour wins: ${opt.wins}`);
 }
-let held = true; const replaySkip = (): boolean => !held;
+let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
   if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow; if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0;
   if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail(); } }
+  if (mode === 'match' && want === 2 && world.phase === 'point' && world.pt > 1.1) { want = 0; if (draw && replay.start(world, 0.75, 0.02, 0.36, 1.5)) { ui.replay(true, 'Line call'); view.mode = 'line'; view.lineT = 0; view.cutNext = true; view.fx.resetTrail(); setCall = false; } }
   if (!replay.playing) held = true; else if (!devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; })) held = false;
   if (replay.playing && draw) {
     if (mode === 'pause') { view.frame(replay.ghost!, 1, 0); return; }
     const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block') audio.play('block', 0.7); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
+    if (!setCall && replay.hold < 1.45) { setCall = true; ui.announce(call, '', call.startsWith('IN') ? 'gold low' : 'c1 low'); audio.play(call.startsWith('IN') ? 'cheer' : 'aww', 0.6); }
     view.shake *= 0.5; view.zoom = 0; view.frame(replay.ghost!, r.a, dt * replay.rate); audio.update(dt); if (!replay.playing || devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; }) && replaySkip()) endReplay(); return;
   }
   acc += sim; let n = 0;

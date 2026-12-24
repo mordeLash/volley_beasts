@@ -8,19 +8,19 @@ const TAU = Math.PI * 2;
 export const GYM: Mood = { sun: [-0.5, 0.82, 0.4], light: [1.05, 1.0, 0.93], shade: [0.6, 0.53, 0.66], rim: [1, 0.96, 0.85], shadow: '#4a2618', dark: 0.36 };
 /** A school gym on a summer afternoon: wooden floor, tall windows, a curtained stage and team banners. */
 export class Gym {
-  root = new THREE.Group(); private motes: THREE.Points; private t = 0; private shafts: THREE.Mesh; private flags: { m: THREE.Mesh; base: Float32Array }[] = [];
+  root = new THREE.Group(); /** Everything lying on or glowing over the floor: left out of its own reflection. */ ground = new THREE.Group(); private motes: THREE.Points; private t = 0; private shafts: THREE.Mesh; private flags: { m: THREE.Mesh; base: Float32Array }[] = [];
   constructor() {
-    const R = this.root, r = new Rng(77);
+    const R = this.root, r = new Rng(77), F = this.ground; R.add(F);
     // Floor: planks along the court, polished enough to mirror the windows
     const wood = canvasTex(1024, 512, (c, w, h) => {
       const rows = 16, H = h / rows, cols = ['#e2ab6b', '#dda362', '#e8b578', '#d99c5a', '#e4b071'];
       for (let j = 0; j < rows; j++) { const x0 = -r.range(20, 200), end = x0 + w; let x = x0; const seg: [number, number][] = []; while (x < end) { let l = r.range(170, 330); if (end - x - l < 120) l = end - x; seg.push([x, l]); if (x < 0) seg.push([x + w, l]); x += l; } for (const [x, l] of seg) { c.fillStyle = cols[(r.next() * cols.length) | 0]; c.fillRect(x, j * H, l, H); c.strokeStyle = 'rgba(150,92,42,.16)'; c.lineWidth = 1; for (let k = 0; k < 4; k++) { const y = j * H + r.range(4, H - 4); c.beginPath(); c.moveTo(x + 4, y); c.bezierCurveTo(x + l * 0.3, y + r.range(-4, 4), x + l * 0.6, y + r.range(-4, 4), x + l - 4, y); c.stroke(); } c.fillStyle = 'rgba(120,70,30,.42)'; c.fillRect(x + l - 1.5, j * H, 1.5, H); } c.fillStyle = 'rgba(120,70,30,.34)'; c.fillRect(0, j * H, w, 1.4); c.fillStyle = 'rgba(255,240,210,.3)'; c.fillRect(0, j * H + 1.6, w, 1.2); }
     }, [6, 6]);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshBasicMaterial({ map: wood })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2.3; floor.renderOrder = -8; R.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshBasicMaterial({ map: wood, transparent: true, opacity: 0.86 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 2.3; floor.renderOrder = -8; F.add(floor);
     const flat = (g: THREE.BufferGeometry, c: string, x: number, z: number, y = 0.012): THREE.BufferGeometry => place(g, c, [x, y, z], [-Math.PI / 2, 0, 0]), L = COURT.halfL, W = COURT.halfW, ln = (w: number, h: number, x: number, z: number, c = '#ffffff', y = 0.012): THREE.BufferGeometry => flat(new THREE.PlaneGeometry(w, h), c, x, z, y);
     const arcs = (x: number, s: number): THREE.BufferGeometry[] => [ln(0.05, 7.6, x, 0, '#3aa66a', 0.008), ln(5.2, 0.05, x + s * 2.6, 2.2, '#3aa66a', 0.008), ln(5.2, 0.05, x + s * 2.6, -2.2, '#3aa66a', 0.008), flat(new THREE.RingGeometry(1.75, 1.8, 40), '#3aa66a', x, 0, 0.008), flat(new THREE.RingGeometry(6.2, 6.25, 60, 1, s > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), '#e0554a', x + s * 4, 0, 0.007)];
-    R.add(new THREE.Mesh(merge([place(new THREE.PlaneGeometry(L * 2, W * 2), '#f0b271', [0, 0.004, 0], [-Math.PI / 2, 0, 0])]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false })));
-    R.add(new THREE.Mesh(merge([ln(L * 2 + 0.06, 0.07, 0, W), ln(L * 2 + 0.06, 0.07, 0, -W), ln(0.07, W * 2, L, 0), ln(0.07, W * 2, -L, 0), ln(0.06, W * 2, 0, 0), ...arcs(-9, -1), ...arcs(9, 1), ln(40, 0.05, 0, 6.1, '#3f7be0', 0.007), ln(40, 0.05, 0, -5.4, '#3f7be0', 0.007)]), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    F.add(new THREE.Mesh(merge([place(new THREE.PlaneGeometry(L * 2, W * 2), '#f0b271', [0, 0.004, 0], [-Math.PI / 2, 0, 0])]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false })));
+    F.add(new THREE.Mesh(merge([ln(L * 2 + 0.06, 0.07, 0, W), ln(L * 2 + 0.06, 0.07, 0, -W), ln(0.07, W * 2, L, 0), ln(0.07, W * 2, -L, 0), ln(0.06, W * 2, 0, 0), ...arcs(-9, -1), ...arcs(9, 1), ln(40, 0.05, 0, 6.1, '#3f7be0', 0.007), ln(40, 0.05, 0, -5.4, '#3f7be0', 0.007)]), new THREE.MeshBasicMaterial({ vertexColors: true })));
     // Back wall, painted in one piece: 38 m wide, 11 m high
     const M = 70, WW = 38, HH = 10.5, wall = canvasTex(WW * M, HH * M, (c, w, h) => {
       const X = (m: number): number => (m + WW / 2) * M, Y = (m: number): number => h - m * M, box = (x0: number, y0: number, x1: number, y1: number, col: string | CanvasGradient): void => { c.fillStyle = col; c.fillRect(X(x0), Y(y1), (x1 - x0) * M, (y1 - y0) * M); };
@@ -68,11 +68,11 @@ export class Gym {
     // Window light: soft shafts, and their reflection on the floor
     const shaft = canvasTex(256, 256, (c) => { const g2 = c.createLinearGradient(0, 0, 0, 256); g2.addColorStop(0, 'rgba(255,248,222,.85)'); g2.addColorStop(1, 'rgba(255,248,222,0)'); c.fillStyle = g2; for (const x of [6, 92, 178]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 60, 0); c.lineTo(x + 76, 256); c.lineTo(x + 6, 256); c.fill(); } });
     const am = new THREE.MeshBasicMaterial({ map: shaft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.16, side: THREE.DoubleSide });
-    this.shafts = new THREE.Mesh(merge([-12, 12].flatMap((x) => [0, 1].map((k) => { const q = new THREE.PlaneGeometry(11, 9); q.rotateX(-0.55); q.translate(x + k * 0.7, 4.2, -6.2 + k * 1.1); return q; }))), am); this.shafts.renderOrder = 6; R.add(this.shafts);
+    this.shafts = new THREE.Mesh(merge([-12, 12].flatMap((x) => [0, 1].map((k) => { const q = new THREE.PlaneGeometry(11, 9); q.rotateX(-0.55); q.translate(x + k * 0.7, 4.2, -6.2 + k * 1.1); return q; }))), am); this.shafts.renderOrder = 6; F.add(this.shafts);
     const gloss = canvasTex(1024, 256, (c) => { for (const [x, w, col, o] of [[60, 190, '255,255,255', 0.5], [275, 120, '255,255,255', 0.5], [640, 120, '255,255,255', 0.5], [785, 190, '255,255,255', 0.5], [405, 215, '190,40,60', 0.34]] as [number, number, string, number][]) { const g3 = c.createLinearGradient(0, 0, 0, 256); g3.addColorStop(0, `rgba(${col},${o})`); g3.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g3; for (let k = 0; k < 3; k++) c.fillRect(x + k * 5, 0, w - k * 10, 256 - k * 40); } });
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(38, 11), new THREE.MeshBasicMaterial({ map: gloss, transparent: true, depthWrite: false, opacity: 0.5 })); gl.rotation.x = -Math.PI / 2; gl.position.set(0, 0.015, -4.9); gl.renderOrder = 1; R.add(gl);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(38, 11), new THREE.MeshBasicMaterial({ map: gloss, transparent: true, depthWrite: false, opacity: 0.22 })); gl.rotation.x = -Math.PI / 2; gl.position.set(0, 0.015, -4.9); gl.renderOrder = 1; F.add(gl);
     const mp = new Float32Array(120 * 3); for (let i = 0; i < 120; i++) mp.set([r.range(-14, 14), r.range(0.4, 7), r.range(-8, 2)], i * 3); const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#fff3cf', size: 0.035, transparent: true, opacity: 0.6, depthWrite: false })); R.add(this.motes); void paint;
+    this.motes = new THREE.Points(mg, new THREE.PointsMaterial({ color: '#fff3cf', size: 0.035, transparent: true, opacity: 0.6, depthWrite: false })); F.add(this.motes); void paint;
   }
   update(dt: number): void {
     this.t += dt; const t = this.t; this.motes.position.set(Math.sin(t * 0.1) * 0.8, Math.sin(t * 0.17) * 0.4, 0); (this.shafts.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.03 * Math.sin(t * 0.6);

@@ -40,6 +40,8 @@ export class Player {
   serve: { kind: ServeKind; t: number; tc: number; x0: number; x1: number; jumped: boolean; done: boolean } | null = null;
   serveTries = 0;
   diveDir: V3 = v3(1, 0, 0);
+  /** Showing off after a point: 1 flex, 2 dance, 3 bow, 4 spin. */
+  emote = 0; emoteT = 9;
   mood = 0;                        // after a point: 1 happy, -1 sad
   stats = { kills: 0, aces: 0, blocks: 0, digs: 0, errors: 0, touches: 0 };
 

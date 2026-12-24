@@ -25,6 +25,7 @@ The right stick also aims. Buttons can be changed under Controls. New here? Star
 - **Jump when the rings meet.** They show where and when to take off for a spike.
 - After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
+- Close balls get a **line call** in slow motion. Between points, press any hit button to show off.
 
 ### In the air
 - **Spike**, **tip** over the hands, or **roll** a looping shot behind the block.

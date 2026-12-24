@@ -37,7 +37,10 @@ export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: numb
   });
 }
 /** Inked outline: the same mesh, inside out, pushed along its normals by a constant width on screen. */
-export const ink = (color = '#3a2318', px = 1): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+/** Every outline material in use, so a pass that does not need outlines can leave them out. */
+export const INKS = new Set<THREE.ShaderMaterial>();
+export const ink = (color = '#3a2318', px = 1): THREE.ShaderMaterial => { const m = inkMat(color, px); INKS.add(m); m.addEventListener('dispose', () => INKS.delete(m)); return m; };
+const inkMat = (color: string, px: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { col: { value: new THREE.Color(color) }, k: { value: 0.00115 * px } },
   vertexShader: `uniform float k; void main(){ mat4 M=modelViewMatrix;
       #ifdef USE_INSTANCING

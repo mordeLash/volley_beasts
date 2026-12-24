@@ -10,14 +10,14 @@ import { Lamp, Net, type VenueId } from './stage.ts';
 import { Fx } from './fx.ts';
 import { Crowd, Prints } from './crowd.ts';
 import { Rig } from './rig.ts';
-import { canvasTex, ink, paint, toon } from './toon.ts';
+import { canvasTex, ink, INKS, paint, toon } from './toon.ts';
 
-export type CamMode = 'replay' | 'match' | 'title' | 'select' | 'win';
+export type CamMode = 'line' | 'replay' | 'match' | 'title' | 'select' | 'win';
 export const SLOT_COLORS = ['#ff4d5e', '#2f8bff', '#ffb000', '#1fc77a'];
 
 export class View {
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(31, 16 / 9, 0.5, 400); beach = new Beach(); gym: Gym | null = null; net = new Net(); lamp: Lamp; venue: VenueId = 'beach'; fx = new Fx(); crowd = new Crowd(); prints: Prints; private foot = 1; rigs: Rig[] = []; private rigFor: World | null = null;
-  ball: THREE.Mesh; private ballO: THREE.Mesh; private dot: THREE.Mesh; private land: THREE.Mesh; private cueIn: THREE.Mesh; private cueOut: THREE.Mesh; private aim: THREE.Mesh; private feet: THREE.Mesh[] = [];
+  ball: THREE.Mesh; private ballO: THREE.Mesh; private dot: THREE.Mesh; private land: THREE.Mesh; private cueIn: THREE.Mesh; private mark: THREE.Mesh; private cueOut: THREE.Mesh; private aim: THREE.Mesh; private feet: THREE.Mesh[] = [];
   mode: CamMode = 'match'; shake = 0; zoom = 0; private at = new THREE.Vector3(0, 2.3, 0); private pos = new THREE.Vector3(-3.4, 5.2, 17.4); private t = 0; private stage: Rig[] = []; private stageG = new THREE.Group(); picks: (number | null)[] = []; hot: number[] = [0, 0, 0, 0]; private step: number[] = [0, 0, 0, 0]; private spinQ = new THREE.Quaternion(); private squash = 0; w = 1280; h = 720;
 
   constructor(canvas: HTMLCanvasElement, opts: { shadows: boolean; scale: number }) {
@@ -27,7 +27,7 @@ export class View {
     const tex = canvasTex(256, 128, (c, w, h) => { const im = c.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const la = (0.5 - j / h) * Math.PI, lo = (i / w) * Math.PI * 2, x = Math.cos(la) * Math.cos(lo), y = Math.sin(la), z = Math.cos(la) * Math.sin(lo), u = Math.atan2(z, x) * 3 + Math.sin(y * 2.6) * 2.4, s = Math.sin(u), e = Math.abs(s), o = (j * w + i) * 4, k = e < 0.09 ? [32, 44, 98] : s > 0 ? (Math.abs(y) > 0.86 ? [255, 255, 255] : [255, 207, 38]) : Math.sin(u * 0.5) > 0 ? [38, 92, 214] : [250, 250, 255]; im.data.set([...k, 255], o); } c.putImageData(im, 0, 0); });
     const bg = paint(new THREE.SphereGeometry(BALL.r * 1.06, 22, 16), '#ffffff'); this.ball = new THREE.Mesh(bg, toon({ map: tex })); this.ball.castShadow = true; this.ballO = new THREE.Mesh(bg, ink('#1d2440', 1.1)); S.add(this.ball, this.ballO);
     const disc = (r0: number, r1: number, c: string, o: number, y: number): THREE.Mesh => { const m = new THREE.Mesh(r0 ? new THREE.RingGeometry(r0, r1, 40) : new THREE.CircleGeometry(r1, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 2; m.visible = false; S.add(m); return m; };
-    this.dot = disc(0, 0.15, '#26366e', 0.5, 0.03); this.land = disc(0.78, 1, '#ffffff', 0.9, 0.032); this.cueIn = disc(0.8, 1, '#ffffff', 0.95, 0.036); this.cueOut = disc(0.9, 1, '#ffffff', 0.95, 0.037);
+    this.dot = disc(0, 0.15, '#26366e', 0.5, 0.03); this.land = disc(0.78, 1, '#ffffff', 0.9, 0.032); this.cueIn = disc(0.8, 1, '#ffffff', 0.95, 0.036); this.mark = disc(0, 0.09, '#5a3512', 0.85, 0.045); this.cueOut = disc(0.9, 1, '#ffffff', 0.95, 0.037);
     const sh = new THREE.Shape(); sh.absarc(0, 0, 0.42, 0, Math.PI * 2, false); const ho = new THREE.Path(); ho.absarc(0, 0, 0.33, 0, Math.PI * 2, true); sh.holes.push(ho); const cross = [sh]; for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a), q = new THREE.Shape(); q.moveTo(c * 0.2 - s * 0.045, s * 0.2 + c * 0.045); q.lineTo(c * 0.6 - s * 0.045, s * 0.6 + c * 0.045); q.lineTo(c * 0.6 + s * 0.045, s * 0.6 - c * 0.045); q.lineTo(c * 0.2 + s * 0.045, s * 0.2 - c * 0.045); cross.push(q); }
     this.aim = new THREE.Mesh(new THREE.ShapeGeometry(cross, 24), new THREE.MeshBasicMaterial({ color: '#ff3b4e', transparent: true, opacity: 0.85, depthWrite: false })); this.aim.rotation.x = -Math.PI / 2; this.aim.position.y = 0.035; this.aim.renderOrder = 3; this.aim.visible = false; S.add(this.aim);
     for (let i = 0; i < 4; i++) this.feet.push(disc(0.4, 0.5, SLOT_COLORS[i], 0.95, 0.028));
@@ -57,8 +57,15 @@ export class View {
     // Ball: spins with its real spin, stretches with speed
     const sp = Math.hypot(B.v.x, B.v.y, B.v.z), wl = Math.hypot(B.w.x, B.w.y, B.w.z); if (wl > 0.01 && B.live) { this.spinQ.setFromAxisAngle(new THREE.Vector3(B.w.x / wl, B.w.y / wl, B.w.z / wl), wl * dt); this.ball.quaternion.premultiply(this.spinQ); }
     this.squash *= Math.exp(-14 * dt); for (const m of [this.ball, this.ballO]) { m.visible = !sel; m.position.set(b.x, b.y, b.z); m.scale.setScalar(1 + this.squash); } this.ballO.quaternion.copy(this.ball.quaternion);
-    this.fx.heat += ((B.live && sp > 11 ? clamp((sp - 9) / 9, 0.25, 1) : 0) - this.fx.heat) * damp(20, dt); if (this.party > 0) this.confetti(dt); this.markers(w, b, t, sel); this.camera(w, b, dt, t); this.fx.update(sel ? 0 : dt, b, this.cam); this.gl.render(this.scene, this.cam);
+    this.fx.heat += ((B.live && sp > 11 ? clamp((sp - 9) / 9, 0.25, 1) : 0) - this.fx.heat) * damp(20, dt); if (this.party > 0) this.confetti(dt); this.markers(w, b, t, sel); this.camera(w, b, dt, t); this.fx.update(sel ? 0 : dt, b, this.cam); this.draw();
   }
+  /** On the polished gym floor the players are drawn once more, upside down, under a slightly see-through floor. */
+  private draw(): void {
+    const G = this.gl, S = this.scene; if (this.venue !== 'gym' || !this.shine) { G.autoClear = true; G.render(S, this.cam); return; }
+    const keep = new Set<THREE.Object3D>([...this.rigs.map((r) => r.root), this.ball, this.ballO, this.net.root, this.crowd.root, this.stageG, this.gym!.root]), was = S.children.map((c) => c.visible); S.children.forEach((c) => { if (!keep.has(c)) c.visible = false; });
+    this.gym!.ground.visible = false; INKS.forEach((m) => { m.visible = false; }); S.scale.y = -1; const au = G.shadowMap.autoUpdate; G.shadowMap.autoUpdate = false; G.autoClear = true; G.render(S, this.cam); G.shadowMap.autoUpdate = au; S.scale.y = 1; this.gym!.ground.visible = true; INKS.forEach((m) => { m.visible = true; }); S.children.forEach((c, i) => { c.visible = was[i]; }); G.autoClear = false; G.clearDepth(); G.render(S, this.cam); G.autoClear = true;
+  }
+  shine = true;
   private slide = 0;
   private steps(i: number, sp: number, p: V3, dt: number, yaw: number): void { this.step[i] += sp * dt; if (this.step[i] > 0.62) { this.step[i] = 0; this.foot = -this.foot; this.prints.add(p.x - Math.sin(yaw) * 0.15 * this.foot, p.z + Math.cos(yaw) * 0.15 * this.foot, yaw, 0.34, 0.2); if (this.foot > 0 && !this.fx.indoor) this.fx.add({ x: p.x, y: 0.08, z: p.z + 0.05 }, { x: 0, y: 0.5, z: 0 }, '#efd9ab', 0.12, 0.32, 0.4, 0, 1, 0.8); } }
 
@@ -74,17 +81,21 @@ export class View {
       }
       if ((h.state === 'air' && h.intent !== 'block' && w.canTouch(h)) || h.state === 'serve') { const q = w.aimPoint(h); aim = true; this.aim.position.set(q.x, 0.035, q.z); this.aim.rotation.z = t * 1.5; }
     }
+    this.mark.visible = this.mode === 'line' && this.lineT > 0.75; this.mark.position.set(this.spot.x, 0.045, this.spot.z);
     this.cueIn.visible = this.cueOut.visible = cue; this.aim.visible = aim;
   }
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
     if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 - 0.05, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); pos.set(-2.9 + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; at.lerp(new THREE.Vector3(b.x, b.y, b.z), 0.4); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), 0.32); k = damp(9, dt); } }
     else if (this.mode === 'replay') { const s = this.replaySide; at.set(b.x * 0.75, 1.1 + b.y * 0.42, b.z * 0.5); pos.set(b.x * 0.55 + s * 4.6, 1.25 + b.y * 0.12, b.z * 0.3 + 8.4 * wide); k = damp(5, dt); }
+    else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.42, 0); pos.set(0, 1.75, 12.6 * wide); }
     else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; at.set((p.x + q.x) / 2, 1.25, (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 2.2, 1.9, at.z + 8 * wide); k = damp(2.4, dt); }
     if (this.cutNext) { k = 1; this.cutNext = false; } this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
   }
+  /** Where a close ball came down, for the line camera. */
+  spot = { x: 0, z: 0 }; lineT = 0;
   replaySide = 1; cutNext = false; party = 0; private pop = 0;
   /** Confetti for as long as party lasts. */
   private rocket = 0.4; onRocket: () => void = () => {};
@@ -101,7 +112,7 @@ export class View {
       F.add(e.p, { x: 0, y: 0, z: 0 }, c, 0.25, hard ? 1.5 : 0.8, hard ? 0.3 : 0.24, 2, 0, 0.9); if (hard) { F.add(e.p, { x: 0, y: 0, z: 0 }, c, 1.3, 0.3, 0.2, 1); F.burst(e.p, 9, [c, '#fff'], 6, 0.3, 0.05, 0.35, 3, 0, 0); this.shake = Math.max(this.shake, clamp((e.speed - 13) / 9, 0.2, 1) + (e.special ? 0.6 : 0)); }
       else if (e.grade === 'perfect') F.burst(e.p, 5, ['#ffe27a', '#fff'], 2.4, 0.22, 0.05, 0.45, 1, 0, 0.4); if (e.note === 'chain') { F.burst(e.p, 16, ['#ff9a3c', '#ffd23c', '#fff'], 7, 0.32, 0.05, 0.5, 3, 0, 0.1); this.shake = 1.2; } if (e.special) F.burst(e.p, 18, ['#c58bff', '#7fe8ff', '#fff'], 5, 0.3, 0.05, 0.7, 1, 1, 0.4);
     } else if (e.t === 'block') { this.shake = 0.8; this.squash = 0.35; F.add(e.p, { x: 0, y: 0, z: 0 }, '#fff', 0.3, 1.4, 0.28, 2); F.burst(e.p, 8, ['#fff', '#8fd0ff'], 5, 0.26, 0.05, 0.35, 3, 0, 0.2); }
-    else if (e.t === 'ball') { if (e.kind === 'ground') { if (e.speed > 2) this.prints.add(e.p.x, e.p.z, 0, 0.55, 0.45); F.sand(e.p, clamp(4 + e.speed * 1.1, 4, 18) | 0, clamp(e.speed * 0.3, 1, 4.5)); this.shake = Math.max(this.shake, clamp((e.speed - 8) / 14, 0, 0.7)); } else if (e.kind === 'net') this.net.poke(e.p.y, e.p.z, 0); else if (e.kind === 'tape') { this.net.poke(e.p.y, e.p.z, -e.n.x * e.speed * 0.5); F.burst(e.p, 5, '#fff', 2, 0.14, 0.05, 0.3, 3); } }
+    else if (e.t === 'ball') { if (e.kind === 'ground') { if (e.speed > 2) this.prints.add(e.p.x, e.p.z, 0, 0.55, 0.45); if (this.mode === 'line') F.burst({ x: e.p.x, y: 0.05, z: e.p.z }, 9, ['#c9a56a', '#e6cd97'], 1.6, 0.05, 0.03, 0.5, 1, -5, 1.2); else F.sand(e.p, clamp(4 + e.speed * 1.1, 4, 18) | 0, clamp(e.speed * 0.3, 1, 4.5)); this.shake = Math.max(this.shake, clamp((e.speed - 8) / 14, 0, 0.7)); } else if (e.kind === 'net') this.net.poke(e.p.y, e.p.z, 0); else if (e.kind === 'tape') { this.net.poke(e.p.y, e.p.z, -e.n.x * e.speed * 0.5); F.burst(e.p, 5, '#fff', 2, 0.14, 0.05, 0.3, 3); } }
     else if (e.t === 'five') { F.add(e.p, { x: 0, y: 0, z: 0 }, '#ffe27a', 0.3, 1.1, 0.3, 1); F.burst(e.p, 6, ['#ffe27a', '#fff'], 3, 0.18, 0.05, 0.4, 3, 0, 0.2); }
     else if (e.t === 'jump') F.sand(e.p, 4, 1.7); else if (e.t === 'land') { F.sand(e.p, 6, 2); this.prints.add(e.p.x, e.p.z - 0.16, 0, 0.42, 0.26); this.prints.add(e.p.x, e.p.z + 0.16, 0, 0.42, 0.26); if (w.players[e.player].c.id === 'panda') this.shake = Math.max(this.shake, 0.16); }
     else if (e.t === 'dive') { F.sand(e.p, 7, 2.4); } else if (e.t === 'stun') { const p = w.players[e.player]; F.burst({ x: p.p.x, y: p.p.y + p.c.height, z: p.p.z }, 6, ['#ffe27a', '#fff'], 1.8, 0.3, 0.12, 0.9, 1, 0, 0.6); }
