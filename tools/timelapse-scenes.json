@@ -1,0 +1,10 @@
+{
+  "v0.5": [{ "query": "demo=1&seed=21", "skip": 4, "dur": 6 }],
+  "v0.6": [{ "query": "demo=1&seed=33", "skip": 5, "dur": 6 }],
+  "v0.7": [
+    { "query": "seed=5", "skip": 0.8, "dur": 1.8, "js": "__cap.board(1)" },
+    { "query": "demo=1&seed=7&venue=gym", "skip": 3.4, "dur": 3.6 },
+    { "query": "demo=1&seed=11&venue=sunset&styles=1,2,3,4", "skip": 3.4, "dur": 3.2 },
+    { "query": "demo=1&seed=21&venue=night&styles=5,6,1,2", "skip": 3.6, "dur": 3.2 }
+  ]
+}

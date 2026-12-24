@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const SUN = new THREE.Vector3(-0.55, 0.78, 0.42).normalize();
-const shared = { sun: { value: SUN } };
+/** Colours every cel-shaded surface shares, so a venue can change the time of day at once. */
+export const LIGHT = { light: { value: new THREE.Color(1.06, 1.02, 0.95) }, shade: { value: new THREE.Color(0.5, 0.5, 0.72) }, rim: { value: new THREE.Color(1, 0.93, 0.78) } };
+const shared = { sun: { value: SUN }, lightC: LIGHT.light, shadeC: LIGHT.shade, rimC: LIGHT.rim };
 
 /** Two-tone cel shading with a cool shadow tint and a warm rim, driven by vertex colours and an optional pattern map. */
 export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: number } = {}): THREE.ShaderMaterial {
@@ -16,7 +18,7 @@ export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: numb
       M=M*instanceMatrix;
       #endif
       vec4 w=M*vec4(position,1.); vN=normalize(mat3(M)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 sun; uniform float flash; uniform vec3 tint; uniform float soft; varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
+    fragmentShader: `uniform vec3 sun; uniform vec3 lightC; uniform vec3 shadeC; uniform vec3 rimC; uniform float flash; uniform vec3 tint; uniform float soft; varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
       #ifdef USE_PAT
       uniform sampler2D map;
       #endif
@@ -25,10 +27,10 @@ export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: numb
       c*=texture2D(map,vU).rgb;
       #endif
       float d=dot(n,sun)*.5+.5; float lit=smoothstep(.5-soft,.5+soft,d);
-      vec3 shade=c*vec3(.50,.50,.72)+vec3(.012,.014,.03); vec3 light=c*vec3(1.06,1.02,.95);
-      vec3 o=mix(shade,light,lit); o+=c*.10*smoothstep(.80,.84,d);
-      o+=c*vec3(.20,.30,.42)*(1.-lit)*smoothstep(.35,.0,n.y+.45);
-      float rim=pow(1.-max(dot(n,vV),0.),3.); o+=vec3(1.,.93,.78)*smoothstep(.42,.55,rim)*.28*lit;
+      vec3 shade=c*shadeC+shadeC*.03; vec3 light=c*lightC;
+      vec3 o=mix(shade,light,lit); o+=c*lightC*.10*smoothstep(.80,.84,d);
+      o+=c*shadeC*vec3(.4,.6,.6)*(1.-lit)*smoothstep(.35,.0,n.y+.45);
+      float rim=pow(1.-max(dot(n,vV),0.),3.); o+=rimC*smoothstep(.42,.55,rim)*.28*lit;
       gl_FragColor=vec4(mix(o,vec3(1.),flash),1.);
       #include <colorspace_fragment>
       }`,
@@ -59,7 +61,7 @@ export function blob(r: P3, at: P3, color: string, rot: P3 = [0, 0, 0], seg = 14
 export function place(g: THREE.BufferGeometry, color: string, at: P3 = [0, 0, 0], rot: P3 = [0, 0, 0]): THREE.BufferGeometry {
   g.rotateX(rot[0]); g.rotateY(rot[1]); g.rotateZ(rot[2]); g.translate(...at); return paint(g, color);
 }
-export const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeGeometries(gs.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+export const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => { const g = mergeGeometries(gs.map((q) => (q.index ? q.toNonIndexed() : q)))!; if (gs[0].userData.sdf) g.userData.sdf = gs[0].userData.sdf; return g; };
 
 export interface Prim { at: P3; r: P3; rot?: number }
 /**
@@ -83,8 +85,10 @@ export function organic(center: P3, prims: Prim[], k: number, color: (x: number,
     const X = center[0] + x * lo, Y = center[1] + y * lo, Z = center[2] + z * lo, e = 0.004; p.setXYZ(i, X, Y, Z);
     const nx = f(X + e, Y, Z) - f(X - e, Y, Z), ny = f(X, Y + e, Z) - f(X, Y - e, Z), nz = f(X, Y, Z + e) - f(X, Y, Z - e), l = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / l, ny / l, nz / l);
   }
-  return paint(g, color);
+  g.userData.sdf = f; return paint(g, color);
 }
+/** Distance from the vertical axis at x0 to an organic surface, looking along angle a at height y. */
+export function reachTo(f: (x: number, y: number, z: number) => number, x0: number, y: number, a: number): number { let lo = 0, hi = 0.9; const c = Math.cos(a), s = Math.sin(a); for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; if (f(x0 + c * m, y, s * m) < 0) lo = m; else hi = m; } return lo; }
 export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat?: [number, number]): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;

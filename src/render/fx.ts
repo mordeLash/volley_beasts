@@ -7,7 +7,7 @@ const N = 420;
 export class Fx {
   root = new THREE.Group(); private geo = new THREE.BufferGeometry(); private a = { p: new Float32Array(N * 3), c: new Float32Array(N * 4), s: new Float32Array(N * 3) };
   private v = new Float32Array(N * 3); private life = new Float32Array(N); private max = new Float32Array(N); private g = new Float32Array(N); private sz = new Float32Array(N * 2); private al = new Float32Array(N); private i = 0; private mat: THREE.ShaderMaterial; private c = new THREE.Color();
-  private tp: THREE.Vector3[] = []; private tw: number[] = []; private trail: THREE.Mesh; private tg = new THREE.BufferGeometry(); heat = 0; trailColor = new THREE.Color('#fff');
+  private tp: THREE.Vector3[] = []; private tw: number[] = []; private trail: THREE.Mesh; private tg = new THREE.BufferGeometry(); indoor = false; tint = new THREE.Color(1, 1, 1); heat = 0; trailColor = new THREE.Color('#fff');
   constructor() {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.a.p, 3)); this.geo.setAttribute('col', new THREE.BufferAttribute(this.a.c, 4)); this.geo.setAttribute('inf', new THREE.BufferAttribute(this.a.s, 3));
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 720 } },
@@ -34,7 +34,8 @@ export class Fx {
   burst(p: V3, n: number, color: string | string[], speed: number, s0: number, s1: number, life: number, shape: Shape = 0, grav = 0, up = 0.5): void {
     for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, e = Math.random() * 1.2 - 0.2 + up, s = speed * (0.35 + Math.random() * 0.75); this.add(p, { x: Math.cos(a) * s, y: e * s, z: Math.sin(a) * s * 0.8 }, Array.isArray(color) ? color[(Math.random() * color.length) | 0] : color, s0 * (0.7 + Math.random() * 0.6), s1, life * (0.6 + Math.random() * 0.6), shape, grav); }
   }
-  sand(p: V3, n: number, power: number): void { this.burst({ x: p.x, y: 0.06, z: p.z }, n, ['#f3dfb4', '#e9cf9c', '#fff3d6'], power, 0.16, 0.42, 0.55, 0, 6, 0.75); this.burst({ x: p.x, y: 0.05, z: p.z }, n, ['#d9b97e', '#f0d9a6'], power * 1.8, 0.05, 0.03, 0.6, 0, 11, 1); }
+  /** Sand outdoors; on a wooden floor just a little dust. */
+  sand(p: V3, n: number, power: number): void { if (this.indoor) { this.burst({ x: p.x, y: 0.05, z: p.z }, (n / 3) | 0, ['#ffffff', '#fff1dc'], power * 0.9, 0.1, 0.26, 0.3, 0, 1, 0.3); return; } const T = (c: string): string => '#' + new THREE.Color(c).multiply(this.tint).getHexString(); this.burst({ x: p.x, y: 0.06, z: p.z }, n, ['#f3dfb4', '#e9cf9c', '#fff3d6'].map(T), power, 0.16, 0.42, 0.55, 0, 6, 0.75); this.burst({ x: p.x, y: 0.05, z: p.z }, n, ['#d9b97e', '#f0d9a6'].map(T), power * 1.8, 0.05, 0.03, 0.6, 0, 11, 1); }
   resetTrail(): void { this.tp.length = 0; this.tw.length = 0; }
   update(dt: number, ball: V3, cam: THREE.Camera): void {
     for (let i = 0; i < N; i++) {

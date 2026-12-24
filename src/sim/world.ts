@@ -27,6 +27,8 @@ export interface MatchConfig {
   assist?: boolean;                  // wider timing windows for human players
   follow?: boolean;                  // a lone human always controls whoever plays the ball
   drill?: DrillId;                   // training mode: no score
+  names?: string[]; styles?: number[]; // rivals can have their own names and outfits, per player id
+  indoor?: boolean;                  // wooden floor: the ball bounces
 }
 /** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
 interface Zone { hd: number; hs: number; y: number; ys: number; ttl: number }
@@ -51,11 +53,11 @@ export class World {
   constructor(cfg: MatchConfig) {
     this.cfg = cfg; this.rng = new Rng(cfg.seed ?? 1);
     for (let i = 0; i < 4; i++) {
-      const p = new Player(i, i < 2 ? 0 : 1, (i % 2) as 0 | 1, CHARS[cfg.chars[i < 2 ? 0 : 1][i % 2]]);
+      const p = new Player(i, i < 2 ? 0 : 1, (i % 2) as 0 | 1, { ...CHARS[cfg.chars[i < 2 ? 0 : 1][i % 2]], ...(cfg.names?.[i] ? { name: cfg.names[i] } : {}) });
       p.human = cfg.humans?.[i] ?? -1; this.players.push(p);
       p.p = this.home(p); p.p.x *= 1.25; p.prev = copy(p.p);
     }
-    this.ai = new AI(this, cfg.difficulty ?? 'normal'); this.drill = cfg.drill ? DRILLS[cfg.drill] : null;
+    if (cfg.indoor) this.ball.floor = 0.72; this.ai = new AI(this, cfg.difficulty ?? 'normal'); this.drill = cfg.drill ? DRILLS[cfg.drill] : null;
     this.serving = this.rng.chance(0.5) ? 0 : 1;
     if (this.drill) { const m = this.me(); this.serving = m.team; this.order[m.team] = m.slot; }
     this.beginServe();

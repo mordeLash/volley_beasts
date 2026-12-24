@@ -15,6 +15,8 @@ export interface Ball {
   /** Which side of the net the ball is on for net contact: -1 or +1. */
   side: number;
   live: boolean;
+  /** Bounciness of the ground: sand kills the ball, a wooden floor does not. */
+  floor: number;
 }
 export type HitKind = 'net' | 'tape' | 'antenna' | 'post' | 'ground' | 'plate' | 'capsule';
 export interface BallHit { kind: HitKind; p: V3; n: V3; speed: number; tag?: number; edge?: number }
@@ -23,7 +25,7 @@ export interface BallHit { kind: HitKind; p: V3; n: V3; speed: number; tag?: num
 export interface Plate { c: V3; n: V3; u: V3; t: V3; hu: number; ht: number; v: V3; e: number; mu: number; tag: number }
 export interface Capsule { a: V3; b: V3; r: number; v: V3; e: number; mu: number; tag: number }
 
-export const makeBall = (): Ball => ({ p: v3(0, 3, 0), v: v3(), w: v3(), float: 0, phase: 0, age: 0, side: -1, live: true });
+export const makeBall = (): Ball => ({ p: v3(0, 3, 0), v: v3(), w: v3(), float: 0, phase: 0, age: 0, side: -1, live: true, floor: 0.35 });
 
 /** Free flight only. The shot solver and the real ball share this, so aimed shots land where they were aimed. */
 export function flight(p: V3, v: V3, w: V3, dt: number): void {
@@ -97,9 +99,9 @@ function sub(b: Ball, h: number, hits: BallHit[], plates: Plate[], caps: Capsule
   // Sand
   if (p.y < R) {
     p.y = R;
-    const s = bounce(b, v3(0, 1, 0), b.live ? 0.42 : 0.35, 0.75);
+    const s = bounce(b, v3(0, 1, 0), b.floor, b.floor > 0.5 ? 0.35 : 0.75);
     if (s > 0.25) hits.push({ kind: 'ground', p: v3(p.x, 0, p.z), n: v3(0, 1, 0), speed: s });
-    const k = Math.exp(-2.4 * h); v.x *= k; v.z *= k; b.w.x *= k; b.w.y *= k; b.w.z *= k;
+    const k = Math.exp((b.floor > 0.5 ? -0.5 : -2.4) * h); v.x *= k; v.z *= k; b.w.x *= k; b.w.y *= k; b.w.z *= k;
     if (Math.abs(v.y) < 0.35) v.y = 0;
   }
 

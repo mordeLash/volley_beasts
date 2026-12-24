@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v0.7: Four courts and a tour
+_2026-12-24 23:07_
+
+- Sunset Bay, Moonlight and a School Gym with its own floor, echo and jerseys
+- Beach Tour: four rounds against named rivals
+- Seven outfits, one to unlock
+- Two players can join the tour
+
 ## v0.6: Beach life
 _2026-12-24 22:56_
 

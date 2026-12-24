@@ -5,6 +5,7 @@ import { CHARS, CHAR_IDS, statBars } from '../sim/characters.ts';
 import type { Action, Device, Family, Input } from '../input/input.ts';
 import type { View } from '../render/view.ts';
 import { SLOT_COLORS } from '../render/view.ts';
+import type { Round } from '../tour.ts';
 
 const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | 'alt', string>> = {
   xbox: { jump: 'A|a', touch: 'B|b', hit: 'X|x', set: 'Y|y', dive: 'RB', special: 'LT', start: '☰', move: 'L', ok: 'A|a', back: 'B|b', alt: 'Y|y' },
@@ -46,9 +47,9 @@ export class UI {
   title(): void { this.show('', `<div class="logo big">Beach<b>Beasts</b></div><div class="tag pulse">Press ${this.g('ok')} to play</div><div class="foot">Controller or keyboard. Up to four players.</div>`); }
 
   // ---- character select: the animals themselves are 3D; these are the cards under them
-  select(seats: Seat[], partner: number | null, msg: string): void {
+  select(seats: Seat[], partner: number | null, msg: string, styles: string[]): void {
     const badge = (i: number): string => seats.map((s, k) => (s.pick === i ? `<span class="${s.locked ? 'lk' : ''}" style="background:${SLOT_COLORS[k]}">P${k + 1}${s.locked ? ' ✓' : ''}${seats.length > 1 ? (s.team ? ' ▶' : ' ◀') : ''}</span>` : '')).join('') + (partner === i ? '<span style="background:#5a76ad">Partner</span>' : '');
-    const html = `<div class="top"><div class="h big">Pick your beast</div><p>${msg}</p></div><div class="cards">${CHAR_IDS.map((id, i) => { const c = CHARS[id], on = seats.some((s) => s.pick === i && !s.locked) || partner === i; return `<div class="card ${on ? 'on' : ''}" data-i="${i}"><div class="bdg">${badge(i)}</div><div class="nm big">${c.name}<small>${c.title}</small></div><div class="st">${statBars(c).map(([n, v]) => `<span>${n}</span><i><b style="width:${Math.round(Math.min(10, v) * 10)}%"></b></i>`).join('')}</div><p><em>${c.special}:</em> ${c.specialText}</p></div>`; }).join('')}</div>`;
+    const html = `<div class="top"><div class="h big">Pick your beast</div><p>${msg}</p></div><div class="cards">${CHAR_IDS.map((id, i) => { const c = CHARS[id], on = seats.some((s) => s.pick === i && !s.locked) || partner === i; return `<div class="card ${on ? 'on' : ''}" data-i="${i}"><div class="bdg">${badge(i)}</div><div class="nm big">${c.name}<small>${c.title}</small></div><div class="fit">▲ ${styles[i]} ▼</div><div class="st">${statBars(c).map(([n, v]) => `<span>${n}</span><i><b style="width:${Math.round(Math.min(10, v) * 10)}%"></b></i>`).join('')}</div><p><em>${c.special}:</em> ${c.specialText}</p></div>`; }).join('')}</div>`;
     if (this.screen?.dataset.k === 'sel') this.screen.innerHTML = html; else { this.show('', html); this.screen!.dataset.k = 'sel'; }
   }
   cardAt(e: MouseEvent): number { const c = (e.target as HTMLElement).closest?.('.card') as HTMLElement | null; return c ? +c.dataset.i! : -1; }
@@ -70,6 +71,12 @@ export class UI {
     this.menu('dim', `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. At the net on defence: block')}${r(g('dive'), 'Dive')}
     <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
     <h3>Serving</h3>${r(g('hit'), 'Jump serve: fast topspin')}${r(g('set'), 'Jump float: wobbles')}${r(g('jump'), 'Standing float')}${r(g('touch'), 'Underhand sky ball')}<span style="grid-column:1/-1">Press once to toss, then again as the ball meets your hand.</span></div></div>`, [{ label: 'Back', act: back }]);
+  }
+
+  /** The tour map: four stops on a string, the next one lit. */
+  tour(T: Round[], at: number, items: MenuItem[]): void {
+    const r = T[at], dots = T.map((t, i) => `<div class="stop ${i < at ? 'done' : i === at ? 'now' : ''}"><i>${i < at ? '★' : i + 1}</i><b>${t.place}</b><small>${t.round}</small></div>`).join('<u></u>');
+    this.menu('dim lite', `<div class="h big" style="font-size:3.6em">Beach Tour</div><div class="stops">${dots}</div><div class="panel vs"><small>${r.round} &nbsp;·&nbsp; first to ${r.points}</small><div class="big">${r.team}</div><p><b>${r.names[0]}</b> the ${CHARS[r.chars[0]].id} &nbsp;and&nbsp; <b>${r.names[1]}</b> the ${CHARS[r.chars[1]].id}</p><p><em>“${r.line}”</em></p></div>`, items);
   }
 
   // ---- match HUD
@@ -120,10 +127,10 @@ export class UI {
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
     else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
-  results(w: World, again: () => void, change: () => void, menu: () => void): void {
+  results(w: World, items: MenuItem[], title = '', note = ''): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
     const rows = w.players.map((p) => `<tr class="${p.id === 2 ? 'sep' : ''}"><td>${p.c.name}${p.human >= 0 ? ` <b style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</b>` : ''}</td><td>${p.stats.kills}</td><td>${p.stats.aces}</td><td>${p.stats.blocks}</td><td>${p.stats.digs}</td><td>${p.stats.errors}</td></tr>`).join('');
-    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${nm} win!</div><div style="flex:1"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table></div>`, [{ label: 'Rematch', act: again }, { label: 'Change beasts', act: change }, { label: 'Main menu', act: menu }]);
+    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div style="flex:1"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table></div>`, items);
     (this.screen!.querySelector('.menu') as HTMLElement).style.cssText = 'flex-direction:row;margin:1em 0 1.4em';
   }
 }
