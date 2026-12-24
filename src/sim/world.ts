@@ -25,6 +25,7 @@ export interface MatchConfig {
   humans?: number[];                 // control slot per player id, -1 for AI
   difficulty?: Difficulty; points?: number; sets?: number; seed?: number;
   assist?: boolean;                  // wider timing windows for human players
+  follow?: boolean;                  // a lone human always controls whoever plays the ball
   drill?: DrillId;                   // training mode: no score
 }
 /** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
@@ -72,6 +73,7 @@ export class World {
     const s = this.server(); this.holder = s.id; s.serveTries = 0; this.drillHit = false;
     if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
+    if (this.cfg.follow && s.human < 0 && this.mate(s).human >= 0) this.swap(this.mate(s), s);
     for (const p of this.players) { p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
   }
 
@@ -526,6 +528,13 @@ export class World {
     return a >= t - 1 && a > b && last(0) ? 0 : b >= t - 1 && b > a && last(1) ? 1 : -1;
   }
 
+  /** Hands a person's control over to their partner, without turning held buttons into fresh presses. */
+  private swap(from: Player, to: Player): void { to.human = from.human; from.human = -1; to.inp = { ...from.inp }; from.inp = noInput(); from.disarm(); }
+  private swapId = -1;
+  private followBall(): void {
+    if (!this.cfg.follow || this.swapId === this.contactId || this.phase !== 'rally') return; this.swapId = this.contactId;
+    const c = this.players[this.chaser[this.toPlay]], m = this.mate(c); if (c.human < 0 && m.human >= 0) this.swap(m, c);
+  }
   /** Refreshes the predicted path, and with it which team and player should go for the ball. */
   repath(): void {
     this.path = predict(this.ball); this.pathT = this.time;
@@ -537,5 +546,6 @@ export class World {
       const cost = (p: Player): number => { const q = this.meetAt(p, 0.9) ?? this.land; return distXZ(p.p, q) / p.c.speed + (p.state === 'ground' ? 0 : 0.35) + (this.chaser[t] === p.id ? -0.08 : 0); };
       this.chaser[t] = cost(a) <= cost(b) ? a.id : b.id;
     }
+    this.followBall();
   }
 }

@@ -15,7 +15,7 @@
   "v": "v0.2",
   "title": "The beach",
   "at": "2026-12-24 22:27",
-  "loc": 1461,
+  "loc": 1706,
   "notes": [
    "Painted anime sky, cumulus clouds and an animated sea",
    "Palms, umbrellas, boards, islands, a sail boat and gulls",
@@ -49,6 +49,19 @@
    "Timing assist: a short slow-motion beat when a spike comes at you",
    "Underhand serve fixed",
    "rules and drills covered by tests"
+  ]
+ },
+ {
+  "v": "v0.5",
+  "title": "Instant replay",
+  "at": "2026-12-24 22:50",
+  "loc": 2724,
+  "notes": [
+   "Cinematic slow-motion replays of blocks, tools, specials and long rallies",
+   "AI attacks overpasses and fakes the spike to set",
+   "Option to always control whichever teammate plays the ball",
+   "Rebalanced music and effects",
+   "Timelapse tool that films every saved version"
   ]
  }
 ]

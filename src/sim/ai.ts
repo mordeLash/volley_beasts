@@ -39,7 +39,7 @@ export class AI {
     if (w.phase !== 'rally') return i;
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
-      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.35 * L.iq); b.shot = null; b.fired = false; b.jumped = false;
+      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = false;
     }
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
@@ -77,13 +77,27 @@ export class AI {
   }
 
   private playBall(p: Player, i: PInput, b: Brain, L: Level, used: number): void {
+    const w = this.w;
     if (p.state === 'dive' || p.state === 'getup' || p.state === 'land') return;
     if (used === 2) return this.attack(p, i, b, L);
     if (used === 1 && (b.dump || b.jumped)) {
       const q = this.when(p, spikeY(p.c)); if (b.jumped || (q && Math.abs(q.p.x) < 1.7 && q.top > spikeY(p.c) - 0.15 && q.t > 0.5)) return this.attack(p, i, b, L, true);
     }
+    // An overpass: the other side has put it right above the net, so hit it straight away.
+    if (used === 0 && !w.lastBlock && (b.jumped || b.r2 < 0.3 + 0.7 * L.iq)) {
+      const q = this.when(p, spikeY(p.c)); if (b.jumped || (q && Math.abs(q.p.x) < 1.9 && q.top > spikeY(p.c) + 0.1 && q.t > 0.35 && q.t < 1.6 && Math.hypot(w.ball.v.x, w.ball.v.z) < 8)) return this.attack(p, i, b, L);
+    }
+    // Leave the ground as if to hit, then set: the block has to guess.
+    if (used === 1 && b.fake) {
+      const y = p.c.height + 0.32 + p.c.jump * 0.85, q = this.when(p, y);
+      if (p.state === 'air') { i.jump = true; if (q && q.t < 0.1 && !p.intent) i.set = true; return; }
+      if (q && Math.abs(q.p.x) < 2.4 && q.top > y + 0.25) {
+        const jx = q.p.x + p.side * 0.15, tj = q.t - tUp(p.c) * 0.85 - CROUCH, d = Math.hypot(jx - p.p.x, q.p.z - p.p.z);
+        if (tj > -0.1 && d < p.c.speed * Math.max(0, tj) + 0.5) { if (tj <= 0.01 && d < 0.6) i.jump = true; else this.go(p, i, jx, q.p.z, 0.2); return; }
+      }
+    }
     if (p.state === 'air') { if (this.cost(p) < 1 && !p.intent) { i.set = true; } return; }
-    const c = p.c, w = this.w, setQ = this.when(p, c.height + 0.28), q = this.when(p, c.height * 0.46);
+    const c = p.c, setQ = this.when(p, c.height + 0.28), q = this.when(p, c.height * 0.46);
     if (!q) return;
     if (used === 0 && !w.lastBlock) {
       const l = w.land, out = Math.max(Math.abs(l.x) - COURT.halfL, Math.abs(l.z) - COURT.halfW);

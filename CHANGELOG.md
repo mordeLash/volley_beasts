@@ -2,6 +2,15 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v0.5: Instant replay
+_2026-12-24 22:50_
+
+- Cinematic slow-motion replays of blocks, tools, specials and long rallies
+- AI attacks overpasses and fakes the spike to set
+- Option to always control whichever teammate plays the ball
+- Rebalanced music and effects
+- Timelapse tool that films every saved version
+
 ## v0.4: Beach school
 _2026-12-24 22:45_
 

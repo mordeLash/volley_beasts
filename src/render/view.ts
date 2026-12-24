@@ -9,7 +9,7 @@ import { Fx } from './fx.ts';
 import { Rig } from './rig.ts';
 import { canvasTex, ink, paint, toon } from './toon.ts';
 
-export type CamMode = 'match' | 'title' | 'select' | 'win';
+export type CamMode = 'replay' | 'match' | 'title' | 'select' | 'win';
 export const SLOT_COLORS = ['#ff4d5e', '#2f8bff', '#ffb000', '#1fc77a'];
 
 export class View {
@@ -38,7 +38,7 @@ export class View {
   }
 
   frame(w: World, a: number, dt: number): void {
-    if (this.rigFor !== w) this.setWorld(w); this.t += dt; const t = this.t, sel = this.mode === 'select', B = w.ball, b = { x: lerp(w.ballPrev.x, B.p.x, a), y: lerp(w.ballPrev.y, B.p.y, a), z: lerp(w.ballPrev.z, B.p.z, a) };
+    if (this.rigFor !== w && (w as unknown as { ghostOf?: World }).ghostOf !== this.rigFor) this.setWorld(w); this.t += dt; const t = this.t, sel = this.mode === 'select', B = w.ball, b = { x: lerp(w.ballPrev.x, B.p.x, a), y: lerp(w.ballPrev.y, B.p.y, a), z: lerp(w.ballPrev.z, B.p.z, a) };
     const pen = BALL.r - B.side * B.p.x, inNet = Math.abs(B.p.x) < 0.7 && B.p.y < COURT.netH && B.p.y > COURT.netBottom && pen > 0 && Math.abs(B.p.z) < COURT.postZ; this.beach.update(dt, B.p, inNet ? -B.side * pen : 0);
     this.stageG.visible = sel; this.beach.netG.visible = !sel; w.players.forEach((p, i) => { this.rigs[i].root.visible = !sel; if (!sel) { this.rigs[i].update(p, w, a, dt); this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt); } });
     if (sel) this.stage.forEach((r, i) => { this.hot[i] += ((this.picks.some((k) => k === i) ? 1 : 0) - this.hot[i]) * damp(12, dt); r.idle(dt, this.hot[i] > 0.5 ? 1 : 0, Math.PI / 2 + (1.5 - i) * -0.1); r.root.scale.setScalar(1 + this.hot[i] * 0.08); });
@@ -66,11 +66,13 @@ export class View {
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
     if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', f0 = clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 - 0.05, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); pos.set(-2.9 + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; at.lerp(new THREE.Vector3(b.x, b.y, b.z), 0.4); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), 0.32); k = damp(9, dt); } }
+    else if (this.mode === 'replay') { const s = this.replaySide; at.set(b.x * 0.75, 1.1 + b.y * 0.42, b.z * 0.5); pos.set(b.x * 0.55 + s * 4.6, 1.25 + b.y * 0.12, b.z * 0.3 + 8.4 * wide); k = damp(5, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.42, 0); pos.set(0, 1.75, 12.6 * wide); }
     else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; at.set((p.x + q.x) / 2, 1.25, (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 2.2, 1.9, at.z + 8 * wide); k = damp(2.4, dt); }
-    this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
+    if (this.cutNext) { k = 1; this.cutNext = false; } this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
   }
+  replaySide = 1; cutNext = false;
   /** Fast-forward without drawing: only the camera keeps up. */
   settle(w: World): void { this.camera(w, w.ball.p, 1 / 30, this.t); this.fx.resetTrail(); this.shake = 0; this.zoom = 0; }
 

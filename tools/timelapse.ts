@@ -1,0 +1,68 @@
+// Builds the "making of" film: for every saved version, the code that changed and then that version being played.
+// Clips are cached in .cache/timelapse, so only new versions are recorded. Usage: node tools/timelapse.ts [only=v0.3]
+import { chromium, type Page } from 'playwright-core';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
+interface Scene { query: string; skip: number; dur: number; js?: string; speed?: number }
+interface Ver { v: string; title: string; at: string; loc: number; notes: string[] }
+const FPS = 30, W = 1280, H = 720, C = '.cache/timelapse'; mkdirSync(C, { recursive: true }); mkdirSync('timelapse', { recursive: true });
+const list: Ver[] = JSON.parse(readFileSync('versions/versions.json', 'utf8')), only = process.argv[2]?.replace('only=', '');
+const match = (skip = 3, dur = 6.5, seed = 7): Scene => ({ query: `demo=1&seed=${seed}`, skip, dur }), SCENES: Record<string, Scene[]> = {
+  'v0.1': [match(3, 6)], 'v0.2': [match(3, 6)], 'v0.3': [{ query: 'seed=5', skip: 1, dur: 2 }, { query: 'demo=1&seed=7', skip: 0.5, dur: 2, js: "__cap.view.mode='select';__cap.view.picks=[0,2]" }, match(3.4, 6)], 'v0.4': [{ query: 'lesson=2', skip: 1.6, dur: 2.2 }, match(3, 5.5, 11)],
+};
+try { Object.assign(SCENES, JSON.parse(readFileSync('tools/timelapse-scenes.json', 'utf8'))); } catch { /* optional */ }
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const color = (l: string): string => esc(l).replace(/(\/\/.*$|\/\*.*?\*\/)|('(?:[^'\\]|\\.)*'|`[^`]*`)|\b(const|let|function|return|if|else|for|while|class|export|import|from|new|this|private|interface|type|switch|case|break|of|in|void|number|string|boolean)\b|\b(\d+(?:\.\d+)?)\b/g, (m, c, s, k, n) => (c ? `<i style="color:#7f93b8">${m}</i>` : s ? `<i style="color:#ffd58a">${m}</i>` : k ? `<i style="color:#7fd6ff">${m}</i>` : n ? `<i style="color:#ff9fb0">${m}</i>` : m));
+
+const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+class Clip {
+  ff; n = 0; fx: { t: number; k: string; p: number }[] = []; private file: string;
+  constructor(file: string) { this.file = file; this.ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '' + FPS, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '' + FPS, file], { stdio: ['pipe', 'inherit', 'inherit'] }); }
+  async frame(pg: Page): Promise<void> { const b = await pg.screenshot({ type: 'jpeg', quality: 88 }); if (!this.ff.stdin.write(b)) await new Promise((r) => this.ff.stdin.once('drain', r)); this.n++; }
+  async end(): Promise<void> { this.ff.stdin.end(); await new Promise((r) => this.ff.on('close', r)); writeFileSync(this.file.replace('.mp4', '.json'), JSON.stringify({ n: this.n, fx: this.fx })); }
+}
+const FX: Record<string, [string, number]> = { spike: ['spike', 1], serve: ['spike', 0.7], bump: ['bump', 0.7], dig: ['bump', 0.9], set: ['set', 0.8], jumpset: ['set', 0.8], tip: ['tip', 0.8], roll: ['bump', 0.8], stand: ['spike', 0.5], block: ['block', 1], point: ['cheer', 0.8], dive: ['dive', 0.8] };
+const label = (r: Ver, i: number): string => `<div style="position:fixed;left:28px;bottom:26px;z-index:99;font:800 19px 'Segoe UI',sans-serif;color:#fff;background:#13284fe8;border-radius:16px;padding:13px 22px 14px;box-shadow:0 5px 0 #0b1a38"><div style="font:900 34px/1.1 'Segoe UI Black','Segoe UI',sans-serif;color:#ffcf33">${r.v}<span style="color:#fff;margin-left:13px">${esc(r.title)}</span></div><div style="opacity:.85;margin-top:3px">${r.at.slice(11)} &nbsp;·&nbsp; ${r.loc.toLocaleString('en')} lines of code</div><div style="display:flex;gap:6px;margin-top:9px">${list.map((_, k) => `<span style="height:6px;flex:1;min-width:12px;border-radius:9px;background:${k <= i ? '#ffcf33' : '#ffffff40'}"></span>`).join('')}</div></div>`;
+
+async function record(r: Ver, i: number): Promise<void> {
+  const file = `${C}/${r.v}.mp4`; if (existsSync(file) && existsSync(file.replace('.mp4', '.json')) && only !== r.v) return; const t0 = Date.now(), clip = new Clip(file), prev = i ? list[i - 1].v : '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+  // 1. The code
+  const diff = execFileSync('git', ['diff', '--unified=0', prev, r.v, '--', 'src', 'tests', 'tools'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n'), rows: string[] = []; let files = 0, add = 0;
+  for (const l of diff) { if (l.startsWith('+++ ')) { files++; rows.push(`<h4>${esc(l.slice(6))}</h4>`); } else if (l[0] === '+') { add++; if (l.length > 3) rows.push(`<div>${color(l.slice(1, 190))}</div>`); } }
+  const keep = rows.length > 620 ? rows.filter((x, k) => x.startsWith('<h4') || k % Math.ceil(rows.length / 620) === 0) : rows;
+  const cp = await br.newPage({ viewport: { width: W, height: H } });
+  await cp.setContent(`<body style="margin:0;background:#0d1730;overflow:hidden"><style>div{font:14px/20px Consolas,monospace;color:#dfe8ff;white-space:pre;padding-left:46px;border-left:4px solid #2fbf71}h4{font:800 17px Consolas,monospace;color:#ffcf33;margin:18px 0 6px 28px}i{font-style:normal}</style><section id="s" style="padding:60px 0">${keep.join('')}</section><aside style="position:fixed;right:36px;top:30px;text-align:right;font:900 54px/1 'Segoe UI Black',sans-serif;color:#3ddc84;text-shadow:0 0 24px #0d1730,0 0 24px #0d1730">+${add.toLocaleString('en')}<p style="font:800 19px 'Segoe UI';color:#fff;margin:6px 0">lines in ${files} files</p></aside>${label(r, i)}</body>`);
+  const N = Math.round(FPS * Math.min(2.6, 1.2 + keep.length / 260)), hgt: number = await cp.evaluate('document.getElementById("s").scrollHeight');
+  clip.fx.push({ t: 0, k: 'whoosh', p: 1 }); for (let k = 0; k < N; k++) { const u = k / (N - 1), e = u * u * (3 - 2 * u); await cp.evaluate((y) => { (document.getElementById('s') as HTMLElement).style.transform = `translateY(${-y}px)`; }, Math.max(0, hgt - H) * e); await clip.frame(cp); } await cp.close();
+  // 2. The game at that version
+  clip.fx.push({ t: clip.n / FPS, k: 'ok', p: 1 });
+  for (const s of SCENES[r.v] ?? [match()]) {
+    const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(pathToFileURL(resolve(`versions/${r.v}/index.html`)).href + '?capture=1&' + s.query); await pg.waitForFunction('window.__cap'); if (s.js) await pg.evaluate(s.js);
+    await pg.evaluate((n) => { const c = (window as any).__cap; for (let k = 0; k < n; k++) c.advance(1 / 30); }, Math.round(s.skip * 30)); await pg.evaluate((h) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); }, label(r, i));
+    let seen: number = await pg.evaluate('__cap.log?.length ?? 0');
+    for (let k = 0; k < s.dur * FPS; k++) { const ev: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); return c.log?.slice(n) ?? []; }, [(s.speed ?? 1) / FPS, seen]); seen += ev.length; for (const e of ev) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); }
+    await pg.close();
+  }
+  await clip.end(); console.log(r.v, clip.n, 'frames', ((Date.now() - t0) / 1000).toFixed(0) + 's');
+}
+async function card(name: string, html: string, secs: number): Promise<void> {
+  const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(pathToFileURL(resolve(`versions/${list[list.length - 1].v}/index.html`)).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap'); await pg.evaluate('for(let i=0;i<40;i++)__cap.advance(1/30)');
+  await pg.evaluate((h) => { document.querySelector('#ui')!.innerHTML = h; }, html); const c = new Clip(`${C}/${name}.mp4`); for (let k = 0; k < secs * FPS; k++) { await pg.evaluate('__cap.advance(1/30)'); await c.frame(pg); } await c.end(); await pg.close();
+}
+for (const [i, r] of list.entries()) if (!only || only === r.v) await record(r, i);
+if (!only) {
+  const a = list[0], z = list[list.length - 1], span = Math.round((+new Date(z.at) - +new Date(a.at)) / 6e4), big = 'position:absolute;left:0;right:0;text-align:center;color:#fff;-webkit-text-stroke:.09em #17305c;paint-order:stroke fill';
+  await card('intro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:2em">The making of, version by version</div></div>`, 2.6);
+  await card('outro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:1.9em;text-align:center">${list.length} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
+  const parts = ['intro', ...list.map((r) => r.v), 'outro'], fx: { t: number; k: string; p: number }[] = []; let t = 0;
+  for (const p of parts) { const j = JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')); for (const e of j.fx) fx.push({ ...e, t: +(t + e.t).toFixed(3) }); t += j.n / FPS; } fx.push({ t: t - 4.4, k: 'cheer', p: 1 });
+  writeFileSync(`${C}/list.txt`, parts.map((p) => `file '${p}.mp4'`).join('\n'));
+  // Soundtrack from the game's own synthesiser
+  const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1'); await pg.waitForFunction('window.__cap');
+  const b64: string = await pg.evaluate(async ([secs, f]) => { const a = new (window as any).__cap.Audio(), b: AudioBuffer = await a.film(secs, f), n = b.length, o = new Int16Array(n * 2), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32000; o[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32000; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, [t, fx] as const);
+  writeFileSync(`${C}/sound.raw`, Buffer.from(b64, 'base64'));
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'timelapse/beach-beasts-timelapse.mp4']);
+  console.log('film:', t.toFixed(1), 's');
+}
+await br.close();
