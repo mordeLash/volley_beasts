@@ -5,6 +5,7 @@ import { solveArc, solveDrive, fly, predict, spin, type PathPoint } from './ball
 import { CHARS, type CharId } from './characters.ts';
 import { Player, PG, CROUCH, jumpV, tUp, spikeY, noInput, type PInput, type Intent, type ServeKind } from './player.ts';
 import { AI, type Difficulty } from './ai.ts';
+import { DRILLS, type Drill, type DrillId } from './drills.ts';
 
 export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
@@ -16,7 +17,7 @@ export type GameEvent =
   | { t: 'ball'; kind: BallHit['kind']; p: V3; n: V3; speed: number }
   | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
   | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
-  | { t: 'whistle' | 'serveReady' | 'timeSlow' }
+  | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
 export interface MatchConfig {
@@ -24,7 +25,7 @@ export interface MatchConfig {
   humans?: number[];                 // control slot per player id, -1 for AI
   difficulty?: Difficulty; points?: number; sets?: number; seed?: number;
   assist?: boolean;                  // wider timing windows for human players
-  drill?: string;                    // training mode: no score
+  drill?: DrillId;                   // training mode: no score
 }
 /** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
 interface Zone { hd: number; hs: number; y: number; ys: number; ttl: number }
@@ -44,6 +45,7 @@ export class World {
   events: GameEvent[] = [];
   ai: AI;
   holder = -1; crossed = false;
+  drill: Drill | null = null; drillOk = 0; private drillHit = false;
 
   constructor(cfg: MatchConfig) {
     this.cfg = cfg; this.rng = new Rng(cfg.seed ?? 1);
@@ -52,19 +54,23 @@ export class World {
       p.human = cfg.humans?.[i] ?? -1; this.players.push(p);
       p.p = this.home(p); p.p.x *= 1.25; p.prev = copy(p.p);
     }
-    this.ai = new AI(this, cfg.difficulty ?? 'normal');
+    this.ai = new AI(this, cfg.difficulty ?? 'normal'); this.drill = cfg.drill ? DRILLS[cfg.drill] : null;
     this.serving = this.rng.chance(0.5) ? 0 : 1;
+    if (this.drill) { const m = this.me(); this.serving = m.team; this.order[m.team] = m.slot; }
     this.beginServe();
   }
   mate(p: Player): Player { return this.players[p.id ^ 1]; }
   server(): Player { return this.players[this.serving * 2 + this.order[this.serving]]; }
-  home(p: Player): V3 { return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
+  /** The first human: the pupil in training drills. */
+  me(): Player { return this.players.find((p) => p.human >= 0) ?? this.players[0]; }
+  home(p: Player): V3 { if (this.drill) return this.drill.home(p, this.me()); return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
   emit(e: GameEvent): void { this.events.push(e); }
 
   beginServe(): void {
     this.phase = 'ready'; this.pt = 0; this.touches = 0; this.lastTeam = -1; this.lastPlayer = -1; this.lastKind = 'none';
     this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false;
-    const s = this.server(); this.holder = s.id; s.serveTries = 0;
+    const s = this.server(); this.holder = s.id; s.serveTries = 0; this.drillHit = false;
+    if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
     for (const p of this.players) { p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
   }
@@ -73,16 +79,18 @@ export class World {
   step(inputs: PInput[] = []): void {
     const dt = DT; this.time += dt; this.pt += dt;
     this.ballPrev = copy(this.ball.p);
+    const seen = this.events.length;
     for (const p of this.players) {
       p.prev = copy(p.p); p.old = p.inp;
-      p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.ai.think(p, dt);
+      p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.drill?.frozen(p, this.me()) ? noInput() : this.ai.think(p, dt);
     }
     if (this.phase === 'ready') this.readyStep(dt);
     for (const p of this.players) this.stepPlayer(p, dt);
     this.separate();
     if (this.ball.live) this.stepLive(dt);
     else if (this.holder >= 0) this.carry(this.players[this.holder]);
-    if (this.phase === 'point' && this.pt > (this.cfg.drill ? 1.2 : 2.6)) this.nextPoint();
+    if (this.drill && !this.drillHit) for (let k = seen; k < this.events.length; k++) if (this.drill.ok(this.events[k], this, this.me())) { this.drillHit = true; this.drillOk++; this.emit({ t: 'drill' }); break; }
+    if (this.phase === 'point' && this.pt > (this.drill ? 1.1 : 2.6)) this.nextPoint();
   }
 
   // ---------------------------------------------------------------- players
@@ -93,10 +101,11 @@ export class World {
       const s = p.id === this.holder, q = s ? v3(p.side * 9.2, 0, 0.8) : this.home(p);
       if (s) q.z = clamp(p.p.z, -3, 3);
       const d = distXZ(p.p, q), sp = Math.min(p.c.speed * 0.85, d * 6);
-      if (d > 0.15) there = there && !s;
+      if (d > (this.drill ? 0.4 : 0.15)) there = there && !s && !this.drill;
       p.v.x = d > 0.02 ? ((q.x - p.p.x) / d) * sp : 0; p.v.z = d > 0.02 ? ((q.z - p.p.z) / d) * sp : 0;
       p.turn(d > 0.4 ? Math.atan2(p.v.z, p.v.x) : p.side < 0 ? 0 : Math.PI, dt, 9);
     }
+    if (this.drill?.feed) { if (there && this.pt > 0.8) { for (const p of this.players) p.v = v3(); this.drill.feed(this, this.me()); } return; }
     if (there && this.pt > 0.7) {
       this.phase = 'serve'; this.pt = 0; const s = this.server(); s.go('serve'); s.v = v3();
       this.emit({ t: 'whistle' }); this.emit({ t: 'serveReady' });
@@ -391,7 +400,7 @@ export class World {
     const err = sv.t - sv.tc, win = p.human >= 0 && this.cfg.assist ? 0.24 : 0.19;
     if ((p.pressed('hit') || p.pressed('touch') || p.pressed('set') || p.pressed('jump')) && err > -win - 0.08) {
       if (Math.abs(err) < win) this.serveHit(p, err, win); else this.emit({ t: 'whiff', player: p.id, p: copy(p.p) });
-    } else if (b.p.y < c.height * 0.62 && b.v.y < 0 && err > 0) {
+    } else if (b.p.y < (sv.kind === 'under' ? 0.5 : c.height * 0.62) && b.v.y < 0 && err > 0) {
       // Nobody swung: catch it and try again, once.
       if (++p.serveTries > 1) { p.serve = null; p.go('ground'); this.phase = 'rally'; this.lastTeam = p.team; return this.award(p.team === 0 ? 1 : 0, 'fault', p.id, copy(b.p), false); }
       p.serve = null; p.p.y = 0; b.live = false; this.holder = p.id; this.pt = 0; p.go('serve');
@@ -491,18 +500,18 @@ export class World {
   private award(team: 0 | 1, why: PointWhy, player: number, p: V3, inside: boolean): void {
     if (this.phase !== 'rally') return;
     this.phase = 'point'; this.pt = 0; this.heavy = 0; this.ball.float = 0;
-    if (!this.cfg.drill) this.score[team]++;
+    if (!this.drill) this.score[team]++;
     const pl = this.players[player];
     if (pl) {
       if (pl.team === team) { if (why === 'ace') pl.stats.aces++; else if (why === 'block') pl.stats.blocks++; else pl.stats.kills++; this.gain(pl, 18); }
       else pl.stats.errors++;
     }
     for (const q of this.players) { q.mood = q.team === team ? 1 : -1; if (q.intent !== 'block') q.disarm(); if (q.team !== team) this.gain(q, 5); }
-    if (team !== this.serving) { this.serving = team; this.order[team] ^= 1; }
+    if (team !== this.serving && !this.drill) { this.serving = team; this.order[team] ^= 1; }
     this.emit({ t: 'whistle' }); this.emit({ t: 'point', team, why, player, p: copy(p), inside });
   }
   private nextPoint(): void {
-    if (this.cfg.drill) return this.beginServe();
+    if (this.drill) return this.beginServe();
     const target = this.target(), [a, b] = this.score;
     if (Math.max(a, b) >= target && Math.abs(a - b) >= 2) {
       const t = (a > b ? 0 : 1) as 0 | 1; this.sets[t]++; this.setScores.push([a, b]);

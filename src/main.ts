@@ -5,6 +5,7 @@ import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
 import type { Difficulty } from './sim/ai.ts';
 import { CHAR_IDS } from './sim/characters.ts';
 import { DT } from './sim/constants.ts';
+import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, type Device, type Nav } from './input/input.ts';
 import { View } from './render/view.ts';
 import { UI, type Seat } from './ui/ui.ts';
@@ -35,7 +36,7 @@ world = demo(+(q.get('seed') ?? seedNow()));
 function title(): void { mode = 'title'; view.mode = 'title'; ui.endHud(); ui.title(); }
 function mainMenu(sel = 0): void {
   mode = 'menu'; view.mode = 'title'; ui.endHud(); if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo();
-  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Play', act: () => { audio.play('ok'); select(); } }, { label: 'Controls', act: () => { audio.play('ok'); ui.controls(() => { audio.play('back'); mainMenu(1); }); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(2)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
+  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Play', act: () => { audio.play('ok'); select(); } }, { label: 'Training', act: () => { audio.play('ok'); training(); } }, { label: 'Controls', act: () => { audio.play('ok'); ui.controls(() => { audio.play('back'); mainMenu(2); }); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(3)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
 }
 function options(back: () => void): void {
   const num = (k: 'music' | 'sfx') => (d: number): void => { opt[k] = Math.max(0, Math.min(10, opt[k] + d)); save(); audio.play('move'); }, tog = (k: 'rumble' | 'hints' | 'assist' | 'shadows' | 'shake') => (): void => { opt[k] = !opt[k]; save(); }, on = (b: boolean): string => (b ? 'On' : 'Off');
@@ -88,27 +89,42 @@ function begin(): void {
   const id = chars.map((i) => CHAR_IDS[i]); cfg = { chars: [[id[0], id[1]], [id[2], id[3]]], humans, difficulty: opt.diff, points: opt.points, sets: opt.sets, assist: opt.assist }; startMatch();
 }
 function startMatch(): void { cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; ui.announce('Let\'s play!', '', 'gold'); }
+let lesson = 0, lessonT = 0;
+function training(n = 0): void {
+  lesson = n; lessonT = 0; devs = [input.last]; cfg = { chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: DRILL_ORDER[n], seed: seedNow() };
+  world = new World(cfg); mode = 'match'; view.mode = 'match'; slow = 1; overAt = 0; ui.clear(); ui.startHud(world);
+}
+function nextLesson(): void { if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1); else { ui.announce('You are ready!', 'Go and win a match', 'gold'); audio.play('cheer'); mainMenu(0); } }
 function pause(): void {
-  mode = 'pause'; audio.play('back'); ui.menu('dim', '<div class="h big">Paused</div>', [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => ui.controls(pause) }, { label: 'Options', act: () => options(pause) }, { label: 'Restart match', act: () => startMatch() }, { label: 'Quit to menu', act: () => mainMenu() }]);
+  mode = 'pause'; audio.play('back'); ui.menu('dim', '<div class="h big">Paused</div>', [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => ui.controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : [{ label: 'Restart match', act: () => startMatch() }]), { label: 'Quit to menu', act: () => mainMenu() }]);
 }
 function resume(): void { mode = 'match'; ui.clear(); audio.play('ok'); }
 
 // ---------------------------------------------------------------- game events: sound, rumble, slow motion
+const log: string[] = [];
 function onEvent(e: GameEvent): void {
+  if (capture) log.push(e.t === 'contact' ? e.kind + (e.special ? '*' : '') : e.t === 'point' ? 'point ' + e.why : e.t);
   view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
   const buzz = (id: number, s: number, w: number, ms: number): void => { const p = world.players[id]; if (live && p && p.human >= 0) input.shake(devs[p.human], s, w, ms); };
   switch (e.t) {
-    case 'contact': { const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (e.special) audio.play('special', vol); break; }
+    case 'contact': { const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (e.special) audio.play('special', vol); if (live) incoming(e.player, e.kind); break; }
     case 'block': audio.play('block', vol); if (live) stop = Math.max(stop, 0.06); buzz(e.player, 1, 1, 200); break;
     case 'body': audio.play('bump', vol); buzz(e.player, 0.8, 0.5, 160); break;
     case 'ball': if (e.kind === 'ground') audio.play('sand', vol * Math.min(1, 0.25 + e.speed / 14)); else audio.play(e.kind === 'net' ? 'net' : e.kind === 'tape' ? 'tape' : 'post', vol * Math.min(1, e.speed / 8)); break;
-    case 'point': if (live) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
+    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
     case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
+    case 'drill': audio.play('perfect'); audio.play('cheer', 0.5); break;
     case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
     case 'match': if (live) { audio.play('whistle2'); audio.play('cheer', 1.2); overAt = 0.01; view.mode = 'win'; ui.endHud(); } break; case 'set': if (live) ui.announce('Set won', world.players.filter((p) => p.team === e.team).map((p) => p.c.name).join(' & '), 'gold c' + e.team); break;
   }
 }
 
+/** When the ball crosses to a side with one person on it, say whose ball it is, and with assist on give a beat to react to a spike. */
+function incoming(from: number, kind: string): void {
+  const t = world.toPlay; if (world.players[from].team === t || world.phase !== 'rally') return; const us = world.players.filter((p) => p.team === t), h = us.filter((p) => p.human >= 0); if (!h.length) return;
+  if (opt.assist && kind === 'spike' && slowFor <= 0) { slow = 0.55; slowFor = 0.3; }
+  if (h.length === 1) { const m = us.find((p) => p.human < 0)!, mine = world.chaser[t] === m.id; ui.pop(view, { x: m.p.x, y: m.p.y + m.c.height + 0.45, z: m.p.z }, mine ? 'Mine!' : 'Yours!', mine ? 'good' : ''); }
+}
 function advance(dt: number, draw = true): void {
   if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow; if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0; acc += sim; let n = 0;
@@ -117,6 +133,7 @@ function advance(dt: number, draw = true): void {
   if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
   if (!opt.shake) view.shake = 0; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
+  if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
   if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; ui.results(world, startMatch, () => select(devs[0]), () => mainMenu()); } } }
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);
 }
@@ -130,7 +147,7 @@ addEventListener('pointerdown', (e) => { audio.unlock(); if (mode === 'title') m
 input.onPads = () => { if (mode === 'match' && devs.some((d) => d.kind === 'pad' && !input.pads().some((g) => g.index === d.index))) pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); });
 
-if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();
+if (q.has('lesson')) training(+q.get('lesson')!); else if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();
 if (!capture) { let last = performance.now(); requestAnimationFrame(function loop(t) { input.poll(t / 1000); handleNav(); const dt = (t - last) / 1000; watch(dt); advance(Math.min(0.05, dt)); last = t; requestAnimationFrame(loop); }); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
-Object.assign(window, { __cap: { advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, get world() { return world; }, get mode() { return mode; } } });
+Object.assign(window, { __cap: { advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, log, get world() { return world; }, get mode() { return mode; } } });

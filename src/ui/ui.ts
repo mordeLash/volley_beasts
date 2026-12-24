@@ -1,4 +1,5 @@
 import type { World, GameEvent } from '../sim/world.ts';
+import type { DrillId } from '../sim/drills.ts';
 import type { Player } from '../sim/player.ts';
 import { CHARS, CHAR_IDS, statBars } from '../sim/characters.ts';
 import type { Action, Device, Family, Input } from '../input/input.ts';
@@ -52,6 +53,18 @@ export class UI {
   }
   cardAt(e: MouseEvent): number { const c = (e.target as HTMLElement).closest?.('.card') as HTMLElement | null; return c ? +c.dataset.i! : -1; }
 
+  lesson(w: World, dev: Device): void {
+    const f = this.input.family(dev), g = (a: Action): string => glyph(f, a), st = glyph(f, 'move'), id = w.cfg.drill!, sp = (n: number): string => '<span class="pips" style="font-size:1.3em">' + '★'.repeat(Math.min(n, w.drill!.need)) + '</span><span style="opacity:.25;font-size:1.3em">' + '★'.repeat(Math.max(0, w.drill!.need - n)) + '</span>';
+    const T: Record<DrillId, [string, string]> = {
+      pass: ['Pass', `Run to the ring where the ball will land. Press ${g('touch')} as it drops to your arms. Pressing late, just before contact, is a perfect pass.`],
+      set: ['Set', `Get under the ball and press ${g('set')}. ${st} picks where along the net it goes; push towards the net for a quick, low set.`],
+      spike: ['Spike', `Watch the pink ring close. When it meets the inner ring and turns green, ${g('jump')} jump, then ${g('hit')} at the top. ${st} aims while you are in the air.`],
+      shots: ['Tip and roll', `A blocker is in your way. Jump, then ${g('touch')} to tip over the hands or ${g('dive')} for a looping roll shot. ${g('set')} in the air fakes the spike and sets instead.`],
+      serve: ['Serve', `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`],
+      block: ['Block', `Line up with the hitter and ${g('jump')} jump just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`],
+      dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`] };
+    this.coach(`${T[id][0]} ${sp(w.drillOk)}`, T[id][1]);
+  }
   controls(back: () => void): void {
     const f = this.fam(), g = (a: Action): string => glyph(f, a), r = (k: string, t: string): string => `<span>${k}</span><span>${t}</span>`;
     this.menu('dim', `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. At the net on defence: block')}${r(g('dive'), 'Dive')}
@@ -62,8 +75,8 @@ export class UI {
   // ---- match HUD
   startHud(w: World): void {
     this.endHud(); const nm = (t: number): string => w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
-    this.hud = el('', `<div class="sb big"><div class="t0"><span class="srv"></span><span>${nm(0)}</span><span class="pips"></span></div><div class="n t">0</div><div class="n u">0</div><div class="t1"><span class="srv"></span><span>${nm(1)}</span><span class="pips"></span></div></div>`); this.root.prepend(this.hud); this.lastScore = '';
-    const hs = w.players.filter((p) => p.human >= 0); hs.forEach((p) => { const h = el('hype', `<div class="row"><span class="big">${p.c.name}</span><span style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</span></div><div class="bar"><i></i></div><small></small>`), left = p.team === 0, k = hs.filter((q) => q.team === p.team && q.id < p.id).length; h.style[left ? 'left' : 'right'] = '1.1em'; if (k) h.style.bottom = '6.6em'; h.dataset.id = '' + p.id; this.hud!.append(h); this.hypes.push(h);
+    this.hud = el('', `<div class="sb big"><div class="t0"><span class="srv"></span><span>${nm(0)}</span><span class="pips"></span></div><div class="n t">0</div><div class="n u">0</div><div class="t1"><span class="srv"></span><span>${nm(1)}</span><span class="pips"></span></div></div>`); this.root.prepend(this.hud); this.lastScore = ''; if (w.drill) (this.hud.querySelector('.sb') as HTMLElement).style.display = 'none';
+    const hs = w.players.filter((p) => p.human >= 0); hs.forEach((p) => { const h = el('hype', `<div class="row"><span class="big">${p.c.name}</span><span style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</span></div><div class="bar"><i></i></div><small></small>`), left = p.team === 0, k = hs.filter((q) => q.team === p.team && q.id < p.id).length; h.style[left ? 'left' : 'right'] = '1.1em'; if (k) h.style.bottom = '6.6em'; h.dataset.id = '' + p.id; if (w.drill) h.style.display = 'none'; this.hud!.append(h); this.hypes.push(h);
       const t = el('tagp', `P${p.human + 1}`); t.style.background = SLOT_COLORS[p.human]; t.dataset.id = '' + p.id; this.hud!.append(t); this.tags.push(t); });
     this.hint = el('hint'); this.hint.style.display = 'none'; this.hud.append(this.hint); this.hintKey = '';
   }
@@ -81,7 +94,7 @@ export class UI {
   }
   private hintFor(w: World, devs: Device[]): void {
     const h = this.hint; if (!h) return; const hs = w.players.filter((p) => p.human >= 0); let k = '', p: Player | undefined = hs[0];
-    if (this.hints && hs.length === 1 && p) {
+    if (this.hints && hs.length === 1 && p && !w.drill) {
       if (p.state === 'serve') k = p.serve ? (p.serve.done ? '' : 'swing') : 'serve';
       else if (w.phase === 'rally') {
         const mine = w.toPlay === p.team, me = w.chaser[p.team] === p.id, n = w.lastTeam === p.team ? w.touches : 0;
@@ -102,8 +115,9 @@ export class UI {
       if (e.special) this.pop(view, up, p.c.special + '!', 'sp');
       else if (p.human >= 0) { const late = e.kind === 'serve'; this.pop(view, up, e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank', e.grade); }
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');
-    } else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
-    else if (e.t === 'point' && !w.cfg.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
+    } else if (e.t === 'drill') this.announce(['Nice!', 'Great!', 'Lovely!', 'Yes!'][(Math.random() * 4) | 0], '', 'gold');
+    else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
+    else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
   results(w: World, again: () => void, change: () => void, menu: () => void): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');

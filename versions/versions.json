@@ -36,5 +36,19 @@
    "Hit-stop, slow motion, rumble, particles and ball trails",
    "Automatic resolution to hold 60 frames a second"
   ]
+ },
+ {
+  "v": "v0.4",
+  "title": "Beach school",
+  "at": "2026-12-24 22:45",
+  "loc": 2567,
+  "notes": [
+   "Training mode with seven lessons: pass, set, spike, tip and roll, serve, block, dive",
+   "Defenders read the hitter, dig better and dive more, so rallies last longer",
+   "Your partner calls Mine or Yours",
+   "Timing assist: a short slow-motion beat when a spike comes at you",
+   "Underhand serve fixed",
+   "rules and drills covered by tests"
+  ]
  }
 ]

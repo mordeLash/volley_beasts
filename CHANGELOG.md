@@ -2,6 +2,16 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v0.4: Beach school
+_2026-12-24 22:45_
+
+- Training mode with seven lessons: pass, set, spike, tip and roll, serve, block, dive
+- Defenders read the hitter, dig better and dive more, so rallies last longer
+- Your partner calls Mine or Yours
+- Timing assist: a short slow-motion beat when a spike comes at you
+- Underhand serve fixed
+- rules and drills covered by tests
+
 ## v0.3: The beasts arrive
 _2026-12-24 22:40_
 

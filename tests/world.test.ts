@@ -1,0 +1,37 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { World, type GameEvent } from '../src/sim/world.ts'; import { noInput, type PInput } from '../src/sim/player.ts'; import { DRILL_ORDER } from '../src/sim/drills.ts'; import { COURT } from '../src/sim/constants.ts';
+const chars: any = [['capybara', 'platypus'], ['penguin', 'panda']];
+test('a match is deterministic for a seed and finishes with a legal score', () => {
+  const play = (): string => { const w = new World({ chars, seed: 9, points: 7, difficulty: 'hard' }); while (w.phase !== 'over' && w.time < 900) { w.step(); w.events.length = 0; } assert.equal(w.phase, 'over'); const [a, b] = w.setScores[0]; assert.ok(Math.max(a, b) >= 7 && Math.abs(a - b) >= 2); return w.setScores.join() + w.time.toFixed(3); };
+  assert.equal(play(), play());
+});
+test('rules hold through long play: three touches, no double touch, players stay on their side', () => {
+  const w = new World({ chars, seed: 4, points: 15, difficulty: 'pro' }); let team = -1, n = 0, last = -1, block = false;
+  while (w.phase !== 'over' && w.time < 700) {
+    w.step();
+    for (const e of w.events) {
+      if (e.t === 'contact' || e.t === 'block' || e.t === 'body') { const t = w.players[e.player].team; if (e.t === 'contact' && e.kind === 'serve') { team = -1; n = 0; } if (t !== team) { team = t; n = 0; last = -1; } n++; if (!(e.t === 'contact' && e.kind === 'serve')) { assert.ok(n <= 3, 'too many touches'); assert.ok(last !== e.player || block, 'double touch'); } last = e.player; block = e.t === 'block'; }
+      if (e.t === 'point') { team = -1; n = 0; last = -1; }
+    }
+    w.events.length = 0; for (const p of w.players) { assert.ok(p.p.x * p.side > 0.3); assert.ok(Number.isFinite(p.p.x + p.p.y + p.p.z)); } assert.ok(Number.isFinite(w.ball.p.x) && w.ball.p.y > -0.1 || w.phase === 'ready');
+  }
+});
+test('all serve kinds can be played by a person and land in with good timing', () => {
+  for (const [btn, kind] of [['hit', 'jump'], ['set', 'jumpfloat'], ['jump', 'float'], ['touch', 'under']] as const) {
+    let good = 0;
+    for (let s = 0; s < 6; s++) {
+      const w = new World({ chars, humans: [0, 1, -1, -1], seed: 50 + s }); w.serving = 0; w.order = [0, 0]; w.beginServe(); const me = w.server(); assert.ok(me.human >= 0); let ev: GameEvent[] = [];
+      for (let i = 0; i < 120 * 9; i++) { const a: PInput[] = [noInput(), noInput()], inp = a[me.human]; if (w.phase === 'serve' && !me.serve && w.pt > 0.4 && i % 2) inp[btn] = true; if (me.serve && !me.serve.done && me.serve.t >= me.serve.tc) inp.hit = true; w.step(a); ev.push(...w.events.splice(0)); if (ev.some((e) => e.t === 'contact' && e.player > 1) || ev.some((e) => e.t === 'point')) break; }
+      const c = ev.find((e) => e.t === 'contact') as any; assert.equal(c?.serve, kind); if (Math.abs(w.land.x) < COURT.halfL + 1 && !ev.some((e) => e.t === 'point' && e.why !== 'ace')) good++;
+    }
+    assert.ok(good >= 5, `${kind}: ${good}/6 good`);
+  }
+});
+test('every drill can be completed', () => {
+  for (const id of DRILL_ORDER) {
+    const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], seed: 3, drill: id, assist: true }); let old = noInput();
+    // Stand in for a player with the AI's button presses.
+    while (w.drillOk < w.drill!.need && w.time < 150) { const a = w.ai.think(w.players[0], 1 / 120); if (id === 'shots' && w.players[0].state === 'air' && a.hit) { a.hit = false; a.touch = true; } w.step([a]); w.events.length = 0; old = a; } void old;
+    assert.ok(w.drillOk >= w.drill!.need, `${id}: ${w.drillOk}/${w.drill!.need} after ${w.time.toFixed(0)} s`);
+  }
+});

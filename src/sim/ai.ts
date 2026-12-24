@@ -39,7 +39,7 @@ export class AI {
     if (w.phase !== 'rally') return i;
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
-      b.dump = r.chance(L.dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.35 * L.iq); b.shot = null; b.fired = false; b.jumped = false;
+      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.35 * L.iq); b.shot = null; b.fired = false; b.jumped = false;
     }
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
