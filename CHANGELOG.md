@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.3: Your pace
+_2026-12-25 01:19_
+
+- Game speed: Relaxed, Normal or Fast, under Options
+- King of the Court can no longer be restarted from the pause menu to save a streak
+- The film ends with a highlight reel from the finished game
+
 ## v2.2: Hands to the ball
 _2026-12-25 01:10_
 

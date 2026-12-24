@@ -18,7 +18,7 @@
 | Special (hold) | LT | L2 | U or E | Num 4 |
 | Pause | Menu | Options | Esc | Esc |
 
-The right stick also aims. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: nine short lessons.
+The right stick also aims. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: nine short lessons, and set **Game speed** to Relaxed under Options if the ball comes at you too fast.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch.

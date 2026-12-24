@@ -17,7 +17,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
@@ -58,7 +58,7 @@ function options(back: () => void): void {
   const num = (k: 'music' | 'sfx') => (d: number): void => { opt[k] = Math.max(0, Math.min(10, opt[k] + d)); save(); audio.play('move'); }, tog = (k: 'rumble' | 'hints' | 'assist' | 'shadows' | 'shake' | 'follow' | 'replays') => (): void => { opt[k] = !opt[k]; save(); }, on = (b: boolean): string => (b ? 'On' : 'Off');
   ui.menu('dim', '<div class="h big">Options</div>', [
     { label: 'Music', value: () => '' + opt.music, change: num('music') }, { label: 'Sound effects', value: () => '' + opt.sfx, change: num('sfx') }, { label: 'Controller rumble', value: () => on(opt.rumble), change: tog('rumble') },
-    { label: 'Button hints', value: () => on(opt.hints), change: tog('hints') }, { label: 'Timing assist', value: () => on(opt.assist), change: tog('assist') }, { label: 'Instant replays', value: () => on(opt.replays), change: tog('replays') }, { label: 'Screen shake', value: () => on(opt.shake), change: tog('shake') },
+    { label: 'Button hints', value: () => on(opt.hints), change: tog('hints') }, { label: 'Timing assist', value: () => on(opt.assist), change: tog('assist') }, { label: 'Game speed', value: () => ['Relaxed', 'Normal', 'Fast'][opt.speed], change: (d) => { opt.speed = (opt.speed + d + 3) % 3; save(); } }, { label: 'Instant replays', value: () => on(opt.replays), change: tog('replays') }, { label: 'Screen shake', value: () => on(opt.shake), change: tog('shake') },
     { label: 'Resolution', value: () => (opt.res ? opt.res + '%' : 'Auto'), change: (d) => { const R = [0, 50, 60, 70, 80, 90, 100], i = R.indexOf(opt.res); opt.res = R[(i + d + R.length) % R.length]; save(); setRes(); } }, { label: 'Shadows', value: () => on(opt.shadows), change: () => { tog('shadows')(); view.setShadows(opt.shadows); } },
     { label: 'Full screen', value: () => on(!!document.fullscreenElement), change: () => { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, { label: 'Back', act: () => { audio.play('back'); back(); } }]);
 }
@@ -126,7 +126,7 @@ function training(n = 0): void {
 }
 function nextLesson(): void { if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1); else { ui.announce('You are ready!', 'Go and win a match', 'gold'); audio.play('cheer'); mainMenu(0); } }
 function pause(): void {
-  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
+  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : king ? [{ label: 'Give up this run', act: () => { king = 1; run++; replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
 }
 function resume(): void {
   // A spare or re-plugged controller takes over the seat that lost its own.
@@ -176,7 +176,7 @@ function finish(): void {
 }
 let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
-  if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow; if (stop > 0) { stop -= dt; sim = 0; }
+  if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow * (mode === 'match' ? [0.82, 1, 1.15][opt.speed] ?? 1 : 1); if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0;
   if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail(); } }
   if (mode === 'match' && want === 2 && world.phase === 'point' && world.pt > 1.1) { want = 0; if (draw && replay.start(world, 0.75, 0.02, 0.36, 1.5)) { ui.replay(true, 'Line call'); view.mode = 'line'; view.lineT = 0; view.cutNext = true; view.fx.resetTrail(); setCall = false; } }

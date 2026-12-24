@@ -276,5 +276,16 @@
    "Fast jump serves are harder to pass, so they win a few more points outright",
    "The film's soundtrack is made in short pieces, which is much faster"
   ]
+ },
+ {
+  "v": "v2.3",
+  "title": "Your pace",
+  "at": "2026-12-25 01:19",
+  "loc": 3981,
+  "notes": [
+   "Game speed: Relaxed, Normal or Fast, under Options",
+   "King of the Court can no longer be restarted from the pause menu to save a streak",
+   "The film ends with a highlight reel from the finished game"
+  ]
  }
 ]

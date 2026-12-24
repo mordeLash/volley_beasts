@@ -52,12 +52,25 @@ async function card(name: string, html: string, secs: number): Promise<void> {
   const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(pathToFileURL(resolve(`versions/${list[list.length - 1].v}/index.html`)).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap'); await pg.evaluate('for(let i=0;i<40;i++)__cap.advance(1/30)');
   await pg.evaluate((h) => { document.querySelector('#ui')!.innerHTML = h; }, html); const c = new Clip(`${C}/${name}.mp4`); for (let k = 0; k < secs * FPS; k++) { await pg.evaluate('__cap.advance(1/30)'); await c.frame(pg); } await c.end(); await pg.close();
 }
+/** The best of the finished game: plays seeded matches until something worth seeing happens, then films the moments around it. */
+async function reel(): Promise<void> {
+  const z = list[list.length - 1], clip = new Clip(`${C}/reel.mp4`), url = pathToFileURL(resolve(`versions/${z.v}/index.html`)).href + '?capture=1&noreplay=1&demo=1&';
+  const CUTS: [string, string, number][] = [['seed=33&venue=sunset&styles=1,0,4,0', 'spike*', 0], ['seed=12&venue=gym', 'block', 0], ['seed=21&venue=night&styles=6,6,7,7', 'spike*', 1], ['seed=5&styles=2,4,3,1', 'dig', 1], ['seed=8&venue=gym', 'spike*', 0], ['seed=40&venue=sunset&wind=4', 'jumpset', 0], ['seed=17&venue=night', 'block', 0], ['seed=3&styles=8,8,8,8', 'spike*', 2]];
+  for (const [cut, [query, ev, nth]] of CUTS.entries()) {
+    const open = async (): Promise<Page> => { const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(url + query); await pg.waitForFunction('window.__cap'); await pg.evaluate('__cap.world.players.forEach((p)=>{p.hype=100})'); return pg; };
+    const look = await open(), at = await look.evaluate(([ev, nth]) => { const c = (window as any).__cap; let seen = 0, n = 0; for (let i = 0; i < 9000; i++) { c.skip(1 / 60); for (; seen < c.log.length; seen++) if (c.log[seen] === ev && n++ === nth) return c.world.time; } return -1; }, [ev, nth] as const); await look.close(); if (at < 0) { console.log('reel: no', ev, 'in', query); continue; }
+    const pg = await open(); await pg.evaluate(([t, close]) => { const c = (window as any).__cap; while (c.world.time < t) c.skip(1 / 60); c.ui.endHud(); if (close) c.view.mode = 'replay'; for (let i = 0; i < 20; i++) c.advance(1 / 60); document.querySelectorAll('.vsc,.ann').forEach((e) => e.remove()); }, [at - 1.45, cut % 4 !== 0] as const); let seen: number = await pg.evaluate('__cap.log.length');
+    for (let k = 0; k < 2.3 * FPS; k++) { const evs: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); return c.log.slice(n); }, [1 / FPS, seen] as const); seen += evs.length; for (const e of evs) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); } await pg.close();
+  }
+  await clip.end(); console.log('reel', clip.n, 'frames');
+}
+if (only === 'reel') await reel();
 for (const [i, r] of list.entries()) if (!only || only === r.v) await record(r, i);
 if (!only) {
   const a = list[0], z = list[list.length - 1], span = Math.round((+new Date(z.at) - +new Date(a.at)) / 6e4), big = 'position:absolute;left:0;right:0;text-align:center;color:#fff;-webkit-text-stroke:.09em #17305c;paint-order:stroke fill';
   await card('intro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:2em">The making of, version by version</div></div>`, 2.6);
   await card('outro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:1.9em;text-align:center">${list.length} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
-  const parts = ['intro', ...list.map((r) => r.v), 'outro'], fx: { t: number; k: string; p: number }[] = []; let t = 0;
+  await reel(); const parts = ['intro', ...list.map((r) => r.v), 'reel', 'outro'], fx: { t: number; k: string; p: number }[] = []; let t = 0;
   for (const p of parts) { const j = JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')); for (const e of j.fx) fx.push({ ...e, t: +(t + e.t).toFixed(3) }); t += j.n / FPS; } fx.push({ t: t - 4.4, k: 'cheer', p: 1 });
   writeFileSync(`${C}/list.txt`, parts.map((p) => `file '${p}.mp4'`).join('\n'));
   // Soundtrack from the game's own synthesiser

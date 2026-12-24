@@ -185,5 +185,13 @@
    "skip": 1.4,
    "dur": 3.2
   }
+ ],
+ "v2.3": [
+  {
+   "query": "seed=5",
+   "skip": 0.3,
+   "dur": 2.0,
+   "js": "(()=>{const c=__cap,n=(v)=>{c.input.queue.push({nav:v,dev:{kind:'kb',set:0}});c.advance(1/60)};n('ok');n('up');n('ok');for(let i=0;i<5;i++)n('down')})()"
+  }
  ]
 }
