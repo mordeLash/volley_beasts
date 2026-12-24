@@ -1,0 +1,3 @@
+* text=auto eol=lf
+versions/**/*.html linguist-generated -diff
+*.mp4 binary

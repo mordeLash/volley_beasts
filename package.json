@@ -1,0 +1,17 @@
+{
+  "name": "beach-beasts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Beach Beasts: a 2.5D 2v2 beach volleyball game with animals",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-concurrency=2 \"tests/*.test.ts\"",
+    "sim": "node tools/simulate.ts",
+    "shot": "node tools/shot.ts",
+    "release": "node tools/release.ts",
+    "timelapse": "node tools/timelapse.ts"
+  }
+}
