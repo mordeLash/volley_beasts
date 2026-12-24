@@ -126,6 +126,11 @@ export class World {
         const sp = c.speed; let tx = i.mx * sp, tz = i.mz * sp;
         const m = Math.hypot(i.mx, i.mz); if (m > 1) { tx /= m; tz /= m; }
         if (this.phase === 'point') { tx *= 0.4; tz *= 0.4; }
+        if (this.phase === 'over') {
+          // Winners come together centre stage; the others hang back.
+          const w = p.team === this.winner, x = p.side * (w ? 3.6 : 5) + (p.slot ? 0.85 : -0.85), z = w ? 1.4 : -2.6, d = Math.hypot(x - p.p.x, z - p.p.z), q = Math.min(sp * 0.6, d * 3);
+          tx = d > 0.05 ? ((x - p.p.x) / d) * q : 0; tz = d > 0.05 ? ((z - p.p.z) / d) * q : 0;
+        }
         if (p.intent && p.intent !== 'block') {
           // Committed to a touch: the stick now aims, and the feet shuffle under the ball.
           const spot = this.meet(p); tx = 0; tz = 0;
@@ -137,7 +142,7 @@ export class World {
         const dv = Math.hypot(tx - p.v.x, tz - p.v.z), a = c.accel * dt, k = dv > a ? a / dv : 1;
         p.v.x += (tx - p.v.x) * k; p.v.z += (tz - p.v.z) * k;
         const vs = Math.hypot(p.v.x, p.v.z);
-        const face = this.phase === 'point' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
+        const face = this.phase === 'point' || this.phase === 'over' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
           : vs > c.speed * 0.6 && !this.near(p, 2) ? Math.atan2(p.v.z, p.v.x) : this.toPlay === p.team ? ballYaw : toNet;
         p.turn(face, dt, 13);
         if (this.phase !== 'rally') break;
@@ -353,6 +358,12 @@ export class World {
     this.repath();
   }
 
+  /** Where the stick is currently aiming, for the on-court target. */
+  aimPoint(p: Player): { x: number; z: number } {
+    const a = p.aim(), f = a.x * -p.side;
+    if (p.state === 'serve') return { x: -p.side * (5.7 + (f > 0 ? f * 1.9 : f * 2.2)), z: a.z * 3.5 };
+    return { x: -p.side * (5.4 + (f > 0 ? f * 2.05 : f * 2.9)), z: clamp(Math.abs(a.z) > 0.15 ? a.z * 3.65 : p.p.z * 0.45, -3.7, 3.7) };
+  }
   // ---------------------------------------------------------------- serving
   private stepServe(p: Player, dt: number): void {
     const c = p.c, i = p.inp, toNet = p.side < 0 ? 0 : Math.PI, b = this.ball;

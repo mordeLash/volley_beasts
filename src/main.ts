@@ -1,20 +1,136 @@
-import { World } from './sim/world.ts';
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/nunito/latin-800.css';
+import './ui/style.css';
+import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
+import type { Difficulty } from './sim/ai.ts';
+import { CHAR_IDS } from './sim/characters.ts';
 import { DT } from './sim/constants.ts';
-import { Input } from './input/input.ts';
+import { Input, type Device, type Nav } from './input/input.ts';
 import { View } from './render/view.ts';
+import { UI, type Seat } from './ui/ui.ts';
+import { Audio } from './audio/audio.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const canvas = document.querySelector<HTMLCanvasElement>('#game')!, hud = document.querySelector<HTMLElement>('#ui')!;
-const input = new Input(), view = new View(canvas);
-let world = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: q.has('demo') ? [-1, -1, -1, -1] : [0, -1, -1, -1], difficulty: 'normal', seed: +(q.get('seed') ?? 7), assist: true });
-const fit = (): void => view.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit();
-let acc = 0, last = 0;
-function advance(dt: number): void {
-  acc += dt; let n = 0;
-  while (acc >= DT && n++ < 12) { world.step([input.read(input.last)]); input.endFrame(); acc -= DT; }
-  world.events.length = 0;
-  view.frame(world, acc / DT, dt); hud.textContent = `${world.score[0]} : ${world.score[1]}`;
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1 };
+const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
+const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
+const input = new Input(), audio = new Audio(), ui = new UI(document.querySelector('#ui')!, input), view = new View(document.querySelector<HTMLCanvasElement>('#game')!, { shadows: opt.shadows, scale: 1 });
+// Resolution 0 means automatic: it steps down when this computer cannot hold 60 frames a second, and tries stepping back up later.
+let auto = 1, slowT = 0, okT = 0;
+const setRes = (): void => { view.gl.setPixelRatio(Math.min(devicePixelRatio, 1.25) * (opt.res ? opt.res / 100 : auto)); view.resize(innerWidth, innerHeight); };
+function watch(dt: number): void {
+  if (opt.res || document.hidden || dt > 0.2) return; slowT = Math.max(0, slowT + (dt > 0.0195 ? dt : -dt * 1.5)); okT = dt > 0.0195 ? Math.max(0, okT - dt * 10) : okT + dt;
+  if (slowT > 0.7 && auto > 0.55) { auto -= 0.1; slowT = 0; okT = -30; setRes(); } else if (okT > 25 && auto < 1) { auto = Math.min(1, auto + 0.1); okT = 0; setRes(); }
 }
-if (!capture) requestAnimationFrame(function loop(t) { input.poll(t / 1000); input.takeNav(); advance(Math.min(0.05, (t - last) / 1000)); last = t; requestAnimationFrame(loop); });
+const apply = (): void => { audio.vol = { music: opt.music / 10, sfx: opt.sfx / 10 }; audio.setVol(); input.rumble = opt.rumble; ui.hints = opt.hints; }; apply(); ui.onMove = () => audio.play('move');
+addEventListener('resize', setRes); setRes();
+
+type Mode = 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
+let mode: Mode = 'title', world: World, seats: Seat[] = [], partner: number | null = null, devs: Device[] = [], cfg: MatchConfig, acc = 0, slow = 1, stop = 0, slowFor = 0, overAt = 0;
+const seedNow = (): number => (Math.random() * 1e9) | 0;
+const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed }); };
+world = demo(+(q.get('seed') ?? seedNow()));
+
+// ---------------------------------------------------------------- screens
+function title(): void { mode = 'title'; view.mode = 'title'; ui.endHud(); ui.title(); }
+function mainMenu(sel = 0): void {
+  mode = 'menu'; view.mode = 'title'; ui.endHud(); if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo();
+  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Play', act: () => { audio.play('ok'); select(); } }, { label: 'Controls', act: () => { audio.play('ok'); ui.controls(() => { audio.play('back'); mainMenu(1); }); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(2)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
+}
+function options(back: () => void): void {
+  const num = (k: 'music' | 'sfx') => (d: number): void => { opt[k] = Math.max(0, Math.min(10, opt[k] + d)); save(); audio.play('move'); }, tog = (k: 'rumble' | 'hints' | 'assist' | 'shadows' | 'shake') => (): void => { opt[k] = !opt[k]; save(); }, on = (b: boolean): string => (b ? 'On' : 'Off');
+  ui.menu('dim', '<div class="h big">Options</div>', [
+    { label: 'Music', value: () => '' + opt.music, change: num('music') }, { label: 'Sound effects', value: () => '' + opt.sfx, change: num('sfx') }, { label: 'Controller rumble', value: () => on(opt.rumble), change: tog('rumble') },
+    { label: 'Button hints', value: () => on(opt.hints), change: tog('hints') }, { label: 'Timing assist', value: () => on(opt.assist), change: tog('assist') }, { label: 'Screen shake', value: () => on(opt.shake), change: tog('shake') },
+    { label: 'Resolution', value: () => (opt.res ? opt.res + '%' : 'Auto'), change: (d) => { const R = [0, 50, 60, 70, 80, 90, 100], i = R.indexOf(opt.res); opt.res = R[(i + d + R.length) % R.length]; save(); setRes(); } }, { label: 'Shadows', value: () => on(opt.shadows), change: () => { tog('shadows')(); view.setShadows(opt.shadows); } },
+    { label: 'Full screen', value: () => on(!!document.fullscreenElement), change: () => { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, { label: 'Back', act: () => { audio.play('back'); back(); } }]);
+}
+const same = (a: Device, b: Device): boolean => a.kind === b.kind && (a.kind === 'pad' ? a.index === (b as typeof a).index : a.set === (b as typeof a).set);
+function select(dev: Device = input.last): void { mode = 'select'; view.mode = 'select'; ui.endHud(); seats = [{ dev, team: 0, pick: 0, locked: false }]; partner = null; paintSelect(); }
+const taken = (i: number, not?: Seat): boolean => seats.some((s) => s !== not && s.locked && s.pick === i);
+function paintSelect(): void {
+  const all = seats.every((s) => s.locked), solo = all && [0, 1].every((t) => seats.filter((s) => s.team === t).length < 2) && seats.length < 4;
+  view.picks = [...seats.filter((s) => s.locked).map((s) => s.pick), partner];
+  const g = (a: 'ok' | 'back' | 'alt'): string => ui.g(a), join = seats.length < 4 ? ' &nbsp;·&nbsp; Another controller? Press a button to join' : '';
+  ui.select(seats, partner, partner !== null && all && solo ? `Now pick a partner for P1 ${g('ok')}` : `${g('ok')} lock in &nbsp; ${g('back')} undo${seats.length > 1 ? ` &nbsp; ${g('alt')} switch sides` : ''}${join}`);
+}
+function navSelect(n: Nav, dev: Device): void {
+  let s = seats.find((x) => same(x.dev, dev)) ?? null;
+  if (!s) {
+    // Anyone new joins with their first press. One keyboard can seat two people: WASD and the arrow keys.
+    if (n === 'ok' && seats.length < 4 && partner === null) { const t = seats.filter((x) => x.team === 1).length < 1 ? 1 : seats.filter((x) => x.team === 0).length < 2 ? 0 : 1; s = { dev, team: t as 0 | 1, pick: 0, locked: false }; while (taken(s.pick, s)) s.pick++; seats.push(s); audio.play('ok'); paintSelect(); return; }
+    if (dev.kind === 'kb' && seats.filter((x) => x.dev.kind === 'kb').length === 1) s = seats.find((x) => x.dev.kind === 'kb')!; else return;
+  }
+  const all = seats.every((x) => x.locked);
+  if (partner !== null && s === seats[0]) {
+    if (n === 'left' || n === 'right') { do partner = (partner + (n === 'left' ? 3 : 1)) % 4; while (taken(partner)); audio.play('move'); }
+    else if (n === 'ok') { audio.play('ok'); setup(); return; } else if (n === 'back') { partner = null; s.locked = false; audio.play('back'); }
+  } else if (!s.locked) {
+    if (n === 'left' || n === 'right') { do s.pick = (s.pick + (n === 'left' ? 3 : 1)) % 4; while (taken(s.pick, s)); audio.play('move'); }
+    else if (n === 'ok' && !taken(s.pick, s)) { s.locked = true; audio.play('ok'); for (const o of seats) while (!o.locked && taken(o.pick, o)) o.pick = (o.pick + 1) % 4; }
+    else if (n === 'alt') { const t = (1 - s.team) as 0 | 1; if (seats.filter((x) => x.team === t).length < 2) s.team = t; audio.play('move'); }
+    else if (n === 'back') { audio.play('back'); if (seats.length > 1) seats.splice(seats.indexOf(s), 1); else { mainMenu(); return; } }
+  } else if (n === 'back') { s.locked = false; audio.play('back'); } else if (n === 'ok' && all) { setup(); return; }
+  if (seats.every((x) => x.locked) && partner === null) {
+    const p1 = seats[0]; if (seats.length < 4 && !seats.some((x) => x !== p1 && x.team === p1.team)) { partner = 0; while (taken(partner)) partner++; } else { setup(); return; }
+  }
+  paintSelect();
+}
+function setup(): void {
+  mode = 'menu'; const D: Difficulty[] = ['easy', 'normal', 'hard', 'pro'], P = [5, 7, 11, 15, 21], cyc = <T>(a: T[], v: T, d: number): T => a[(a.indexOf(v) + d + a.length) % a.length];
+  ui.menu('dim', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, { label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d) => { opt.diff = cyc(D, opt.diff, d); save(); } }, { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
+}
+function begin(): void {
+  const chars: number[] = [-1, -1, -1, -1], humans = [-1, -1, -1, -1]; devs = seats.map((s) => s.dev);
+  seats.forEach((s, k) => { let i = s.team * 2; if (chars[i] >= 0) i++; chars[i] = s.pick; humans[i] = k; });
+  if (partner !== null) { const i = seats[0].team * 2; chars[chars[i] < 0 ? i : i + 1] = partner; }
+  const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
+  const id = chars.map((i) => CHAR_IDS[i]); cfg = { chars: [[id[0], id[1]], [id[2], id[3]]], humans, difficulty: opt.diff, points: opt.points, sets: opt.sets, assist: opt.assist }; startMatch();
+}
+function startMatch(): void { cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; ui.announce('Let\'s play!', '', 'gold'); }
+function pause(): void {
+  mode = 'pause'; audio.play('back'); ui.menu('dim', '<div class="h big">Paused</div>', [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => ui.controls(pause) }, { label: 'Options', act: () => options(pause) }, { label: 'Restart match', act: () => startMatch() }, { label: 'Quit to menu', act: () => mainMenu() }]);
+}
+function resume(): void { mode = 'match'; ui.clear(); audio.play('ok'); }
+
+// ---------------------------------------------------------------- game events: sound, rumble, slow motion
+function onEvent(e: GameEvent): void {
+  view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
+  const buzz = (id: number, s: number, w: number, ms: number): void => { const p = world.players[id]; if (live && p && p.human >= 0) input.shake(devs[p.human], s, w, ms); };
+  switch (e.t) {
+    case 'contact': { const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (e.special) audio.play('special', vol); break; }
+    case 'block': audio.play('block', vol); if (live) stop = Math.max(stop, 0.06); buzz(e.player, 1, 1, 200); break;
+    case 'body': audio.play('bump', vol); buzz(e.player, 0.8, 0.5, 160); break;
+    case 'ball': if (e.kind === 'ground') audio.play('sand', vol * Math.min(1, 0.25 + e.speed / 14)); else audio.play(e.kind === 'net' ? 'net' : e.kind === 'tape' ? 'tape' : 'post', vol * Math.min(1, e.speed / 8)); break;
+    case 'point': if (live) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
+    case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
+    case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
+    case 'match': if (live) { audio.play('whistle2'); audio.play('cheer', 1.2); overAt = 0.01; view.mode = 'win'; ui.endHud(); } break; case 'set': if (live) ui.announce('Set won', world.players.filter((p) => p.team === e.team).map((p) => p.c.name).join(' & '), 'gold c' + e.team); break;
+  }
+}
+
+function advance(dt: number, draw = true): void {
+  if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow; if (stop > 0) { stop -= dt; sim = 0; }
+  if (mode === 'pause' || mode === 'select') sim = 0; acc += sim; let n = 0;
+  while (acc >= DT && n++ < 14) { world.step(mode === 'match' ? devs.map((d) => input.read(d)) : []); input.endFrame(); acc -= DT; for (const e of world.events) onEvent(e); world.events.length = 0; }
+  if (acc > 0.1) acc = 0;
+  if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
+  if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
+  if (!opt.shake) view.shake = 0; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
+  if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; ui.results(world, startMatch, () => select(devs[0]), () => mainMenu()); } } }
+  audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);
+}
+function handleNav(): void {
+  for (const { nav, dev } of input.takeNav()) {
+    audio.unlock(); if (mode === 'title') { audio.play('ok'); mainMenu(); } else if (mode === 'select') navSelect(nav, dev); else if (mode === 'match') { if (nav === 'start') pause(); } else if (mode === 'pause' && nav === 'start') resume();
+    else if (!ui.nav(nav) && nav === 'back') ui.back();
+  }
+}
+addEventListener('pointerdown', (e) => { audio.unlock(); if (mode === 'title') mainMenu(); else if (mode === 'select') { const i = ui.cardAt(e); if (i >= 0) { const s = seats[0]; if (partner !== null) { if (!taken(i)) { partner = i; navSelect('ok', s.dev); } } else if (!taken(i, s)) { s.pick = i; s.locked = false; navSelect('ok', s.dev); } } } });
+input.onPads = () => { if (mode === 'match' && devs.some((d) => d.kind === 'pad' && !input.pads().some((g) => g.index === d.index))) pause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); });
+
+if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();
+if (!capture) { let last = performance.now(); requestAnimationFrame(function loop(t) { input.poll(t / 1000); handleNav(); const dt = (t - last) / 1000; watch(dt); advance(Math.min(0.05, dt)); last = t; requestAnimationFrame(loop); }); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
-Object.assign(window, { __cap: { advance, get world() { return world; } } });
+Object.assign(window, { __cap: { advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, get world() { return world; }, get mode() { return mode; } } });

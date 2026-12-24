@@ -2,6 +2,16 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v0.3: The beasts arrive
+_2026-12-24 22:40_
+
+- Four hand-coded 3D animals with rubber-hose limbs, floral shorts and full move animations
+- Title, character select for up to four players, match setup, pause and results screens, all usable from a controller
+- HUD with context button hints, hype meters, jump-timing rings and an aim target
+- Synthesised sound effects, crowd, surf and a small beach band
+- Hit-stop, slow motion, rumble, particles and ball trails
+- Automatic resolution to hold 60 frames a second
+
 ## v0.2: The beach
 _2026-12-24 22:27_
 

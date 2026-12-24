@@ -6,9 +6,9 @@ import { toon, ink, merge, place, blob, paint, canvasTex, SUN } from './toon.ts'
 const TAU = Math.PI * 2;
 /** The beach: sky, painted clouds, sea, sand, palms, court and net. */
 export class Beach {
-  root = new THREE.Group(); private sea: THREE.ShaderMaterial; private sway: { value: number }[] = [];
+  root = new THREE.Group(); netG = new THREE.Group(); private sea: THREE.ShaderMaterial; private sway: { value: number }[] = [];
   private clouds: THREE.Mesh[] = []; private net: THREE.PlaneGeometry; private bump = { y: 0, z: 0, a: 0, v: 0 }; private tape: THREE.Mesh; private bottom: THREE.Mesh;
-  private boat: THREE.Object3D; private gulls: THREE.Group[] = []; sunLight: THREE.DirectionalLight; private t = 0;
+  private boat: THREE.Object3D; private gulls: THREE.Group[] = []; sunLight: THREE.DirectionalLight; private catcher!: THREE.Mesh; private t = 0;
 
   constructor(shadows: boolean) {
     const R = this.root, r = new Rng(12);
@@ -44,19 +44,20 @@ export class Beach {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: T[k], transparent: true, depthWrite: false })); m.position.set(x, y - 2, z); m.renderOrder = -9; R.add(m); this.clouds.push(m);
     }
     // Sea
-    this.sea = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
+    const nd = new Uint8Array(64 * 64); for (let i = 0; i < nd.length; i++) nd[i] = (r.next() * 256) | 0;
+    const nz = new THREE.DataTexture(nd, 64, 64, THREE.RedFormat); nz.wrapS = nz.wrapT = THREE.RepeatWrapping; nz.magFilter = nz.minFilter = THREE.LinearFilter; nz.needsUpdate = true;
+    this.sea = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, nz: { value: nz } }, vertexShader: 'varying vec3 p; void main(){ p=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
       fragmentShader: `uniform float t; varying vec3 p;
-        float h(vec2 q){ return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5); }
-        float n(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        uniform sampler2D nz; float n(vec2 q){ vec2 i=floor(q),f=q-i; f=f*f*(3.-2.*f); return texture2D(nz,(i+f+.5)/64.).r; }
         void main(){ float d=-p.z-10.5; float sh=n(vec2(p.x*.12,1.))*1.8+sin(p.x*.22+t*.35)*.5+sin(t*.7)*.55; float e=d-sh;
           vec3 c=mix(vec3(.42,.93,.86),vec3(.05,.72,.82),smoothstep(0.,9.,e)); c=mix(c,vec3(.02,.42,.78),smoothstep(6.,45.,e)); c=mix(c,vec3(.03,.27,.66),smoothstep(40.,130.,e));
           float s=1./(1.+e*.045); float w=n(vec2(p.x*.55*s+t*.25,p.z*2.4*s-t*.5)); c=mix(c,c*1.28+.03,smoothstep(.58,.64,w)*.55); c=mix(c,c*.84,smoothstep(.36,.30,w)*.4);
-          float sp=n(vec2(p.x*1.7*s-t*.6,p.z*7.*s+t)); c+=vec3(1.,.98,.9)*smoothstep(.86,.9,sp)*exp(-pow((p.x+16.-e*.25)/(9.+e*.35),2.))*1.1;
+          float gl=(p.x+16.-e*.25)/(9.+e*.35); float sp=n(vec2(p.x*1.7*s-t*.6,p.z*7.*s+t)); c+=vec3(1.,.98,.9)*smoothstep(.86,.9,sp)*exp(-gl*gl)*1.1;
           float f=n(vec2(p.x*1.2,p.z*1.7+t*.4)); float foam=smoothstep(.75,.2,e)+smoothstep(.55,.62,f)*smoothstep(2.6,.8,e)+smoothstep(.10,.0,abs(e-3.6-f*1.4-sin(t*.7+1.)*.5))*.7; c=mix(c,vec3(1.),clamp(foam,0.,1.)*.93);
           float a=smoothstep(-.02,.12,e); if(a<.01) discard; gl_FragColor=vec4(c,a);
           #include <colorspace_fragment>
           }`, transparent: true });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 160), this.sea); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.012, -88.5); sea.renderOrder = -7; R.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 160, 60, 40), this.sea); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.012, -88.5); sea.renderOrder = -7; R.add(sea);
     // Sand
     const sandTex = canvasTex(512, 512, (c, w, h) => {
       c.fillStyle = '#f7e8c6'; c.fillRect(0, 0, w, h); const q = new Rng(4);
@@ -75,23 +76,24 @@ export class Beach {
     this.props(r);
 
     // Net
+    const N = this.netG; R.add(N);
     const netTex = canvasTex(64, 64, (c) => { c.strokeStyle = '#2b3350'; c.lineWidth = 5; c.strokeRect(0, 0, 64, 64); }, [COURT.postZ * 2 * 7, 7]);
     this.net = new THREE.PlaneGeometry(COURT.postZ * 2, COURT.netH - COURT.netBottom, 40, 8); this.net.rotateY(Math.PI / 2); this.net.translate(0, (COURT.netH + COURT.netBottom) / 2, 0); this.net.userData.base = (this.net.attributes.position.array as Float32Array).slice();
-    const netM = new THREE.Mesh(this.net, new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide })); R.add(netM);
-    const band = (h: number, c: string, y: number): THREE.Mesh => { const m = new THREE.Mesh(paint(new THREE.BoxGeometry(0.03, h, COURT.postZ * 2, 1, 1, 40), c), toon()); m.position.y = y; m.castShadow = true; m.geometry.userData.base = (m.geometry.attributes.position.array as Float32Array).slice(); R.add(m); return m; };
+    const netM = new THREE.Mesh(this.net, new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide })); N.add(netM);
+    const band = (h: number, c: string, y: number): THREE.Mesh => { const m = new THREE.Mesh(paint(new THREE.BoxGeometry(0.03, h, COURT.postZ * 2, 1, 1, 40), c), toon()); m.position.y = y; m.castShadow = true; m.geometry.userData.base = (m.geometry.attributes.position.array as Float32Array).slice(); N.add(m); return m; };
     this.tape = band(0.085, '#ffffff', COURT.netH - 0.02); this.bottom = band(0.06, '#2f6fdf', COURT.netBottom);
     const posts: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) {
       posts.push(place(new THREE.CylinderGeometry(0.07, 0.08, COURT.netH + 0.12, 12), '#e9eef5', [0, (COURT.netH + 0.12) / 2, s * COURT.postZ]), place(new THREE.CylinderGeometry(0.125, 0.125, 1.3, 14), '#ffb52e', [0, 0.68, s * COURT.postZ]), blob([0.1, 0.07, 0.1], [0, COURT.netH + 0.13, s * COURT.postZ], '#ffb52e'));
       for (let k = 0; k < 8; k++) posts.push(place(new THREE.CylinderGeometry(0.018, 0.018, 0.235, 6), k % 2 ? '#ffffff' : '#f0364a', [0, COURT.netBottom + 0.118 + k * 0.235, s * COURT.antennaZ]));
     }
-    const pg = merge(posts), pm = new THREE.Mesh(pg, toon()); pm.castShadow = true; R.add(pm, new THREE.Mesh(pg, ink('#4a3a3a')));
+    const pg = merge(posts), pm = new THREE.Mesh(pg, toon()); pm.castShadow = true; N.add(pm, new THREE.Mesh(pg, ink('#4a3a3a')));
 
     // Sun shadow, caught by one transparent sheet
     this.sunLight = new THREE.DirectionalLight('#fff', 1); const l = this.sunLight; l.position.copy(SUN).multiplyScalar(24); R.add(l, l.target);
-    if (shadows) {
-      l.castShadow = true; l.shadow.mapSize.set(1536, 1024); const c = l.shadow.camera; c.left = -13; c.right = 13; c.top = 9; c.bottom = -8; c.near = 4; c.far = 46; l.shadow.radius = 1.5;
-      const catcher = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.ShadowMaterial({ color: '#3f57a6', opacity: 0.42 })); catcher.rotation.x = -Math.PI / 2; catcher.position.set(0, 0.02, 0); catcher.receiveShadow = true; R.add(catcher);
+    {
+      l.castShadow = shadows; l.shadow.mapSize.set(1536, 1024); const c = l.shadow.camera; c.left = -13; c.right = 13; c.top = 9; c.bottom = -8; c.near = 4; c.far = 46; l.shadow.radius = 1.5;
+      const catcher = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.ShadowMaterial({ color: '#3f57a6', opacity: 0.42 })); catcher.rotation.x = -Math.PI / 2; catcher.position.set(0, 0.02, 0); catcher.receiveShadow = true; R.add(catcher); this.catcher = catcher; catcher.visible = shadows;
     }
     // Sail boat and gulls
     const sail = new THREE.Shape(); sail.moveTo(0, 0); sail.lineTo(0, 6); sail.quadraticCurveTo(3.4, 2.4, 3.6, 0); const jib = new THREE.Shape(); jib.moveTo(-0.3, 0.2); jib.lineTo(-0.3, 5); jib.quadraticCurveTo(-2, 1.6, -2.4, 0.2);
@@ -137,6 +139,7 @@ export class Beach {
     const pm = new THREE.Mesh(merge(g), toon({ side: THREE.DoubleSide })); pm.castShadow = true; R.add(pm);
   }
 
+  setShadows(on: boolean): void { this.sunLight.castShadow = on; this.catcher.visible = on; }
   /** The net gives where the ball pushes into it and wobbles back. */
   poke(y: number, z: number, vx: number): void { this.bump.y = y; this.bump.z = z; this.bump.v += vx; }
   update(dt: number, ball: { x: number; y: number; z: number }, touching: number): void {

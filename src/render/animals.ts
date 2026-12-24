@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import type { CharId } from '../sim/characters.ts';
+import { type P3, blob, canvasTex, merge, organic, paint, place } from './toon.ts';
+import { Rng } from '../core/math.ts';
+
+/** Everything that differs between the animals. The rig faces +x, y is up, +z is its right-hand side. Sizes in metres. */
+export interface Look {
+  torso: THREE.BufferGeometry; head: THREE.BufferGeometry; eyes: THREE.BufferGeometry; shut: THREE.BufferGeometry; mouth: THREE.BufferGeometry;
+  hand: THREE.BufferGeometry | null; foot: THREE.BufferGeometry; shorts: THREE.BufferGeometry; pattern: THREE.Texture;
+  hip: number; neck: P3; head0: P3; shoulder: P3; hipZ: number; mouthAt: P3; mouthR: P3;
+  arm: { r: number[]; flat: number; color: string; tip: string }; leg: { r: number[]; color: string }; shortsR: number;
+  tail: null | { from: P3; len: number; r: number[]; flat: number; color: string }; ink: string; accent: string;
+}
+const eyesOpen = (x: number, y: number, z: number, r: number, patch?: string): THREE.BufferGeometry => merge([-1, 1].flatMap((s) => [
+  ...(patch ? [blob([r * 1.3, r * 2.25, r * 1.7], [x - r * 1.0, y - r * 0.35, s * (z + r * 0.25)], patch, [s * 0.5, 0, 0], 14)] : []),
+  blob([r * 0.7, r * 1.12, r * 0.86], [x, y, s * z], '#1d1512', [0, 0, 0], 12), blob([r * 0.3, r * 0.4, r * 0.34], [x + r * 0.52, y + r * 0.42, s * z + r * 0.24], '#ffffff', [0, 0, 0], 8), blob([r * 0.2, r * 0.2, r * 0.2], [x + r * 0.55, y - r * 0.4, s * z - r * 0.25], '#ffffff', [0, 0, 0], 6)]));
+const eyesShut = (x: number, y: number, z: number, r: number, patch?: string): THREE.BufferGeometry => merge([-1, 1].flatMap((s) => [
+  ...(patch ? [blob([r * 1.3, r * 2.25, r * 1.7], [x - r * 1.0, y - r * 0.35, s * (z + r * 0.25)], patch, [s * 0.5, 0, 0], 14)] : []),
+  place(new THREE.TorusGeometry(r * 1.05, r * 0.2, 6, 12, Math.PI), patch ? '#f3ede4' : '#1d1512', [x + r * 0.2, y - r * 0.3, s * z], [0, Math.PI / 2 - s * 0.35, 0])]));
+
+/** Hibiscus board shorts, as in the holiday photo everyone has. */
+function shortsTex(base: string, petals: string[], leaf: string, seed: number): THREE.CanvasTexture {
+  return canvasTex(512, 256, (c, w, h) => {
+    const r = new Rng(seed); c.fillStyle = base; c.fillRect(0, 0, w, h);
+    const flower = (x: number, y: number, s: number, col: string, a0: number): void => {
+      c.save(); c.translate(x, y); c.rotate(a0);
+      c.fillStyle = leaf; for (let k = 0; k < 3; k++) { c.rotate(2.1); c.beginPath(); c.ellipse(s * 1.15, 0, s * 0.62, s * 0.22, 0.2, 0, 7); c.fill(); }
+      c.fillStyle = col; for (let k = 0; k < 5; k++) { c.rotate((Math.PI * 2) / 5); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(s * 0.35, -s * 0.75, s * 1.15, -s * 0.55, s, 0); c.bezierCurveTo(s * 1.15, s * 0.55, s * 0.35, s * 0.75, 0, 0); c.fill(); }
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(0, 0, s * 0.2, 0, 7); c.fill(); c.restore();
+    };
+    for (let i = 0; i < 10; i++) { const col = i % 5, row = (i / 5) | 0, x = ((col + (row % 2) * 0.5 + r.range(-0.1, 0.1)) / 5) * w, y = ((row + 0.5 + r.range(-0.08, 0.08)) / 2) * h, s = r.range(34, 43), k = petals[i % petals.length], a = r.range(0, 6); for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) flower(x + dx, y + dy, s, k, a); }
+  }, [1, 1]);
+}
+/** A lathe band around the hips: the waist part of the shorts. */
+function waist(ry: [number, number][], sx: number, x0: number): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry([...ry].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 28); g.scale(sx, 1, 1); g.translate(x0, 0, 0);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 0.95); g.computeVertexNormals(); return paint(g, '#ffffff');
+}
+const paw = (r: number, color: string, tips: string, n = 3): THREE.BufferGeometry => merge([blob([r * 1.05, r * 0.72, r], [r * 0.45, 0, 0], color, [0, 0, 0], 12), ...Array.from({ length: n }, (_, k) => blob([r * 0.62, r * 0.36, r * 0.3], [r * 1.3, 0, (k - (n - 1) / 2) * r * 0.62], color, [0, 0, 0], 8)), ...Array.from({ length: n }, (_, k) => blob([r * 0.2, r * 0.15, r * 0.14], [r * 1.86, 0.004, (k - (n - 1) / 2) * r * 0.64], tips, [0, 0, 0], 6))]);
+const webFoot = (l: number, w: number, color: string): THREE.BufferGeometry => merge([blob([l * 0.42, 0.05, w * 0.42], [l * 0.18, 0.045, 0], color, [0, 0, 0], 12), ...[-1, 0, 1].map((k) => blob([l * 0.4, 0.032, w * 0.2], [l * 0.55, 0.03, k * w * 0.36], color, [0, -k * 0.32, 0], 10))]);
+const footPaw = (l: number, w: number, color: string, tips: string): THREE.BufferGeometry => merge([blob([l * 0.56, 0.075, w * 0.5], [l * 0.22, 0.065, 0], color, [0, 0, 0], 12), ...[-1, 0, 1].map((k) => blob([0.03, 0.022, 0.02], [l * 0.74, 0.045, k * w * 0.27], tips, [0, 0, 0], 6))]);
+
+const mk: Record<CharId, () => Look> = {
+  capybara: () => {
+    const F = '#c98d57', D = '#93613d', B = '#e0b07a';
+    return {
+      torso: organic([0, 0.36, 0], [{ at: [0.0, 0.18, 0], r: [0.33, 0.3, 0.35] }, { at: [-0.03, 0.52, 0], r: [0.27, 0.32, 0.29] }, { at: [0.04, 0.78, 0], r: [0.19, 0.2, 0.2] }], 0.07, (x, y, z) => (x > 0.12 && Math.abs(z) < 0.2 - (y - 0.4) * 0.1 && y > 0 ? B : F)),
+      head: merge([organic([0.08, 0.02, 0], [{ at: [-0.03, 0.03, 0], r: [0.23, 0.22, 0.2] }, { at: [0.2, 0.0, 0], r: [0.2, 0.175, 0.155] }, { at: [0.31, 0.02, 0], r: [0.11, 0.155, 0.135] }, { at: [-0.1, -0.16, 0], r: [0.2, 0.2, 0.19] }], 0.045, (x, y, z) => (x > 0.345 + Math.abs(z) * 0.15 && y > -0.06 ? D : y < -0.1 && x > 0 ? B : F)),
+        ...[-1, 1].flatMap((s) => [blob([0.045, 0.07, 0.055], [-0.13, 0.25, s * 0.13], F, [s * 0.35, 0, 0.3]), blob([0.03, 0.045, 0.035], [-0.105, 0.253, s * 0.14], D, [s * 0.35, 0, 0.3], 8), blob([0.014, 0.024, 0.02], [0.415, 0.075, s * 0.055], '#4a2f20', [0, 0, 0], 8)])]),
+      eyes: eyesOpen(0.115, 0.125, 0.168, 0.041), shut: eyesShut(0.115, 0.125, 0.172, 0.034), mouth: blob([1, 1, 1], [0, 0, 0], '#7c2430', [0, 0, 0], 12),
+      hand: paw(0.075, D, '#4a2f20', 4), foot: footPaw(0.3, 0.17, D, '#4a2f20'), shorts: waist([[0.315, 0.34], [0.362, 0.26], [0.378, 0.12], [0.36, -0.04], [0.24, -0.15], [0.02, -0.19]], 0.95, 0.0), pattern: shortsTex('#ee4a7b', ['#ffd84a', '#ffe98a'], '#5fae57', 5),
+      hip: 0.5, neck: [0.05, 0.86, 0], head0: [0.05, 0.14, 0], shoulder: [0.03, 0.66, 0.24], hipZ: 0.17, mouthAt: [0.27, -0.125, 0], mouthR: [0.11, 0.075, 0.085],
+      arm: { r: [0.085, 0.09, 0.08, 0.07, 0.062], flat: 1, color: F, tip: D }, leg: { r: [0.13, 0.12, 0.1, 0.085, 0.08], color: F }, shortsR: 0.19, tail: null, ink: '#3f2515', accent: '#ee4a7b',
+    };
+  },
+  panda: () => {
+    const W = '#f7f4ee', K = '#33323d';
+    return {
+      torso: organic([0, 0.4, 0], [{ at: [0.05, 0.22, 0], r: [0.42, 0.36, 0.43] }, { at: [-0.01, 0.6, 0], r: [0.33, 0.32, 0.38] }, { at: [0.0, 0.86, 0], r: [0.2, 0.16, 0.22] }], 0.08, (x, y) => (y > 0.6 + x * 0.12 && y < 0.93 ? K : W)),
+      head: merge([organic([0, 0, 0], [{ at: [0, 0.02, 0], r: [0.28, 0.27, 0.31] }, { at: [0.2, -0.08, 0], r: [0.14, 0.12, 0.15] }, { at: [0.03, -0.12, 0], r: [0.24, 0.17, 0.3] }], 0.045, () => W),
+        ...[-1, 1].map((s) => blob([0.05, 0.1, 0.095], [-0.05, 0.27, s * 0.225], K, [s * 0.4, 0, 0])), blob([0.045, 0.04, 0.06], [0.335, -0.035, 0], K, [0, 0, 0], 10)]),
+      eyes: eyesOpen(0.276, 0.055, 0.118, 0.04, K), shut: eyesShut(0.282, 0.055, 0.118, 0.036, K), mouth: blob([1, 1, 1], [0, 0, 0], '#8d2a35', [0, 0, 0], 12),
+      hand: paw(0.1, K, '#15151a', 4), foot: footPaw(0.34, 0.23, K, '#0f0f13'), shorts: waist([[0.41, 0.4], [0.462, 0.3], [0.478, 0.14], [0.45, -0.04], [0.3, -0.17], [0.02, -0.21]], 0.97, 0.04), pattern: shortsTex('#ff8f2d', ['#7ccf55', '#ffcb52'], '#3f9b4c', 9),
+      hip: 0.54, neck: [0.04, 0.95, 0], head0: [0.03, 0.18, 0], shoulder: [0.02, 0.72, 0.33], hipZ: 0.22, mouthAt: [0.245, -0.165, 0], mouthR: [0.085, 0.07, 0.085],
+      arm: { r: [0.125, 0.13, 0.115, 0.1, 0.09], flat: 1, color: K, tip: K }, leg: { r: [0.17, 0.165, 0.145, 0.125, 0.115], color: K }, shortsR: 0.24, tail: { from: [-0.4, 0.12, 0], len: 0.1, r: [0.06, 0.075, 0.05], flat: 1, color: W }, ink: '#1c1a22', accent: '#ff8f2d',
+    };
+  },
+  penguin: () => {
+    const N = '#34466b', W = '#fbfaf4', Y = '#ffc93d', O = '#f5923a';
+    const belly = (x: number, y: number, z: number): string => { const w = 0.225 - Math.max(0, y - 0.55) * 0.35; return x > 0.02 && Math.abs(z) < w ? (y > 0.74 ? Y : W) : N; };
+    return {
+      torso: organic([0, 0.38, 0], [{ at: [0.02, 0.2, 0], r: [0.27, 0.32, 0.29] }, { at: [0.0, 0.55, 0], r: [0.23, 0.32, 0.245] }, { at: [0, 0.8, 0], r: [0.16, 0.16, 0.165] }], 0.06, belly),
+      head: merge([organic([0, 0, 0], [{ at: [0, 0.03, 0], r: [0.2, 0.19, 0.195] }, { at: [0, -0.12, 0], r: [0.17, 0.14, 0.17] }], 0.04, (x, y, z) => (Math.abs(z) > 0.1 && x > -0.09 && x < 0.1 && y < 0.03 ? Y : x > 0.05 && y < -0.05 ? W : N)),
+        blob([0.15, 0.032, 0.05], [0.26, 0.015, 0], '#2a2630', [0, 0, -0.1], 12), blob([0.09, 0.02, 0.052], [0.23, -0.004, 0], O, [0, 0, -0.1], 10)]),
+      eyes: eyesOpen(0.147, 0.075, 0.112, 0.037), shut: eyesShut(0.15, 0.075, 0.115, 0.03), mouth: blob([1, 0.55, 0.6], [0, 0, 0], O, [0, 0, -0.35], 10),
+      hand: null, foot: webFoot(0.28, 0.24, O), shorts: waist([[0.275, 0.3], [0.31, 0.22], [0.322, 0.08], [0.3, -0.06], [0.2, -0.15], [0.02, -0.18]], 0.96, 0.01), pattern: shortsTex('#52b9e6', ['#ff7fa8', '#ffb3cb'], '#2f8fb8', 2),
+      hip: 0.31, neck: [0.02, 0.86, 0], head0: [0.02, 0.12, 0], shoulder: [0.0, 0.66, 0.2], hipZ: 0.13, mouthAt: [0.215, -0.045, 0], mouthR: [0.12, 0.05, 0.075],
+      arm: { r: [0.07, 0.1, 0.115, 0.1, 0.075, 0.03], flat: 0.34, color: N, tip: N }, leg: { r: [0.1, 0.09, 0.07, 0.055, 0.05], color: O }, shortsR: 0.155, tail: { from: [-0.26, 0.05, 0], len: 0.17, r: [0.07, 0.06, 0.02], flat: 0.5, color: N }, ink: '#171d2e', accent: '#52b9e6',
+    };
+  },
+  platypus: () => {
+    const F = '#a4683c', B = '#ecca9a', K = '#6d5b68', D = '#74492f';
+    return {
+      torso: organic([0, 0.34, 0], [{ at: [0.01, 0.18, 0], r: [0.29, 0.29, 0.31] }, { at: [0, 0.5, 0], r: [0.24, 0.29, 0.26] }, { at: [0.02, 0.72, 0], r: [0.17, 0.17, 0.18] }], 0.065, (x, y, z) => (x > 0.08 && ((y - 0.36) / 0.36) ** 2 + (z / 0.2) ** 2 < 1 ? B : F)),
+      head: merge([organic([0, 0, 0], [{ at: [0, 0.03, 0], r: [0.215, 0.2, 0.2] }, { at: [-0.03, -0.12, 0], r: [0.18, 0.16, 0.18] }, { at: [0.12, -0.0, 0], r: [0.12, 0.11, 0.13] }], 0.045, () => F),
+        organic([0.34, -0.012, 0], [{ at: [0.24, -0.005, 0], r: [0.12, 0.04, 0.115] }, { at: [0.41, 0.012, 0], r: [0.13, 0.036, 0.17] }], 0.025, () => K, 28), ...[-1, 1].map((s) => blob([0.014, 0.01, 0.014], [0.45, 0.05, s * 0.04], '#2a2228', [0, 0, 0], 6))]),
+      eyes: eyesOpen(0.115, 0.115, 0.142, 0.038), shut: eyesShut(0.12, 0.115, 0.145, 0.03), mouth: blob([1, 0.7, 1], [0, 0, 0], '#d9606e', [0, 0, -0.25], 12),
+      hand: paw(0.075, K, '#2a2228', 4), foot: webFoot(0.32, 0.27, D), shorts: waist([[0.285, 0.3], [0.33, 0.22], [0.345, 0.09], [0.32, -0.05], [0.21, -0.15], [0.02, -0.18]], 0.96, 0.0), pattern: shortsTex('#ffe14d', ['#39a9dc', '#6cc7ea'], '#58b368', 7),
+      hip: 0.4, neck: [0.03, 0.78, 0], head0: [0.02, 0.13, 0], shoulder: [0.02, 0.58, 0.21], hipZ: 0.15, mouthAt: [0.31, -0.06, 0], mouthR: [0.16, 0.05, 0.11],
+      arm: { r: [0.075, 0.08, 0.072, 0.062, 0.055], flat: 1, color: F, tip: K }, leg: { r: [0.11, 0.105, 0.085, 0.07, 0.065], color: F }, shortsR: 0.17, tail: { from: [-0.24, 0.06, 0], len: 0.62, r: [0.07, 0.11, 0.16, 0.175, 0.15, 0.06], flat: 0.32, color: D }, ink: '#33200f', accent: '#ffd21f',
+    };
+  },
+};
+const cache = new Map<CharId, Look>();
+export const lookOf = (id: CharId): Look => { let l = cache.get(id); if (!l) { l = mk[id](); cache.set(id, l); } return l; };

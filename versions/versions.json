@@ -22,5 +22,19 @@
    "Net that bulges where the ball hits it",
    "Sun shadows and a three-quarter camera"
   ]
+ },
+ {
+  "v": "v0.3",
+  "title": "The beasts arrive",
+  "at": "2026-12-24 22:40",
+  "loc": 2429,
+  "notes": [
+   "Four hand-coded 3D animals with rubber-hose limbs, floral shorts and full move animations",
+   "Title, character select for up to four players, match setup, pause and results screens, all usable from a controller",
+   "HUD with context button hints, hype meters, jump-timing rings and an aim target",
+   "Synthesised sound effects, crowd, surf and a small beach band",
+   "Hit-stop, slow motion, rumble, particles and ball trails",
+   "Automatic resolution to hold 60 frames a second"
+  ]
  }
 ]
