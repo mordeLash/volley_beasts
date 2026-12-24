@@ -40,11 +40,11 @@ class Tubes {
   end(): void { for (const k of ['position', 'normal']) (this.geo.attributes[k] as THREE.BufferAttribute).needsUpdate = true; }
 }
 
-interface Pose { y: number; pitch: number; roll: number; twist: number; hl: THREE.Vector3; hr: THREE.Vector3; fl: THREE.Vector3; fr: THREE.Vector3; hy: number; hp: number; mouth: number; shut: number; rate: number; hand: number }
+interface Pose { y: number; pitch: number; roll: number; twist: number; hl: THREE.Vector3; hr: THREE.Vector3; fl: THREE.Vector3; fr: THREE.Vector3; hy: number; hp: number; mouth: number; shut: number; rate: number; hand: number; brow?: number }
 
 export class Rig {
   root = new THREE.Group(); look: Look; private body = new THREE.Group(); private head = new THREE.Group(); private hands: THREE.Object3D[] = []; private feet: THREE.Object3D[] = [];
-  private limbs: Tubes; private legs: Tubes; private eyes: THREE.Mesh; private shut: THREE.Mesh; private mouth: THREE.Mesh; mats: THREE.ShaderMaterial[] = [];
+  private limbs: Tubes; private legs: Tubes; private eyes: THREE.Mesh; private shut: THREE.Mesh; private mouth: THREE.Mesh; private fierce: THREE.Mesh; private worry: THREE.Mesh; mats: THREE.ShaderMaterial[] = [];
   private s = { y: 0, pitch: 0, roll: 0, twist: 0, hy: 0, hp: 0, mouth: 0, squash: 0, sv: 0, tail: 0, tv: 0 }; private hl = V(0.3, 0.8, -0.2); private hr = V(0.3, 0.8, 0.2); private fl = V(0, 0, -0.15); private fr = V(0, 0, 0.15);
   private phase = 0; private t = Math.random() * 9; private blink = 2; private prevYaw = 0; H: number; reach: number;
 
@@ -52,7 +52,7 @@ export class Rig {
     this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), pat = toon({ map: L.pattern }); this.mats = [m, pat];
     const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = m, out = true): THREE.Mesh => { const q = new THREE.Mesh(g, mat); q.castShadow = out; to.add(q); if (out) { const o = new THREE.Mesh(g, line); o.frustumCulled = false; q.frustumCulled = false; to.add(o); } return q; };
     this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head);
-    this.eyes = add(L.eyes, this.head, m, false); this.shut = add(L.shut, this.head, m, false); this.mouth = add(L.mouth, this.head, m, false); this.mouth.position.set(...L.mouthAt);
+    this.eyes = add(L.eyes, this.head, m, false); this.shut = add(L.shut, this.head, m, false); this.mouth = add(L.mouth, this.head, m, false); this.mouth.position.set(...L.mouthAt); this.fierce = add(L.fierce, this.head, m, false); this.worry = add(L.worry, this.head, m, false);
     for (let i = 0; i < 2; i++) { const h = new THREE.Group(), f = new THREE.Group(); if (L.hand) add(L.hand, h); add(L.foot, f); this.root.add(h, f); this.hands.push(h); this.feet.push(f); }
     const tail: [string, string][] = L.tail ? [[L.tail.color, L.tail.color]] : [];
     this.limbs = new Tubes(4 + tail.length, [[L.arm.color, L.arm.tip], [L.arm.color, L.arm.tip], [L.leg.color, L.leg.color], [L.leg.color, L.leg.color], ...tail]); this.legs = new Tubes(2, [['#ffffff', '#ffffff'], ['#ffffff', '#ffffff']]);
@@ -113,6 +113,7 @@ export class Rig {
       } else { q.pitch = 0.42; q.y = -0.03; q.hl.set(0.12, 0.28 * H, -0.17 * H); q.hr.set(0.12, 0.28 * H, 0.17 * H); q.hp = -0.55; q.shut = Math.sin(t * 1.3 + p.id) > 0 ? 1 : 0; }
     }
     if (ready && p.state === 'ground' && !it) { q.y -= 0.03 * H; }
+    q.brow = p.state === 'stun' || p.state === 'dive' || (p.mood < 0 && w.phase !== 'rally') ? -1 : (air && w.phase === 'rally') || p.state === 'crouch' || (w.touches === 2 && ready) || (p.state === 'serve' && p.serve) ? 1 : 0;
     this.apply(q, dt, p, ball);
   }
   /** Relaxed standing pose for menus. */
@@ -129,7 +130,7 @@ export class Rig {
     const sq = clamp(s.squash, -0.2, 0.16); this.hl.lerp(q.hl, k); this.hr.lerp(q.hr, k); const kf = damp(Math.max(q.rate, 26), dt); this.fl.lerp(q.fl, kf); this.fr.lerp(q.fr, kf);
     this.body.position.set(0, L.hip + s.y, 0); this.body.rotation.set(s.roll, s.twist * 0.6, -s.pitch, 'YZX'); this.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5); this.body.updateMatrix();
     this.head.position.set(L.neck[0] + L.head0[0], L.neck[1] + L.head0[1], 0); this.head.rotation.set(0, -s.hy - s.twist * 0.5, s.hp + s.pitch * 0.85, 'YZX');
-    this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3.5; const shut = q.shut > 0.5 || this.blink < 0; this.eyes.visible = !shut; this.shut.visible = shut;
+    this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3.5; const shut = q.shut > 0.5 || this.blink < 0; this.fierce.visible = q.brow === 1; this.worry.visible = q.brow === -1; this.eyes.visible = !shut; this.shut.visible = shut;
     const mo = 0.12 + s.mouth * 0.88; this.mouth.scale.set(L.mouthR[0], L.mouthR[1] * mo, L.mouthR[2]); this.mouth.position.y = L.mouthAt[1] - L.mouthR[1] * mo * 0.35;
     const T = this.limbs, U = this.legs, m = this.body.matrix; T.begin(); U.begin();
     for (const [i, h] of [this.hl, this.hr].entries()) {

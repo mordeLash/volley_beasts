@@ -6,6 +6,7 @@ import { CROUCH, tUp, spikeY } from '../sim/player.ts';
 import { type V3, clamp, damp, lerp } from '../core/math.ts';
 import { Beach } from './env.ts';
 import { Fx } from './fx.ts';
+import { Crowd, Prints } from './crowd.ts';
 import { Rig } from './rig.ts';
 import { canvasTex, ink, paint, toon } from './toon.ts';
 
@@ -13,13 +14,14 @@ export type CamMode = 'replay' | 'match' | 'title' | 'select' | 'win';
 export const SLOT_COLORS = ['#ff4d5e', '#2f8bff', '#ffb000', '#1fc77a'];
 
 export class View {
-  gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(31, 16 / 9, 0.5, 400); beach: Beach; fx = new Fx(); rigs: Rig[] = []; private rigFor: World | null = null;
+  gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(31, 16 / 9, 0.5, 400); beach: Beach; fx = new Fx(); crowd = new Crowd(); prints: Prints; private foot = 1; rigs: Rig[] = []; private rigFor: World | null = null;
   ball: THREE.Mesh; private ballO: THREE.Mesh; private dot: THREE.Mesh; private land: THREE.Mesh; private cueIn: THREE.Mesh; private cueOut: THREE.Mesh; private aim: THREE.Mesh; private feet: THREE.Mesh[] = [];
   mode: CamMode = 'match'; shake = 0; zoom = 0; private at = new THREE.Vector3(0, 2.3, 0); private pos = new THREE.Vector3(-3.4, 5.2, 17.4); private t = 0; private stage: Rig[] = []; private stageG = new THREE.Group(); picks: (number | null)[] = []; hot: number[] = [0, 0, 0, 0]; private step: number[] = [0, 0, 0, 0]; private spinQ = new THREE.Quaternion(); private squash = 0; w = 1280; h = 720;
 
   constructor(canvas: HTMLCanvasElement, opts: { shadows: boolean; scale: number }) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.setPixelRatio(opts.scale); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
-    const S = this.scene; this.beach = new Beach(opts.shadows); S.add(this.beach.root, this.fx.root);
+    const S = this.scene; this.beach = new Beach(opts.shadows); S.add(this.beach.root, this.fx.root, this.crowd.root);
+    this.prints = new Prints(canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(150,112,64,.95)'); g.addColorStop(0.62, 'rgba(176,136,84,.7)'); g.addColorStop(0.8, 'rgba(255,248,226,.75)'); g.addColorStop(1, 'rgba(255,248,226,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); })); S.add(this.prints.mesh);
     const tex = canvasTex(256, 128, (c, w, h) => { const im = c.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const la = (0.5 - j / h) * Math.PI, lo = (i / w) * Math.PI * 2, x = Math.cos(la) * Math.cos(lo), y = Math.sin(la), z = Math.cos(la) * Math.sin(lo), u = Math.atan2(z, x) * 3 + Math.sin(y * 2.6) * 2.4, s = Math.sin(u), e = Math.abs(s), o = (j * w + i) * 4, k = e < 0.09 ? [32, 44, 98] : s > 0 ? (Math.abs(y) > 0.86 ? [255, 255, 255] : [255, 207, 38]) : Math.sin(u * 0.5) > 0 ? [38, 92, 214] : [250, 250, 255]; im.data.set([...k, 255], o); } c.putImageData(im, 0, 0); });
     const bg = paint(new THREE.SphereGeometry(BALL.r * 1.06, 22, 16), '#ffffff'); this.ball = new THREE.Mesh(bg, toon({ map: tex })); this.ball.castShadow = true; this.ballO = new THREE.Mesh(bg, ink('#1d2440', 1.1)); S.add(this.ball, this.ballO);
     const disc = (r0: number, r1: number, c: string, o: number, y: number): THREE.Mesh => { const m = new THREE.Mesh(r0 ? new THREE.RingGeometry(r0, r1, 40) : new THREE.CircleGeometry(r1, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 2; m.visible = false; S.add(m); return m; };
@@ -40,14 +42,15 @@ export class View {
   frame(w: World, a: number, dt: number): void {
     if (this.rigFor !== w && (w as unknown as { ghostOf?: World }).ghostOf !== this.rigFor) this.setWorld(w); this.t += dt; const t = this.t, sel = this.mode === 'select', B = w.ball, b = { x: lerp(w.ballPrev.x, B.p.x, a), y: lerp(w.ballPrev.y, B.p.y, a), z: lerp(w.ballPrev.z, B.p.z, a) };
     const pen = BALL.r - B.side * B.p.x, inNet = Math.abs(B.p.x) < 0.7 && B.p.y < COURT.netH && B.p.y > COURT.netBottom && pen > 0 && Math.abs(B.p.z) < COURT.postZ; this.beach.update(dt, B.p, inNet ? -B.side * pen : 0);
-    this.stageG.visible = sel; this.beach.netG.visible = !sel; w.players.forEach((p, i) => { this.rigs[i].root.visible = !sel; if (!sel) { this.rigs[i].update(p, w, a, dt); this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt); } });
+    this.crowd.root.visible = !sel; if (!sel) this.crowd.update(dt, B.p, clamp(w.rally / 12, 0, 1)); this.stageG.visible = sel; this.beach.netG.visible = !sel; w.players.forEach((p, i) => { this.rigs[i].root.visible = !sel; if (!sel) { this.rigs[i].update(p, w, a, dt); this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt, Math.atan2(p.v.z, p.v.x)); if (p.state === 'dive' && p.st > 0.16) { this.slide += dt; if (this.slide > 0.03) { this.slide = 0; this.prints.add(p.p.x, p.p.z, p.yaw, 0.7, 0.62); } } } });
     if (sel) this.stage.forEach((r, i) => { this.hot[i] += ((this.picks.some((k) => k === i) ? 1 : 0) - this.hot[i]) * damp(12, dt); r.idle(dt, this.hot[i] > 0.5 ? 1 : 0, Math.PI / 2 + (1.5 - i) * -0.1); r.root.scale.setScalar(1 + this.hot[i] * 0.08); });
     // Ball: spins with its real spin, stretches with speed
     const sp = Math.hypot(B.v.x, B.v.y, B.v.z), wl = Math.hypot(B.w.x, B.w.y, B.w.z); if (wl > 0.01 && B.live) { this.spinQ.setFromAxisAngle(new THREE.Vector3(B.w.x / wl, B.w.y / wl, B.w.z / wl), wl * dt); this.ball.quaternion.premultiply(this.spinQ); }
     this.squash *= Math.exp(-14 * dt); for (const m of [this.ball, this.ballO]) { m.visible = !sel; m.position.set(b.x, b.y, b.z); m.scale.setScalar(1 + this.squash); } this.ballO.quaternion.copy(this.ball.quaternion);
     this.fx.heat += ((B.live && sp > 11 ? clamp((sp - 9) / 9, 0.25, 1) : 0) - this.fx.heat) * damp(20, dt); this.markers(w, b, t, sel); this.camera(w, b, dt, t); this.fx.update(sel ? 0 : dt, b, this.cam); this.gl.render(this.scene, this.cam);
   }
-  private steps(i: number, sp: number, p: V3, dt: number): void { this.step[i] += sp * dt; if (this.step[i] > 0.85) { this.step[i] = 0; this.fx.add({ x: p.x, y: 0.08, z: p.z + 0.05 }, { x: 0, y: 0.5, z: 0 }, '#efd9ab', 0.12, 0.32, 0.4, 0, 1, 0.8); } }
+  private slide = 0;
+  private steps(i: number, sp: number, p: V3, dt: number, yaw: number): void { this.step[i] += sp * dt; if (this.step[i] > 0.62) { this.step[i] = 0; this.foot = -this.foot; this.prints.add(p.x - Math.sin(yaw) * 0.15 * this.foot, p.z + Math.cos(yaw) * 0.15 * this.foot, yaw, 0.34, 0.2); if (this.foot > 0) this.fx.add({ x: p.x, y: 0.08, z: p.z + 0.05 }, { x: 0, y: 0.5, z: 0 }, '#efd9ab', 0.12, 0.32, 0.4, 0, 1, 0.8); } }
 
   private markers(w: World, b: V3, t: number, sel: boolean): void {
     const show = !sel && this.mode === 'match', rally = show && w.phase === 'rally'; this.dot.visible = show && w.ball.live; this.dot.position.set(b.x, 0.03, b.z); this.dot.scale.setScalar(clamp(1.5 - b.y * 0.1, 0.7, 1.5));
@@ -83,9 +86,9 @@ export class View {
       F.add(e.p, { x: 0, y: 0, z: 0 }, c, 0.25, hard ? 1.5 : 0.8, hard ? 0.3 : 0.24, 2, 0, 0.9); if (hard) { F.add(e.p, { x: 0, y: 0, z: 0 }, c, 1.3, 0.3, 0.2, 1); F.burst(e.p, 9, [c, '#fff'], 6, 0.3, 0.05, 0.35, 3, 0, 0); this.shake = Math.max(this.shake, clamp((e.speed - 13) / 9, 0.2, 1) + (e.special ? 0.6 : 0)); }
       else if (e.grade === 'perfect') F.burst(e.p, 5, ['#ffe27a', '#fff'], 2.4, 0.22, 0.05, 0.45, 1, 0, 0.4); if (e.special) F.burst(e.p, 18, ['#c58bff', '#7fe8ff', '#fff'], 5, 0.3, 0.05, 0.7, 1, 1, 0.4);
     } else if (e.t === 'block') { this.shake = 0.8; this.squash = 0.35; F.add(e.p, { x: 0, y: 0, z: 0 }, '#fff', 0.3, 1.4, 0.28, 2); F.burst(e.p, 8, ['#fff', '#8fd0ff'], 5, 0.26, 0.05, 0.35, 3, 0, 0.2); }
-    else if (e.t === 'ball') { if (e.kind === 'ground') { F.sand(e.p, clamp(4 + e.speed * 1.1, 4, 18) | 0, clamp(e.speed * 0.3, 1, 4.5)); this.shake = Math.max(this.shake, clamp((e.speed - 8) / 14, 0, 0.7)); } else if (e.kind === 'net') this.beach.poke(e.p.y, e.p.z, 0); else if (e.kind === 'tape') { this.beach.poke(e.p.y, e.p.z, -e.n.x * e.speed * 0.5); F.burst(e.p, 5, '#fff', 2, 0.14, 0.05, 0.3, 3); } }
-    else if (e.t === 'jump') F.sand(e.p, 4, 1.7); else if (e.t === 'land') { F.sand(e.p, 6, 2); if (w.players[e.player].c.id === 'panda') this.shake = Math.max(this.shake, 0.16); }
+    else if (e.t === 'ball') { if (e.kind === 'ground') { if (e.speed > 2) this.prints.add(e.p.x, e.p.z, 0, 0.55, 0.45); F.sand(e.p, clamp(4 + e.speed * 1.1, 4, 18) | 0, clamp(e.speed * 0.3, 1, 4.5)); this.shake = Math.max(this.shake, clamp((e.speed - 8) / 14, 0, 0.7)); } else if (e.kind === 'net') this.beach.poke(e.p.y, e.p.z, 0); else if (e.kind === 'tape') { this.beach.poke(e.p.y, e.p.z, -e.n.x * e.speed * 0.5); F.burst(e.p, 5, '#fff', 2, 0.14, 0.05, 0.3, 3); } }
+    else if (e.t === 'jump') F.sand(e.p, 4, 1.7); else if (e.t === 'land') { F.sand(e.p, 6, 2); this.prints.add(e.p.x, e.p.z - 0.16, 0, 0.42, 0.26); this.prints.add(e.p.x, e.p.z + 0.16, 0, 0.42, 0.26); if (w.players[e.player].c.id === 'panda') this.shake = Math.max(this.shake, 0.16); }
     else if (e.t === 'dive') { F.sand(e.p, 7, 2.4); } else if (e.t === 'stun') { const p = w.players[e.player]; F.burst({ x: p.p.x, y: p.p.y + p.c.height, z: p.p.z }, 6, ['#ffe27a', '#fff'], 1.8, 0.3, 0.12, 0.9, 1, 0, 0.6); }
-    else if (e.t === 'point') { if (e.why === 'kill' || e.why === 'ace' || e.why === 'block') this.zoom = 0.75; const h = w.players[e.team * 2].p; for (let k = 0; k < 2; k++) F.burst({ x: h.x + k, y: 2.4, z: h.z }, 8, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582'], 3.4, 0.16, 0.14, 1.5, 4, 3, 1); }
+    else if (e.t === 'point') { this.crowd.cheer(w.rally > 7 ? 1.5 : 1, e.team); if (e.why === 'kill' || e.why === 'ace' || e.why === 'block') this.zoom = 0.75; const h = w.players[e.team * 2].p; for (let k = 0; k < 2; k++) F.burst({ x: h.x + k, y: 2.4, z: h.z }, 8, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582'], 3.4, 0.16, 0.14, 1.5, 4, 3, 1); }
   }
 }

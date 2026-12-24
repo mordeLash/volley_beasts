@@ -11,7 +11,11 @@ export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: numb
     uniforms: { ...shared, map: { value: opts.map ?? null }, flash: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, soft: { value: opts.soft ?? 0.035 } },
     defines: opts.map ? { USE_PAT: 1 } : {},
     vertexShader: `varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
-      void main(){ vC=color; vU=uv; vec4 w=modelMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
+      void main(){ vC=color; vU=uv; mat4 M=modelMatrix;
+      #ifdef USE_INSTANCING
+      M=M*instanceMatrix;
+      #endif
+      vec4 w=M*vec4(position,1.); vN=normalize(mat3(M)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: `uniform vec3 sun; uniform float flash; uniform vec3 tint; uniform float soft; varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
       #ifdef USE_PAT
       uniform sampler2D map;
@@ -33,7 +37,11 @@ export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: numb
 /** Inked outline: the same mesh, inside out, pushed along its normals by a constant width on screen. */
 export const ink = (color = '#3a2318', px = 1): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { col: { value: new THREE.Color(color) }, k: { value: 0.00115 * px } },
-  vertexShader: `uniform float k; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); p.xyz+=n*k*-p.z; gl_Position=projectionMatrix*p; }`,
+  vertexShader: `uniform float k; void main(){ mat4 M=modelViewMatrix;
+      #ifdef USE_INSTANCING
+      M=M*instanceMatrix;
+      #endif
+      vec4 p=M*vec4(position,1.); vec3 n=normalize(mat3(M)*normal); p.xyz+=n*k*-p.z; gl_Position=projectionMatrix*p; }`,
   fragmentShader: `uniform vec3 col; void main(){ gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
       }`,

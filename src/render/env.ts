@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 export class Beach {
   root = new THREE.Group(); netG = new THREE.Group(); private sea: THREE.ShaderMaterial; private sway: { value: number }[] = [];
   private clouds: THREE.Mesh[] = []; private net: THREE.PlaneGeometry; private bump = { y: 0, z: 0, a: 0, v: 0 }; private tape: THREE.Mesh; private bottom: THREE.Mesh;
-  private boat: THREE.Object3D; private gulls: THREE.Group[] = []; sunLight: THREE.DirectionalLight; private catcher!: THREE.Mesh; private t = 0;
+  private boat: THREE.Object3D; private rays!: THREE.Mesh; private gulls: THREE.Group[] = []; sunLight: THREE.DirectionalLight; private catcher!: THREE.Mesh; private t = 0;
 
   constructor(shadows: boolean) {
     const R = this.root, r = new Rng(12);
@@ -18,7 +18,7 @@ export class Beach {
       fragmentShader: `varying vec3 d; void main(){ float h=max(normalize(d).y,0.); vec3 c=mix(vec3(.58,.86,1.),vec3(.16,.52,.93),smoothstep(0.,.13,h)); c=mix(c,vec3(.035,.20,.68),smoothstep(.08,.42,h));
         float s=max(dot(normalize(d),normalize(vec3(-.62,.42,-1.))),0.); c+=vec3(1.,.9,.7)*(pow(s,60.)*.5+pow(s,7.)*.16); gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
-        }` })); sky.renderOrder = -10; R.add(sky);
+        }` })); sky.renderOrder = 5; R.add(sky);
     // Clouds
     const cloud = (seed: number, w: number, h: number, tall: number): THREE.CanvasTexture => canvasTex(w, h, (c) => {
       const q = new Rng(seed), cs: [number, number, number][] = [], base = h * 0.93;
@@ -43,6 +43,9 @@ export class Beach {
     for (const [k, x, y, z, w, h] of [[0, 30, 14, -130, 56, 35], [2, -42, 11, -134, 54, 27], [1, -8, 7, -140, 60, 20], [1, 78, 8, -138, 62, 21], [2, 112, 14, -128, 60, 30], [1, -96, 8, -138, 70, 22], [0, -112, 15, -132, 60, 38]] as number[][]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: T[k], transparent: true, depthWrite: false })); m.position.set(x, y - 2, z); m.renderOrder = -9; R.add(m); this.clouds.push(m);
     }
+    // Sun glare and rays from the top left
+    const ray = canvasTex(512, 512, (c) => { c.translate(110, 90); let g = c.createRadialGradient(0, 0, 0, 0, 0, 230); g.addColorStop(0, 'rgba(255,250,230,.95)'); g.addColorStop(0.18, 'rgba(255,240,200,.42)'); g.addColorStop(1, 'rgba(255,235,190,0)'); c.fillStyle = g; c.fillRect(-110, -90, 512, 512); for (const [a, w, l, o] of [[0.35, 0.05, 420, 0.3], [0.62, 0.09, 470, 0.22], [0.9, 0.035, 440, 0.34], [1.12, 0.07, 400, 0.2], [0.12, 0.03, 360, 0.2], [1.4, 0.04, 330, 0.2]]) { g = c.createRadialGradient(0, 0, 20, 0, 0, l); g.addColorStop(0, `rgba(255,248,220,${o})`); g.addColorStop(1, 'rgba(255,248,220,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, l, a - w, a + w); c.fill(); } });
+    this.rays = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), new THREE.MeshBasicMaterial({ map: ray, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0.8 })); this.rays.position.set(-17, 9, -58); this.rays.renderOrder = 4; R.add(this.rays);
     // Sea
     const nd = new Uint8Array(64 * 64); for (let i = 0; i < nd.length; i++) nd[i] = (r.next() * 256) | 0;
     const nz = new THREE.DataTexture(nd, 64, 64, THREE.RedFormat); nz.wrapS = nz.wrapT = THREE.RepeatWrapping; nz.magFilter = nz.minFilter = THREE.LinearFilter; nz.needsUpdate = true;
@@ -54,9 +57,9 @@ export class Beach {
           float s=1./(1.+e*.045); float w=n(vec2(p.x*.55*s+t*.25,p.z*2.4*s-t*.5)); c=mix(c,c*1.28+.03,smoothstep(.58,.64,w)*.55); c=mix(c,c*.84,smoothstep(.36,.30,w)*.4);
           float gl=(p.x+16.-e*.25)/(9.+e*.35); float sp=n(vec2(p.x*1.7*s-t*.6,p.z*7.*s+t)); c+=vec3(1.,.98,.9)*smoothstep(.86,.9,sp)*exp(-gl*gl)*1.1;
           float f=n(vec2(p.x*1.2,p.z*1.7+t*.4)); float foam=smoothstep(.75,.2,e)+smoothstep(.55,.62,f)*smoothstep(2.6,.8,e)+smoothstep(.10,.0,abs(e-3.6-f*1.4-sin(t*.7+1.)*.5))*.7; c=mix(c,vec3(1.),clamp(foam,0.,1.)*.93);
-          float a=smoothstep(-.02,.12,e); if(a<.01) discard; gl_FragColor=vec4(c,a);
+          if(e<.04) discard; gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
-          }`, transparent: true });
+          }` });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 160, 60, 40), this.sea); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.012, -88.5); sea.renderOrder = -7; R.add(sea);
     // Sand
     const sandTex = canvasTex(512, 512, (c, w, h) => {
@@ -93,7 +96,7 @@ export class Beach {
     this.sunLight = new THREE.DirectionalLight('#fff', 1); const l = this.sunLight; l.position.copy(SUN).multiplyScalar(24); R.add(l, l.target);
     {
       l.castShadow = shadows; l.shadow.mapSize.set(1536, 1024); const c = l.shadow.camera; c.left = -13; c.right = 13; c.top = 9; c.bottom = -8; c.near = 4; c.far = 46; l.shadow.radius = 1.5;
-      const catcher = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.ShadowMaterial({ color: '#3f57a6', opacity: 0.42 })); catcher.rotation.x = -Math.PI / 2; catcher.position.set(0, 0.02, 0); catcher.receiveShadow = true; R.add(catcher); this.catcher = catcher; catcher.visible = shadows;
+      const catcher = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.ShadowMaterial({ color: '#3f57a6', opacity: 0.42, depthWrite: false })); catcher.rotation.x = -Math.PI / 2; catcher.position.set(0, 0.02, 0); catcher.receiveShadow = true; R.add(catcher); this.catcher = catcher; catcher.visible = shadows;
     }
     // Sail boat and gulls
     const sail = new THREE.Shape(); sail.moveTo(0, 0); sail.lineTo(0, 6); sail.quadraticCurveTo(3.4, 2.4, 3.6, 0); const jib = new THREE.Shape(); jib.moveTo(-0.3, 0.2); jib.lineTo(-0.3, 5); jib.quadraticCurveTo(-2, 1.6, -2.4, 0.2);
@@ -145,7 +148,7 @@ export class Beach {
   update(dt: number, ball: { x: number; y: number; z: number }, touching: number): void {
     this.t += dt; const t = this.t; this.sea.uniforms.t.value = t; for (const s of this.sway) s.value = t;
     this.clouds.forEach((c, i) => { c.position.x += dt * (0.1 + (i % 3) * 0.04); if (c.position.x > 150) c.position.x = -150; });
-    this.boat.position.x += dt * 0.35; this.boat.rotation.z = Math.sin(t * 0.8) * 0.04; if (this.boat.position.x > 80) this.boat.position.x = -80;
+    (this.rays.material as THREE.MeshBasicMaterial).opacity = 0.62 + 0.14 * Math.sin(t * 0.5); this.boat.position.x += dt * 0.35; this.boat.rotation.z = Math.sin(t * 0.8) * 0.04; if (this.boat.position.x > 80) this.boat.position.x = -80;
     this.gulls.forEach((g, i) => { const a = t * 0.12 + i * 0.5, f = Math.sin(t * 7 + i * 2) * (Math.sin(t * 0.7 + i) > 0 ? 0.5 : 0.08); g.position.set(-14 + i * 3 + Math.sin(a) * 22, 9.5 + i * 0.8 + Math.sin(a * 2.3), -26 - i * 3); g.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2; g.children[0].rotation.z = f; g.children[1].rotation.z = -f; g.scale.setScalar(0.8); });
     const b = this.bump;
     if (touching) { b.a = touching; b.v = 0; b.y += (ball.y - b.y) * 0.5; b.z += (ball.z - b.z) * 0.5; } else { b.v += (-190 * b.a - 7 * b.v) * dt; b.a += b.v * dt; }

@@ -2,6 +2,15 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v0.6: Beach life
+_2026-12-24 22:56_
+
+- Ducklings, crabs, turtles and seals cheer from the sideline
+- A flamingo referee signals every point
+- Footprints, slide marks and ball dents in the sand
+- Eyebrows show effort and worry
+- Sun rays
+
 ## v0.5: Instant replay
 _2026-12-24 22:50_
 

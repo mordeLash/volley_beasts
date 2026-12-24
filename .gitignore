@@ -3,3 +3,4 @@ dist/
 .cache/
 timelapse/frames/
 *.log
+timelapse/*.mp4
