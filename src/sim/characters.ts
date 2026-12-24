@@ -20,7 +20,7 @@ export const CHARS: Record<CharId, CharDef> = {
   },
   panda: {
     id: 'panda', name: 'Bao', title: 'The Wall', blurb: 'Slow to start, impossible to stop. Biggest block, hardest hit.',
-    height: 1.95, reach: 2.32, radius: 0.44, speed: 4.7, accel: 22, jump: 0.84,
+    height: 1.95, reach: 2.32, radius: 0.44, speed: 4.6, accel: 21.5, jump: 0.84,
     power: 1, control: 0.54, set: 0.5, dig: 0.5, block: 1, dive: 1.6,
     special: 'Bamboo Cannon', specialText: 'A spike so heavy it blows through blocks and knocks diggers over.',
   },
@@ -33,7 +33,7 @@ export const CHARS: Record<CharId, CharDef> = {
   platypus: {
     id: 'platypus', name: 'Plato', title: 'The Trickster', blurb: 'Hands of a genius, tail of a mystery. Sets and spin are pure art.',
     height: 1.55, reach: 2.04, radius: 0.32, speed: 5.9, accel: 34, jump: 1.15,
-    power: 0.66, control: 0.95, set: 1, dig: 0.76, block: 0.54, dive: 2.3,
+    power: 0.66, control: 0.95, set: 1, dig: 0.8, block: 0.56, dive: 2.3,
     special: 'Banana Curve', specialText: 'A tail-spun spike that bends around the block and still lands in.',
   },
 };

@@ -207,5 +207,13 @@
    "skip": 8.3,
    "dur": 3.2
   }
+ ],
+ "v2.6": [
+  {
+   "query": "demo=1&seed=5&noreplay=1&venue=sunset",
+   "js": "__cap.world.players[1].hype=100",
+   "skip": 5.9,
+   "dur": 2.6
+  }
  ]
 }

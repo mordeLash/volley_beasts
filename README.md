@@ -60,7 +60,7 @@ Press once to toss, again as the ball meets your hand. Jump serve (fast topspin)
 | | Good at | Special |
 |---|---|---|
 | **Capy** the capybara | Passing and digging | Zen Drop: a full swing that dies just over the net |
-| **Plato** the platypus | Setting and spin | Banana Curve: a spike that bends around the block |
+| **Plato** the platypus | Setting (partners hit harder off its sets) and spin | Banana Curve: a spike that bends around the block |
 | **Pip** the penguin | Speed and diving | Torpedo Slide: a belly slide across half the court |
 | **Bao** the panda | Power and blocking | Bamboo Cannon: blows through blocks and knocks diggers over |
 

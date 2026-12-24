@@ -45,7 +45,7 @@ export class World {
   phase: Phase = 'ready'; pt = 0; time = 0;
   score: [number, number] = [0, 0]; sets: [number, number] = [0, 0]; setScores: [number, number][] = [];
   serving: 0 | 1 = 0; order: [number, number] = [0, 0];
-  /** Set by a Zen Drop: everyone braced for a full swing and needs a moment to come forward. */ feint = 0; /** Set by a curving or icy spike: hard to dig cleanly. */ sting = 0;
+  /** Seconds of doubt for the computer's defenders: after a Zen Drop they braced for a full swing, after a Banana Curve they set off the wrong way. */ feint = 0; /** Set by a curving or icy spike: hard to dig cleanly. */ sting = 0;
   touches = 0; lastTeam: 0 | 1 | -1 = -1; lastPlayer = -1; lastKind: Intent | 'serve' | 'none' = 'none'; lastBlock = false;
   attacker = -1; heavy = 0; rally = 0; contactId = 0; contactT = 0;
   winner: 0 | 1 | -1 = -1;
@@ -363,7 +363,7 @@ export class World {
   private contact(p: Player, k: Intent, pos: number): void {
     const b = this.ball, c = p.c, r = this.rng, s = p.side, inSpeed = Math.hypot(b.v.x, b.v.y, b.v.z);
     const second = this.lastTeam === p.team && this.touches === 1, third = this.lastTeam === p.team && this.touches === 2;
-    const fresh = this.lastTeam !== p.team, special = p.armedSpecial;
+    const fresh = this.lastTeam !== p.team, special = p.armedSpecial, setter = third && (this.lastKind === 'set' || this.lastKind === 'jumpset') ? this.players[this.lastPlayer] : null;
     const held = p.it, tq = held <= 0.2 ? 1 : held < 0.38 ? 0.86 : 0.68;
     let q = clamp(0.2 + 0.62 * pos + 0.28 * tq, 0, 1);
     const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
@@ -427,16 +427,18 @@ export class World {
         const stand = k === 'stand', run = clamp(Math.hypot(p.v.x, p.v.z) / 3, 0, 1);
         let sp = stand ? 11 + 3 * c.power : (13 + 6.6 * c.power) * (0.74 + 0.26 * q) * (0.97 + 0.04 * run);
         let side = 0, top = stand ? 22 : 26 + 8 * c.control, target = over(5.4 + (fwd > 0 ? fwd * 2.05 : fwd * 2.9), z, miss * (stand ? 0.8 : 1));
+        // A ball placed just so lets the hitter swing right through it: the setter's skill shows in the partner's spike.
+        if (setter) sp *= 1 + 0.2 * (setter.c.set - 0.7);
         if (k === 'spike' && this.chain >= 2) { sp *= 1.06; note = 'chain'; this.gain(p, 10); }
         let margin = 0.05 + 0.1 * r.next() - (1 - q) * 0.22 * r.next();
         if (special && !stand) {
           this.spend(p); q = Math.max(q, 0.9); margin = 0.12;
           if (c.id === 'panda') { sp *= 1.28; this.heavy = 1; }
-          else if (c.id === 'platypus') { side = (Math.abs(a.z) > 0.15 ? Math.sign(a.z) : r.chance(0.5) ? 1 : -1) * -s * 115; top = 18; sp *= 1.04; this.sting = 1; }
+          else if (c.id === 'platypus') { side = (Math.abs(a.z) > 0.15 ? Math.sign(a.z) : r.chance(0.5) ? 1 : -1) * -s * 115; top = 20; sp *= 1.1; this.sting = 1; this.feint = 0.16; }
           else if (c.id === 'penguin') { b.float = 26; top = 0; sp *= 1.1; this.sting = 1; target = tx(clamp(Math.abs(target.x), 3, 6.7), clamp(target.z, -2.9, 2.9)); }
           else { sp = 0; }
         }
-        if (sp === 0) { target = tx(1.7, z * 0.9); v = solvePoke(b.p, target, tall + 0.12, 1.02); w = spin(v.x, v.z, -30); this.feint = 1; }
+        if (sp === 0) { target = tx(1.7, z * 0.9); v = solvePoke(b.p, target, tall + 0.12, 1.02); w = spin(v.x, v.z, -30); this.feint = 0.3; }
         else { const d = solveDrive(b.p, target, sp, top, side, tall + margin, 7.75); v = d.v; w = d.w; }
       }
       this.attacker = p.id;

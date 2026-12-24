@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.6: Trickster
+_2026-12-25 01:44_
+
+- The Banana Curve now fools defenders: it scored barely more than a plain spike before
+- A good setter makes the partner's spike faster
+- The platypus digs a little better and the panda is a touch slower
+
 ## v2.5: Joust
 _2026-12-25 01:38_
 
