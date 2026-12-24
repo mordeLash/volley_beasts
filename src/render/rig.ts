@@ -115,6 +115,9 @@ export class Rig {
         const v = p.id % 2; q.hl.set(0.1, R * (0.9 + 0.08 * j), -0.3 * H * 0.8); q.hr.set(0.1, v ? 0.52 * H : R * (0.9 + 0.08 * j), v ? 0.22 * H : 0.3 * H * 0.8); q.roll = Math.sin(k * 0.5) * 0.12; q.rate = 18;
       } else { q.pitch = 0.42; q.y = -0.03; q.hl.set(0.12, 0.28 * H, -0.17 * H); q.hr.set(0.12, 0.28 * H, 0.17 * H); q.hp = -0.55; q.shut = Math.sin(t * 1.3 + p.id) > 0 ? 1 : 0; }
     }
+    const mt = w.players[p.id ^ 1], dm = Math.hypot(mt.p.x - p.p.x, mt.p.z - p.p.z); if (w.phase === 'point' && p.mood > 0 && p.state === 'ground' && w.pt > 0.45 && dm < 1.7) {
+      const k = loc({ x: (p.p.x + mt.p.x) / 2, y: (this.reach + mt.c.reach) / 2 - 0.25, z: (p.p.z + mt.p.z) / 2 }), on = dm < 1.35 ? 1 : 0; q.hl.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z - 0.12); q.hr.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z + 0.12); q.hand = 1; q.rate = 24; q.roll = 0; q.pitch = 0.08;
+    }
     if (ready && p.state === 'ground' && !it) { q.y -= 0.03 * H; }
     q.brow = p.state === 'stun' || p.state === 'dive' || (p.mood < 0 && w.phase !== 'rally') ? -1 : (air && w.phase === 'rally') || p.state === 'crouch' || (w.touches === 2 && ready) || (p.state === 'serve' && p.serve) ? 1 : 0;
     this.apply(q, dt, p, ball);

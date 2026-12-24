@@ -2,6 +2,18 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.0: The full game
+_2026-12-24 23:15_
+
+- Difficulty measured with an imperfect-player model and tuned so every level fits someone
+- Tapped jumps no longer ruin spikes
+- Perfect play: three perfect touches make a harder spike
+- Pancake digs, high fives, MVP
+- Every venue has its own music
+- Buttons can be changed
+- Fireworks for tour champions
+- README, PLAY.html and a version gallery
+
 ## v0.7: Four courts and a tour
 _2026-12-24 23:07_
 

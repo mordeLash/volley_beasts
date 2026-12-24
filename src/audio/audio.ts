@@ -1,4 +1,11 @@
 import { Rng } from '../core/math.ts';
+interface Song { id: string; bpm: number; swing: number; ch: number[][]; root: number[]; scale: number[] }
+const SONGS: Record<string, Song> = {
+  beach: { id: 'beach', bpm: 112, swing: 0.14, ch: [[60, 64, 67, 72], [55, 62, 67, 71], [57, 64, 69, 72], [53, 60, 65, 69]], root: [36, 43, 45, 41], scale: [79, 81, 84, 86, 88, 91] },
+  sunset: { id: 'sunset', bpm: 88, swing: 0.1, ch: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]], root: [41, 40, 38, 36], scale: [77, 79, 81, 84, 86] },
+  night: { id: 'night', bpm: 122, swing: 0, ch: [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]], root: [45, 41, 36, 43], scale: [81, 84, 86, 88, 91] },
+  gym: { id: 'gym', bpm: 126, swing: 0.04, ch: [[62, 66, 69], [57, 61, 64], [59, 62, 66], [55, 59, 62]], root: [38, 45, 47, 43], scale: [74, 76, 78, 81, 83, 86] },
+};
 /** Every sound is synthesised: no audio files. */
 export class Audio {
   ctx: AudioContext | null = null; private out!: GainNode; private sfx!: GainNode; private mus!: GainNode; private noise!: AudioBuffer; private crowd!: GainNode; vol = { music: 0.5, sfx: 0.8 }; private next = 0; private beat = 0; private r = new Rng(5); private plucks = new Map<number, AudioBuffer>(); intensity = 0; private gull = 6; private surf!: GainNode; private wet!: GainNode; private chirp = 1; private hall = false; private night = false;
@@ -20,7 +27,7 @@ export class Audio {
     this.next = c.currentTime + 0.15; this.setVol(); this.place(this.hall ? 'gym' : this.night ? 'night' : '');
   }
   /** Indoors: no surf, shoes squeak, and everything rings a little. */
-  place(v: string): void { this.hall = v === 'gym'; this.night = v === 'night'; if (!this.ctx) return; const t = this.ctx.currentTime; this.surf.gain.setTargetAtTime(this.hall ? 0 : 1, t, 0.3); this.wet.gain.setTargetAtTime(this.hall ? 0.42 : 0, t, 0.2); }
+  place(v: string): void { this.hall = v === 'gym'; this.night = v === 'night'; const S = SONGS[v]; if (S && S !== this.song) { this.song = S; this.beat = 0; } if (!this.ctx) return; const t = this.ctx.currentTime; this.surf.gain.setTargetAtTime(this.hall ? 0 : 1, t, 0.3); this.wet.gain.setTargetAtTime(this.hall ? 0.42 : 0, t, 0.2); }
   setVol(): void { if (!this.ctx) return; this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.music * 1.15; }
   private n(t: number, dur: number, type: BiquadFilterType, f0: number, f1: number, q: number, vol: number, atk = 0.002, to?: AudioNode): void {
     const c = this.ctx!, s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(to ?? this.sfx); s.start(t, Math.random()); s.stop(t + dur + 0.02);
@@ -28,7 +35,8 @@ export class Audio {
   private o(t: number, dur: number, type: OscillatorType, f0: number, f1: number, vol: number, atk = 0.002, to?: AudioNode): void {
     const c = this.ctx!, s = c.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(g).connect(to ?? this.sfx); s.start(t); s.stop(t + dur + 0.02);
   }
-  play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'post', p = 1, at = -1): void {
+  private song = SONGS.beach;
+  play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
     switch (k) {
       case 'spike': this.o(t, 0.16, 'sine', 210 * j, 58, 0.95 * v); this.n(t, 0.07, 'bandpass', 2100 * j, 900, 0.9, 1.1 * v); this.n(t, 0.2, 'lowpass', 900, 160, 0.5, 0.5 * v); break;
@@ -49,6 +57,8 @@ export class Audio {
       case 'jump': if (this.hall) { this.o(t, 0.09, 'triangle', 1750 * j, 2500 * j, 0.05, 0.01); this.o(t, 0.1, 'sine', 110, 60, 0.35); break; } this.n(t, 0.13, 'lowpass', 900, 300, 0.5, 0.18); break;
       case 'dive': this.n(t, 0.42, 'bandpass', 1500, 420, 0.6, 0.4, 0.03); break;
       case 'whoosh': this.n(t, 0.16, 'bandpass', 700, 2200, 1.1, 0.2, 0.05); break;
+      case 'clap': this.n(t, 0.06, 'bandpass', 1500 * j, 1100, 1, 0.9 * v); this.n(t + 0.012, 0.09, 'bandpass', 2300, 1500, 0.8, 0.5 * v); break;
+      case 'rocket': this.o(t, 0.5, 'sine', 90, 34, 0.5 * v); this.n(t, 0.5, 'lowpass', 700, 120, 0.5, 0.5 * v); for (let i = 0; i < 14; i++) this.n(t + 0.25 + Math.random() * 0.8, 0.03, 'highpass', 3500, 3000, 1, 0.06 * v); break;
       case 'perfect': [1320, 1760, 2640].forEach((f, i) => this.o(t + i * 0.035, 0.22, 'sine', f, f, 0.075)); break;
       case 'special': [392, 523, 659, 784, 1046].forEach((f, i) => this.o(t + i * 0.045, 0.5, 'triangle', f, f * 1.01, 0.13)); this.n(t, 0.6, 'bandpass', 500, 5200, 1.4, 0.35, 0.3); break;
     }
@@ -67,15 +77,29 @@ export class Audio {
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.18) this.band();
   }
-  /** Schedules one sixteenth note of the band. */
+  private f(m: number): number { return 440 * 2 ** ((m - 69) / 12); }
+  /** Schedules one sixteenth note of the band. Every venue has its own tune, and long rallies add percussion. */
   private band(): void {
-      const c = this.ctx!, spb = 60 / 112 / 4;
-      const i = this.beat++, s = i % 16, bar = ((i / 16) | 0) % 8, t = this.next + (s % 2 ? spb * 0.14 : 0); this.next += spb;
-      const ch = [[60, 64, 67, 72], [55, 62, 67, 71], [57, 64, 69, 72], [53, 60, 65, 69]][(bar % 4)], root = [36, 43, 45, 41][bar % 4];
+    const c = this.ctx!, S = this.song, spb = 60 / S.bpm / 4, i = this.beat++, s = i % 16, bar = ((i / 16) | 0) % 8, t = this.next + (s % 2 ? spb * S.swing : 0), M = this.mus, hot = this.intensity > 0.55; this.next += spb;
+    const ch = S.ch[bar % S.ch.length], root = S.root[bar % S.root.length], f = (m: number): number => this.f(m), hat = (v: number): void => this.n(t, 0.045, 'highpass', 6500, 7000, 0.7, v, 0.008, M), kick = (v: number): void => this.o(t, 0.13, 'sine', 120, 46, v, 0.002, M), snare = (v: number): void => this.n(t, 0.09, 'bandpass', 1700, 1500, 1.4, v, 0.002, M), bass = (m: number, d: number, v: number): void => this.o(t, d, 'triangle', f(m), f(m), v, 0.006, M);
+    const lead = (hi: number, p: [number, number, number], wave: OscillatorType, v: number): void => { if (bar >= 2 && this.r.chance(s % 4 === 0 ? p[0] : s % 2 === 0 ? p[1] : p[2])) { const m = this.r.chance(0.6) ? ch[(this.r.next() * ch.length) | 0] + hi : S.scale[(this.r.next() * S.scale.length) | 0]; this.o(t, 0.28, wave, f(m), f(m), v, 0.003, M); this.o(t, 0.06, 'sine', f(m) * 4, f(m) * 4, v * 0.25, 0.002, M); } };
+    if (S.id === 'beach') {
       if ([0, 4, 6, 10, 12, 14].includes(s)) (s % 4 === 2 ? [...ch].reverse() : ch).forEach((m, k) => this.pluck(m + 7, t + k * 0.012, s % 8 === 0 ? 0.17 : 0.1, 0.55));
-      if (s === 0 || s === 6 || s === 10) this.o(t, 0.3, 'triangle', 440 * 2 ** ((root + (s === 10 ? 7 : 0) + 7 - 69) / 12), 440 * 2 ** ((root + (s === 10 ? 7 : 0) + 7 - 69) / 12), 0.34, 0.006, this.mus);
-      if (s % 2 === 0) this.n(t, 0.045, 'highpass', 6500, 7000, 0.7, s % 4 === 0 ? 0.05 : 0.085, 0.008, this.mus); if (s % 8 === 0) this.o(t, 0.13, 'sine', 120, 46, 0.42, 0.002, this.mus); if (s % 8 === 4) this.n(t, 0.09, 'bandpass', 1700, 1500, 1.4, 0.16, 0.002, this.mus);
-      if (bar >= 2 && this.r.chance(s % 4 === 0 ? 0.62 : s % 2 === 0 ? 0.36 : 0.05)) { const sc = [79, 81, 84, 86, 88, 91], m = this.r.chance(0.6) ? ch[(this.r.next() * 4) | 0] + 19 : sc[(this.r.next() * 6) | 0], f = 440 * 2 ** ((m - 69) / 12); this.o(t, 0.28, 'sine', f, f, 0.11, 0.003, this.mus); this.o(t, 0.06, 'sine', f * 4, f * 4, 0.028, 0.002, this.mus); }
+      if (s === 0 || s === 6 || s === 10) bass(root + (s === 10 ? 7 : 0) + 7, 0.3, 0.34); if (s % 2 === 0) hat(s % 4 === 0 ? 0.05 : 0.085); if (s % 8 === 0) kick(0.42); if (s % 8 === 4) snare(0.16); lead(19, [0.62, 0.36, 0.05], 'sine', 0.11);
+    } else if (S.id === 'sunset') {
+      // Slow and warm: held chords, a soft bossa click and a lazy tune
+      if (s === 0) ch.forEach((m) => { this.o(t, 1.9, 'triangle', f(m), f(m), 0.055, 0.25, M); this.o(t, 1.9, 'sine', f(m) * 1.004, f(m) * 1.004, 0.05, 0.3, M); });
+      if ([0, 3, 6, 10, 12].includes(s)) this.pluck(ch[(s / 3) % ch.length | 0] + 12, t, 0.13, 0.4); if (s === 0 || s === 7 || s === 8) bass(root + (s === 7 ? 7 : 0), 0.42, 0.32); if ([0, 3, 6, 10, 12].includes(s)) this.o(t, 0.03, 'triangle', 1500, 1300, 0.05, 0.001, M); if (s % 4 === 2) hat(0.045); lead(12, [0.5, 0.2, 0.02], 'sine', 0.13);
+    } else if (S.id === 'night') {
+      // Four on the floor under a running arpeggio
+      if (s % 4 === 0) kick(0.55); if (s % 4 === 2) hat(0.11); if (s % 8 === 4) { snare(0.2); this.n(t + 0.015, 0.08, 'bandpass', 1250, 1100, 1.2, 0.12, 0.002, M); }
+      if (s % 2 === 0) bass(root + (s % 4 === 2 ? 12 : 0), 0.14, 0.3); this.o(t, 0.1, 'sawtooth', f(ch[[0, 1, 2, 3, 2, 1][i % 6] % ch.length] + 12), f(ch[[0, 1, 2, 3, 2, 1][i % 6] % ch.length] + 12), 0.028 + 0.012 * Math.sin(i * 0.05), 0.004, M); lead(24, [0.35, 0.3, 0.06], 'triangle', 0.075);
+    } else {
+      // Stomp, stomp, clap: the school band is here
+      if (s === 0 || s === 4 || s === 8 || s === 10) kick(0.6); if (s === 6 || s === 14) { this.n(t, 0.07, 'bandpass', 1500, 1100, 1, 0.36, 0.002, M); this.n(t + 0.014, 0.08, 'bandpass', 2200, 1500, 1, 0.2, 0.002, M); } if (bar % 4 === 3 && s > 9) snare(0.07 + (s - 9) * 0.018);
+      if (s === 0 || s === 6 || s === 12) bass(root, 0.24, 0.34); if (s === 2 || s === 8 || s === 11) ch.forEach((m) => { this.o(t, 0.16, 'sawtooth', f(m), f(m), 0.035, 0.012, M); this.o(t, 0.16, 'square', f(m) * 1.003, f(m) * 1.003, 0.014, 0.012, M); }); lead(12, [0.6, 0.45, 0.08], 'square', 0.042);
+    }
+    if (hot) { if (s % 2 === 0) this.n(t, 0.05, 'bandpass', 380 + (s % 4) * 60, 220, 2, 0.32, 0.002, M); if (s % 4 === 3) hat(0.08); }
   }
   /** Renders music plus timed effects to samples, for the timelapse film. */
   async film(secs: number, fx: { t: number; k: string; p: number }[]): Promise<AudioBuffer> {

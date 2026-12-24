@@ -11,12 +11,13 @@ export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
 export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor';
 export type GameEvent =
-  | { t: 'contact'; player: number; kind: Intent | 'serve'; grade: Grade; speed: number; p: V3; special: boolean; serve?: ServeKind }
+  | { t: 'contact'; player: number; kind: Intent | 'serve'; grade: Grade; speed: number; p: V3; special: boolean; serve?: ServeKind; note?: 'pancake' | 'chain' }
   | { t: 'block'; player: number; p: V3; edge: number; speed: number }
   | { t: 'body'; player: number; p: V3; speed: number }
   | { t: 'ball'; kind: BallHit['kind']; p: V3; n: V3; speed: number }
   | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
   | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
+  | { t: 'five'; p: V3 }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
@@ -48,6 +49,8 @@ export class World {
   events: GameEvent[] = [];
   ai: AI;
   holder = -1; crossed = false;
+  /** Perfect touches in a row on this side of the net. Two of them make the third one count for more. */
+  chain = 0; private fived = false;
   drill: Drill | null = null; drillOk = 0; private drillHit = false;
 
   constructor(cfg: MatchConfig) {
@@ -71,7 +74,7 @@ export class World {
 
   beginServe(): void {
     this.phase = 'ready'; this.pt = 0; this.touches = 0; this.lastTeam = -1; this.lastPlayer = -1; this.lastKind = 'none';
-    this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false;
+    this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false; this.chain = 0; this.fived = false;
     const s = this.server(); this.holder = s.id; s.serveTries = 0; this.drillHit = false;
     if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
@@ -155,7 +158,9 @@ export class World {
         const dv = Math.hypot(tx - p.v.x, tz - p.v.z), a = c.accel * dt, k = dv > a ? a / dv : 1;
         p.v.x += (tx - p.v.x) * k; p.v.z += (tz - p.v.z) * k;
         const vs = Math.hypot(p.v.x, p.v.z);
-        const face = this.phase === 'point' || this.phase === 'over' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
+        const m2 = this.mate(p), dm = distXZ(p.p, m2.p), five = this.phase === 'point' && p.mood > 0 && this.pt > 0.45 && this.pt < 2.2 && dm < 1.7;
+        if (five && !this.fived && dm < 1.2 && p.id < m2.id) { this.fived = true; this.emit({ t: 'five', p: v3((p.p.x + m2.p.x) / 2, (p.c.reach + m2.c.reach) / 2 - 0.25, (p.p.z + m2.p.z) / 2) }); }
+        const face = five ? Math.atan2(m2.p.z - p.p.z, m2.p.x - p.p.x) : this.phase === 'point' || this.phase === 'over' ? (vs > 0.5 ? Math.atan2(p.v.z, p.v.x) : Math.PI / 2) : p.intent ? ballYaw
           : vs > c.speed * 0.6 && !this.near(p, 2) ? Math.atan2(p.v.z, p.v.x) : this.toPlay === p.team ? ballYaw : toNet;
         p.turn(face, dt, 13);
         if (this.phase !== 'rally') break;
@@ -182,9 +187,7 @@ export class World {
         }
         break;
       case 'air': {
-        // Letting go of jump early makes a lower, quicker jump.
-        const g = p.v.y > 1.2 && !i.jump && p.st < 0.2 && p.human >= 0 ? PG * 2.1 : PG;
-        p.v.y -= g * dt;
+        p.v.y -= PG * dt;
         const sp1 = i.special && p.hype >= 100;
         if (p.intent === 'block') {
           const a = p.aim(); p.lean += (a.z - p.lean) * damp(14, dt); p.push += (clamp(a.x * -p.side, 0, 1) - p.push) * damp(10, dt);
@@ -295,11 +298,12 @@ export class World {
     const b = this.ball, c = p.c, r = this.rng, s = p.side, inSpeed = Math.hypot(b.v.x, b.v.y, b.v.z);
     const second = this.lastTeam === p.team && this.touches === 1, third = this.lastTeam === p.team && this.touches === 2;
     const fresh = this.lastTeam !== p.team, special = p.armedSpecial;
-    const tq = p.it <= 0.2 ? 1 : p.it < 0.38 ? 0.86 : 0.68;
+    const held = p.it, tq = held <= 0.2 ? 1 : held < 0.38 ? 0.86 : 0.68;
     let q = clamp(0.2 + 0.62 * pos + 0.28 * tq, 0, 1);
     const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
     b.float = 0; let kind: Intent = k;
     const heavy = this.heavy; this.heavy = 0;
+    if (fresh) this.chain = 0; let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.4 && !special ? 'pancake' : undefined;
     const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
     let v: V3, w = v3();
     const over = (depth: number, z: number, sloppy: number): V3 =>
@@ -349,6 +353,7 @@ export class World {
         const stand = k === 'stand', run = clamp(Math.hypot(p.v.x, p.v.z) / 3, 0, 1);
         let sp = stand ? 11 + 3 * c.power : (13 + 6.6 * c.power) * (0.74 + 0.26 * q) * (0.97 + 0.04 * run);
         let side = 0, top = stand ? 22 : 26 + 8 * c.control, target = over(5.4 + (fwd > 0 ? fwd * 2.05 : fwd * 2.9), z, miss * (stand ? 0.8 : 1));
+        if (k === 'spike' && this.chain >= 2) { sp *= 1.06; note = 'chain'; this.gain(p, 10); }
         let margin = 0.05 + 0.1 * r.next() - (1 - q) * 0.22 * r.next();
         if (special && !stand) {
           this.spend(p); q = Math.max(q, 0.9); margin = 0.12;
@@ -366,8 +371,9 @@ export class World {
     b.v = v; b.w = w; b.age = 0; b.phase = r.range(0, 6.28); b.side = s;
     p.cool = 0.3; p.swing = k; p.swingT = 0; p.disarm();
     if (p.state === 'dive') p.arm('dig', special);
-    const g = this.grade(q); this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
-    this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special });
+    // Perfect is a word to earn: the press has to come right before the ball does.
+    const g = this.grade(q) === 'perfect' && !special && (held > (k === 'dig' ? 0.35 : 0.115) || q < 0.9) ? 'good' : this.grade(q); this.chain = g === 'perfect' ? this.chain + 1 : 0; this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
+    this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note });
     this.repath();
   }
 

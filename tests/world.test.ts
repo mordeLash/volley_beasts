@@ -35,3 +35,17 @@ test('every drill can be completed', () => {
     assert.ok(w.drillOk >= w.drill!.need, `${id}: ${w.drillOk}/${w.drill!.need} after ${w.time.toFixed(0)} s`);
   }
 });
+
+test('every tour round can be played to the end, with rival names and the right floor', async () => {
+  const { TOUR } = await import('../src/tour.ts');
+  for (const [i, r] of TOUR.entries()) {
+    const w = new World({ chars: [['capybara', 'platypus'], r.chars], names: ['', '', ...r.names], styles: [0, 0, ...r.styles], difficulty: r.diff, points: 5, seed: 40 + i, indoor: r.venue === 'gym' });
+    assert.equal(w.players[2].c.name, r.names[0]); assert.equal(w.players[0].c.name, 'Capy'); let fives = 0; while (w.phase !== 'over' && w.time < 900) { w.step(); fives += w.events.filter((e) => e.t === 'five').length; w.events.length = 0; }
+    assert.equal(w.phase, 'over'); assert.ok(fives > 0, 'winners celebrate together');
+  }
+});
+test('three perfect touches in a row make a harder spike', () => {
+  const by: Record<string, number[]> = { chain: [], plain: [] };
+  for (let s = 0; s < 6; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda') by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
+  const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`); assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
+});

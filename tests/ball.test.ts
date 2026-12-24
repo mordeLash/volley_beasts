@@ -68,3 +68,8 @@ test('prediction matches the real flight', () => {
   const path = predict(b), end = path[path.length - 1].p;
   assert.ok(Math.abs(end.x - 4) < 0.2 && Math.abs(end.z + 2) < 0.2 && BALL.r > 0);
 });
+
+test('a wooden floor bounces the ball, sand kills it', () => {
+  const top = (floor: number): number => { const b = makeBall(); b.p = v3(3, 3, 0); b.v = v3(); b.side = 1; b.floor = floor; let hit = false, hi = 0; for (let i = 0; i < 360; i++) { const h: BallHit[] = []; stepBall(b, 1 / 120, h); if (h.length) { if (hit) break; hit = true; } if (hit) hi = Math.max(hi, b.p.y); } return hi; };
+  assert.ok(top(0.72) > 1.1, 'wood'); assert.ok(top(0.35) < 0.6, 'sand');
+});

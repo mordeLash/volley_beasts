@@ -12,6 +12,6 @@ const stamp = new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOStrin
 const loc = +sh('git', ['ls-files', 'src', 'tests', 'tools']).split('\n').reduce((n, f) => n + readFileSync(f, 'utf8').split('\n').length, 0);
 list.push({ v, title, at: stamp, loc, notes: items }); writeFileSync('versions/versions.json', JSON.stringify(list, null, 1) + '\n');
 writeFileSync('CHANGELOG.md', '# Changelog\n\nEvery version is playable: open `versions/<version>/index.html`.\n' + [...list].reverse().map((r) => `\n## ${r.v}: ${r.title}\n_${r.at}_\n\n${r.notes.map((n: string) => `- ${n}`).join('\n')}\n`).join(''));
-sh('git', ['add', '-A']);
+run('node', ['tools/gallery.ts'], { stdio: 'inherit' }); sh('git', ['add', '-A']);
 sh('git', ['commit', '-qm', `${v}: ${title}\n\n${items.map((n) => `- ${n}`).join('\n')}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`]); sh('git', ['tag', v]);
 console.log('released', v, `${loc} lines`);

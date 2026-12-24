@@ -78,7 +78,7 @@ export class View {
   }
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
-    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', f0 = clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 - 0.05, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); pos.set(-2.9 + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; at.lerp(new THREE.Vector3(b.x, b.y, b.z), 0.4); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), 0.32); k = damp(9, dt); } }
+    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 - 0.05, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); pos.set(-2.9 + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; at.lerp(new THREE.Vector3(b.x, b.y, b.z), 0.4); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), 0.32); k = damp(9, dt); } }
     else if (this.mode === 'replay') { const s = this.replaySide; at.set(b.x * 0.75, 1.1 + b.y * 0.42, b.z * 0.5); pos.set(b.x * 0.55 + s * 4.6, 1.25 + b.y * 0.12, b.z * 0.3 + 8.4 * wide); k = damp(5, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.42, 0); pos.set(0, 1.75, 12.6 * wide); }
@@ -87,18 +87,22 @@ export class View {
   }
   replaySide = 1; cutNext = false; party = 0; private pop = 0;
   /** Confetti for as long as party lasts. */
-  private confetti(dt: number): void { this.party -= dt; this.pop -= dt; if (this.pop < 0) { this.pop = 0.16; const x = this.at.x + (Math.random() - 0.5) * 9; this.fx.burst({ x, y: 5.2, z: this.at.z + (Math.random() - 0.3) * 3 }, 5, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582', '#b48cff'], 1.6, 0.15, 0.13, 3.4, 4, 1.6, 0.2); } }
+  private rocket = 0.4; onRocket: () => void = () => {};
+  private confetti(dt: number): void { this.party -= dt; this.pop -= dt;
+    // Fireworks over the sea once it is dark enough
+    if ((this.venue === 'night' || this.venue === 'sunset') && (this.rocket -= dt) < 0) { this.rocket = 0.55 + Math.random() * 0.6; const C = [['#ff5f7a', '#ffd0d8'], ['#ffd23c', '#fff6cf'], ['#4fc3ff', '#dff4ff'], ['#7ae582', '#e4ffe6'], ['#b48cff', '#efe4ff']][(Math.random() * 5) | 0], c = { x: this.at.x + (Math.random() - 0.5) * 34, y: 9 + Math.random() * 6, z: -40 }; for (let k = 0; k < 34; k++) { const a = (k / 34) * 6.28, e = Math.random() * 2 - 1, r = Math.sqrt(1 - e * e), s = 9 * (0.85 + Math.random() * 0.3); this.fx.add(c, { x: Math.cos(a) * r * s, y: e * s, z: Math.sin(a) * r * s }, C[k % 2], 0.55, 0.15, 1.5 + Math.random() * 0.5, 0, 3); } this.fx.add(c, { x: 0, y: 0, z: 0 }, '#ffffff', 3, 7, 0.25, 1); this.onRocket(); } if (this.pop < 0) { this.pop = 0.16; const x = this.at.x + (Math.random() - 0.5) * 9; this.fx.burst({ x, y: 5.2, z: this.at.z + (Math.random() - 0.3) * 3 }, 5, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582', '#b48cff'], 1.6, 0.15, 0.13, 3.4, 4, 1.6, 0.2); } }
   /** Fast-forward without drawing: only the camera keeps up. */
   settle(w: World): void { this.camera(w, w.ball.p, 1 / 30, this.t); this.fx.resetTrail(); this.shake = 0; this.zoom = 0; }
 
   onEvent(e: GameEvent, w: World): void {
     const F = this.fx;
     if (e.t === 'contact') {
-      const hard = e.kind === 'spike' || (e.kind === 'serve' && e.speed > 15), c = e.special ? '#b06cff' : hard ? (e.grade === 'perfect' ? '#ffd23c' : '#ffffff') : '#ffffff'; F.trailColor.set(e.special ? '#c58bff' : e.grade === 'perfect' && hard ? '#ffdf6b' : '#ffffff'); this.squash = hard ? 0.34 : 0.18;
+      const hard = e.kind === 'spike' || (e.kind === 'serve' && e.speed > 15), c = e.special ? '#b06cff' : hard ? (e.grade === 'perfect' ? '#ffd23c' : '#ffffff') : '#ffffff'; F.trailColor.set(e.note === 'chain' ? '#ff9a3c' : e.special ? '#c58bff' : e.grade === 'perfect' && hard ? '#ffdf6b' : '#ffffff'); this.squash = hard ? 0.34 : 0.18;
       F.add(e.p, { x: 0, y: 0, z: 0 }, c, 0.25, hard ? 1.5 : 0.8, hard ? 0.3 : 0.24, 2, 0, 0.9); if (hard) { F.add(e.p, { x: 0, y: 0, z: 0 }, c, 1.3, 0.3, 0.2, 1); F.burst(e.p, 9, [c, '#fff'], 6, 0.3, 0.05, 0.35, 3, 0, 0); this.shake = Math.max(this.shake, clamp((e.speed - 13) / 9, 0.2, 1) + (e.special ? 0.6 : 0)); }
-      else if (e.grade === 'perfect') F.burst(e.p, 5, ['#ffe27a', '#fff'], 2.4, 0.22, 0.05, 0.45, 1, 0, 0.4); if (e.special) F.burst(e.p, 18, ['#c58bff', '#7fe8ff', '#fff'], 5, 0.3, 0.05, 0.7, 1, 1, 0.4);
+      else if (e.grade === 'perfect') F.burst(e.p, 5, ['#ffe27a', '#fff'], 2.4, 0.22, 0.05, 0.45, 1, 0, 0.4); if (e.note === 'chain') { F.burst(e.p, 16, ['#ff9a3c', '#ffd23c', '#fff'], 7, 0.32, 0.05, 0.5, 3, 0, 0.1); this.shake = 1.2; } if (e.special) F.burst(e.p, 18, ['#c58bff', '#7fe8ff', '#fff'], 5, 0.3, 0.05, 0.7, 1, 1, 0.4);
     } else if (e.t === 'block') { this.shake = 0.8; this.squash = 0.35; F.add(e.p, { x: 0, y: 0, z: 0 }, '#fff', 0.3, 1.4, 0.28, 2); F.burst(e.p, 8, ['#fff', '#8fd0ff'], 5, 0.26, 0.05, 0.35, 3, 0, 0.2); }
     else if (e.t === 'ball') { if (e.kind === 'ground') { if (e.speed > 2) this.prints.add(e.p.x, e.p.z, 0, 0.55, 0.45); F.sand(e.p, clamp(4 + e.speed * 1.1, 4, 18) | 0, clamp(e.speed * 0.3, 1, 4.5)); this.shake = Math.max(this.shake, clamp((e.speed - 8) / 14, 0, 0.7)); } else if (e.kind === 'net') this.net.poke(e.p.y, e.p.z, 0); else if (e.kind === 'tape') { this.net.poke(e.p.y, e.p.z, -e.n.x * e.speed * 0.5); F.burst(e.p, 5, '#fff', 2, 0.14, 0.05, 0.3, 3); } }
+    else if (e.t === 'five') { F.add(e.p, { x: 0, y: 0, z: 0 }, '#ffe27a', 0.3, 1.1, 0.3, 1); F.burst(e.p, 6, ['#ffe27a', '#fff'], 3, 0.18, 0.05, 0.4, 3, 0, 0.2); }
     else if (e.t === 'jump') F.sand(e.p, 4, 1.7); else if (e.t === 'land') { F.sand(e.p, 6, 2); this.prints.add(e.p.x, e.p.z - 0.16, 0, 0.42, 0.26); this.prints.add(e.p.x, e.p.z + 0.16, 0, 0.42, 0.26); if (w.players[e.player].c.id === 'panda') this.shake = Math.max(this.shake, 0.16); }
     else if (e.t === 'dive') { F.sand(e.p, 7, 2.4); } else if (e.t === 'stun') { const p = w.players[e.player]; F.burst({ x: p.p.x, y: p.p.y + p.c.height, z: p.p.z }, 6, ['#ffe27a', '#fff'], 1.8, 0.3, 0.12, 0.9, 1, 0, 0.6); }
     else if (e.t === 'point') { this.crowd.cheer(w.rally > 7 ? 1.5 : 1, e.team); if (e.why === 'kill' || e.why === 'ace' || e.why === 'block') this.zoom = 0.75; const h = w.players[e.team * 2].p; for (let k = 0; k < 2; k++) F.burst({ x: h.x + k, y: 2.4, z: h.z }, 8, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582'], 3.4, 0.16, 0.14, 1.5, 4, 3, 1); }

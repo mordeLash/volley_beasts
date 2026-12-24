@@ -88,5 +88,21 @@
    "Seven outfits, one to unlock",
    "Two players can join the tour"
   ]
+ },
+ {
+  "v": "v1.0",
+  "title": "The full game",
+  "at": "2026-12-24 23:15",
+  "loc": 3260,
+  "notes": [
+   "Difficulty measured with an imperfect-player model and tuned so every level fits someone",
+   "Tapped jumps no longer ruin spikes",
+   "Perfect play: three perfect touches make a harder spike",
+   "Pancake digs, high fives, MVP",
+   "Every venue has its own music",
+   "Buttons can be changed",
+   "Fireworks for tour champions",
+   "README, PLAY.html and a version gallery"
+  ]
  }
 ]

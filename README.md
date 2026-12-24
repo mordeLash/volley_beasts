@@ -1,0 +1,61 @@
+# Beach Beasts
+
+2 v 2 beach volleyball with a capybara, a platypus, a penguin and a panda. For one to four players, on controllers or a keyboard.
+
+**To play:** open `PLAY.html` in Chrome or Edge. Nothing to install, no internet needed.
+**To see how it grew:** open `VERSIONS.html`. Every saved version is still playable. The film of it being built is in `timelapse/`.
+
+## Controls
+
+| | Xbox | PlayStation | Keyboard 1 | Keyboard 2 |
+|---|---|---|---|---|
+| Move, aim | Left stick | Left stick | W A S D | Arrows |
+| Jump, block | A | ✕ | Space | Num 0 |
+| Spike, jump serve | X | □ | J | Num 1 |
+| Pass, tip, dump | B | ○ | K | Num 2 |
+| Set, fake set | Y | △ | L | Num 3 |
+| Dive, roll shot | RB | R1 | Shift | Num 5 |
+| Special (hold) | LT | L2 | U or E | Num 4 |
+| Pause | Menu | Options | Esc | Esc |
+
+The right stick also aims. Buttons can be changed under Controls. New here? Start with **Training**: seven short lessons.
+
+### On the sand
+- **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch.
+- **Jump when the rings meet.** They show where and when to take off for a spike.
+- After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth.
+- Three perfect touches in a row make a **Perfect play**: a harder spike.
+
+### In the air
+- **Spike**, **tip** over the hands, or **roll** a looping shot behind the block.
+- **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
+- **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point.
+
+### Serving
+Press once to toss, again as the ball meets your hand. Jump serve (fast topspin), jump float and standing float (they wobble), or an underhand sky ball.
+
+## The beasts
+
+| | Good at | Special |
+|---|---|---|
+| **Capy** the capybara | Passing and digging | Zen Drop: a full swing that dies just over the net |
+| **Plato** the platypus | Setting and spin | Banana Curve: a spike that bends around the block |
+| **Pip** the penguin | Speed and diving | Torpedo Slide: a belly slide across half the court |
+| **Bao** the panda | Power and blocking | Bamboo Cannon: blows through blocks and knocks diggers over |
+
+## Working on it
+
+```
+npm install
+npm run dev        # play while editing
+npm run check      # types
+npm test           # physics, rules and input tests
+npm run build      # one self-contained file: dist/index.html
+```
+
+Needs Node 24. The tools need Chrome, and the film needs ffmpeg.
+
+- `src/sim`: the game itself, with no graphics. Fixed 120 steps a second, seeded, so matches can be repeated exactly. `ball.ts` is the physics, `ballistics.ts` works out shots, `world.ts` holds the rules, `ai.ts` presses the same buttons a person does.
+- `src/render`: Three.js. Every animal, wave and cloud is built in code; there are no image or model files.
+- `src/audio`: every sound and tune is synthesised.
+- `tools/simulate.ts` plays AI matches to check balance, `tools/human.ts` measures how hard each level is for an imperfect player, `tools/play.ts` drives the real game with fake controllers, `tools/release.ts` saves a version, `tools/timelapse.ts` makes the film.

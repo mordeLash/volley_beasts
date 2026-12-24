@@ -5,10 +5,10 @@ import type { World } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'pro';
 /** The AI presses the same buttons a person does; levels only change how well it sees, times and chooses. */
-interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
+export interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
 const LEVELS: Record<Difficulty, Level> = {
-  easy: { react: 0.36, jit: 0.085, iq: 0.25, block: 0.3, pace: 0.84, dump: 0.03 },
-  normal: { react: 0.23, jit: 0.055, iq: 0.55, block: 0.55, pace: 0.93, dump: 0.08 },
+  easy: { react: 0.42, jit: 0.1, iq: 0.18, block: 0.22, pace: 0.8, dump: 0.03 },
+  normal: { react: 0.27, jit: 0.064, iq: 0.46, block: 0.46, pace: 0.9, dump: 0.07 },
   hard: { react: 0.18, jit: 0.032, iq: 0.82, block: 0.85, pace: 1, dump: 0.12 },
   pro: { react: 0.12, jit: 0.016, iq: 1, block: 1, pace: 1, dump: 0.16 },
 };
@@ -22,11 +22,13 @@ const BTN: Record<ServeKind, 'hit' | 'set' | 'jump' | 'touch'> = { jump: 'hit', 
 
 export class AI {
   w: World; level: Difficulty; brains: Brain[]; blocker: [number, number] = [0, 2]; private seenOwn = -1;
-  constructor(w: World, level: Difficulty) {
-    this.w = w; this.level = level;
+  private custom?: Level;
+  constructor(w: World, level: Difficulty, custom?: Level) {
+    this.w = w; this.level = level; this.custom = custom;
     this.brains = [0, 1, 2, 3].map(() => ({ cid: -1, jit: 0, r: 0, r2: 0, leave: 0, dump: false, quick: false, fake: false, shot: null, fired: false, jumped: false, serveAt: 0, serveKind: 'float', sx: 0, sz: 0 }));
   }
   private lv(p: Player): Level {
+    if (this.custom) return this.custom;
     // A human's partner is always dependable, whatever the opponents are set to.
     const mateHuman = this.w.players[p.id ^ 1].human >= 0;
     return LEVELS[mateHuman && (this.level === 'easy' || this.level === 'normal') ? 'hard' : this.level];
@@ -35,7 +37,12 @@ export class AI {
   think(p: Player, _dt: number): PInput {
     const w = this.w, i = noInput(), L = this.lv(p), b = this.brains[p.id], r = w.rng;
     if (w.phase === 'serve' && w.server() === p) { this.serve(p, i, b, L); return i; }
-    if (w.phase === 'point' || w.phase === 'ready') { b.cid = -1; b.serveAt = 0; return i; }
+    if (w.phase === 'point' || w.phase === 'ready') {
+      b.cid = -1; b.serveAt = 0;
+      // Winners run in for a high five.
+      if (w.phase === 'point' && p.mood > 0 && w.pt > 0.3 && w.pt < 2 && !w.drill) { const m = w.mate(p), d = distXZ(m.p, p.p); if (d > 0.95) { i.mx = (m.p.x - p.p.x) / d; i.mz = (m.p.z - p.p.z) / d; } }
+      return i;
+    }
     if (w.phase !== 'rally') return i;
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
