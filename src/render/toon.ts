@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export const SUN = new THREE.Vector3(-0.55, 0.78, 0.42).normalize();
+const shared = { sun: { value: SUN } };
+
+/** Two-tone cel shading with a cool shadow tint and a warm rim, driven by vertex colours and an optional pattern map. */
+export function toon(opts: { map?: THREE.Texture; side?: THREE.Side; soft?: number } = {}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: opts.side ?? THREE.FrontSide, vertexColors: true,
+    uniforms: { ...shared, map: { value: opts.map ?? null }, flash: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, soft: { value: opts.soft ?? 0.035 } },
+    defines: opts.map ? { USE_PAT: 1 } : {},
+    vertexShader: `varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
+      void main(){ vC=color; vU=uv; vec4 w=modelMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform vec3 sun; uniform float flash; uniform vec3 tint; uniform float soft; varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec2 vU;
+      #ifdef USE_PAT
+      uniform sampler2D map;
+      #endif
+      void main(){ vec3 n=normalize(vN); vec3 c=vC*tint;
+      #ifdef USE_PAT
+      c*=texture2D(map,vU).rgb;
+      #endif
+      float d=dot(n,sun)*.5+.5; float lit=smoothstep(.5-soft,.5+soft,d);
+      vec3 shade=c*vec3(.50,.50,.72)+vec3(.012,.014,.03); vec3 light=c*vec3(1.06,1.02,.95);
+      vec3 o=mix(shade,light,lit); o+=c*.10*smoothstep(.80,.84,d);
+      o+=c*vec3(.20,.30,.42)*(1.-lit)*smoothstep(.35,.0,n.y+.45);
+      float rim=pow(1.-max(dot(n,vV),0.),3.); o+=vec3(1.,.93,.78)*smoothstep(.42,.55,rim)*.28*lit;
+      gl_FragColor=vec4(mix(o,vec3(1.),flash),1.);
+      #include <colorspace_fragment>
+      }`,
+  });
+}
+/** Inked outline: the same mesh, inside out, pushed along its normals by a constant width on screen. */
+export const ink = (color = '#3a2318', px = 1): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: { col: { value: new THREE.Color(color) }, k: { value: 0.00115 * px } },
+  vertexShader: `uniform float k; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); p.xyz+=n*k*-p.z; gl_Position=projectionMatrix*p; }`,
+  fragmentShader: `uniform vec3 col; void main(){ gl_FragColor=vec4(col,1.);
+      #include <colorspace_fragment>
+      }`,
+});
+
+export function paint(g: THREE.BufferGeometry, color: string | ((x: number, y: number, z: number) => string)): THREE.BufferGeometry {
+  const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { c.set(typeof color === 'string' ? color : color(p.getX(i), p.getY(i), p.getZ(i))); a.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+export type P3 = [number, number, number];
+export function blob(r: P3, at: P3, color: string, rot: P3 = [0, 0, 0], seg = 14): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0)); g.scale(...r); g.rotateX(rot[0]); g.rotateY(rot[1]); g.rotateZ(rot[2]); g.translate(...at); return paint(g, color);
+}
+export function place(g: THREE.BufferGeometry, color: string, at: P3 = [0, 0, 0], rot: P3 = [0, 0, 0]): THREE.BufferGeometry {
+  g.rotateX(rot[0]); g.rotateY(rot[1]); g.rotateZ(rot[2]); g.translate(...at); return paint(g, color);
+}
+export const merge = (gs: THREE.BufferGeometry[]): THREE.BufferGeometry => mergeGeometries(gs.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+
+export interface Prim { at: P3; r: P3; rot?: number }
+/**
+ * One smooth skin over several ellipsoids: every vertex of a sphere is pushed out until it meets the blended
+ * surface. This gives rounded, seamless heads and bodies without any modelled assets.
+ */
+export function organic(center: P3, prims: Prim[], k: number, color: (x: number, y: number, z: number) => string, seg = 44): THREE.BufferGeometry {
+  const f = (x: number, y: number, z: number): number => {
+    let e = 0;
+    for (const p of prims) {
+      let dx = x - p.at[0], dy = y - p.at[1]; const dz = z - p.at[2];
+      if (p.rot) { const c = Math.cos(-p.rot), s = Math.sin(-p.rot); [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
+      const a = Math.hypot(dx / p.r[0], dy / p.r[1], dz / p.r[2]), m = Math.min(...p.r); e += Math.exp(-((a - 1) * m) / k);
+    }
+    return -k * Math.log(Math.max(e, 1e-30));
+  };
+  const g = new THREE.SphereGeometry(1, seg, (seg * 0.75) | 0), p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let lo = 0, hi = 2.2;
+    for (let s = 0; s < 22; s++) { const m = (lo + hi) / 2; if (f(center[0] + x * m, center[1] + y * m, center[2] + z * m) < 0) lo = m; else hi = m; }
+    const X = center[0] + x * lo, Y = center[1] + y * lo, Z = center[2] + z * lo, e = 0.004; p.setXYZ(i, X, Y, Z);
+    const nx = f(X + e, Y, Z) - f(X - e, Y, Z), ny = f(X, Y + e, Z) - f(X, Y - e, Z), nz = f(X, Y, Z + e) - f(X, Y, Z - e), l = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / l, ny / l, nz / l);
+  }
+  return paint(g, color);
+}
+export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, repeat?: [number, number]): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+}
