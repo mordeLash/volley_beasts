@@ -4,7 +4,7 @@ import { execFileSync as run } from 'node:child_process';
 import { mkdirSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 const [v, title, notes = ''] = process.argv.slice(2); if (!v || !title) throw new Error('usage: release.ts <version> <title> <notes>');
 const sh = (c: string, a: string[]): string => run(c, a, { encoding: 'utf8' }).trim(), npx = (a: string): string => run(`npx ${a}`, { encoding: 'utf8', shell: true } as never) as unknown as string;
-sh('git', ['add', '-A']); npx('tsc --noEmit'); run('node --test "tests/*.test.ts"', { shell: true } as never); npx('vite build');
+sh('git', ['add', '-A']); npx('tsc --noEmit'); run('node --test "tests/*.test.ts"', { shell: true } as never); npx('vite build'); run('node', ['tools/smoke.ts'], { stdio: 'inherit' });
 mkdirSync(`versions/${v}`, { recursive: true }); copyFileSync('dist/index.html', `versions/${v}/index.html`);
 const list = existsSync('versions/versions.json') ? JSON.parse(readFileSync('versions/versions.json', 'utf8')) : [];
 const items = notes.split(';').map((s) => s.trim()).filter(Boolean), at = new Date();

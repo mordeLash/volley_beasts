@@ -30,7 +30,7 @@ export class Replay {
   start(w: World, before: number, after: number, rate = 0.42, hold = 0): boolean {
     this.rate = rate; this.hold = hold;
     const end = w.time - w.pt + after; this.i = this.buf.findIndex((s) => s.t >= end - after - before); if (this.i < 0 || this.buf.length < 30) return false;
-    this.at = this.buf[this.i].t; this.end = Math.min(end, this.buf[this.buf.length - 1].t - 0.02); this.playing = true; const g = Object.create(World.prototype) as World; Object.assign(g, { events: [], cfg: w.cfg, drill: null, score: w.score, sets: w.sets, ai: w.ai, serving: w.serving }); (g as unknown as { ghostOf: World }).ghostOf = w; this.ghost = g; return true;
+    this.at = this.buf[this.i].t; this.end = Math.min(end, this.buf[this.buf.length - 1].t - 0.02); this.playing = true; const g = Object.create(World.prototype) as World; Object.assign(g, { events: [], cfg: w.cfg, drill: null, score: w.score, sets: w.sets, ai: w.ai, serving: w.serving, wind: w.wind, order: w.order, longest: w.longest }); (g as unknown as { ghostOf: World }).ghostOf = w; this.ghost = g; return true;
   }
   /** Advances playback; returns the events passed, for effects and sound. */
   step(dt: number): { a: number; events: GameEvent[] } {

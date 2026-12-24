@@ -53,7 +53,7 @@ export class Rig {
   constructor(id: Player['c']['id'], H: number, reach: number, fit: Outfit = {}) {
     this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), kit = fit.indoor ? jerseyFor(id, fit.team ?? 0, fit.name ?? '') : null, pat = toon({ map: kit ? kit.shorts : shortsFor(id, fit.style ?? 0) }), hat = hatFor(id, fit.style ?? 0); this.mats = [m, pat];
     const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = m, out = true): THREE.Mesh => { const q = new THREE.Mesh(g, mat); q.castShadow = out; to.add(q); if (out) { const o = new THREE.Mesh(g, line); o.frustumCulled = false; q.frustumCulled = false; to.add(o); } return q; };
-    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) add(hat, this.head); if (kit) { add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); add(this.sleeves.geo, this.root); }
+    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) { add(hat, this.head); this.own.push(hat); } if (kit) { this.own.push(kit.geo); add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); add(this.sleeves.geo, this.root); }
     this.eyes = add(L.eyes, this.head, m, false); this.shut = add(L.shut, this.head, m, false); this.mouth = add(L.mouth, this.head, m, false); this.mouth.position.set(...L.mouthAt); this.fierce = add(L.fierce, this.head, m, false); this.worry = add(L.worry, this.head, m, false);
     for (let i = 0; i < 2; i++) { const h = new THREE.Group(), f = new THREE.Group(); if (L.hand) add(L.hand, h); add(L.foot, f); this.root.add(h, f); this.hands.push(h); this.feet.push(f); }
     const tail: [string, string][] = L.tail ? [[L.tail.color, L.tail.color]] : [];
@@ -61,7 +61,9 @@ export class Rig {
     add(this.limbs.geo, this.root); add(this.legs.geo, this.root, pat);
   }
 
-  dispose(): void { this.limbs.geo.dispose(); this.legs.geo.dispose(); this.sleeves?.geo.dispose(); }
+  /** Frees what this one player owned. Body shapes and cloth patterns are shared between matches and stay. */
+  dispose(): void { this.limbs.geo.dispose(); this.legs.geo.dispose(); this.sleeves?.geo.dispose(); this.own.forEach((g) => g.dispose()); this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); }); }
+  private own: THREE.BufferGeometry[] = [];
   /** Works out this frame's pose from what the player is doing, then eases towards it. */
   update(p: Player, w: World, a: number, dt: number): void {
     const L = this.look, H = this.H, c = p.c, x = lerp(p.prev.x, p.p.x, a), y = lerp(p.prev.y, p.p.y, a), z = lerp(p.prev.z, p.p.z, a);
@@ -84,7 +86,11 @@ export class Rig {
       const up = p.v.y > 0; q.fl.set(up ? -0.1 : 0.02, up ? 0.02 : 0.1, -L.hipZ); q.fr.set(up ? 0.12 : -0.12, up ? 0.12 : 0.05, L.hipZ); q.y = 0.02;
       if (it === 'block' || (p.swing === 'block' && sw < 0.4)) {
         const b = p.blockShape().plates.map((k) => loc(k.c)).sort((m, n) => m.z - n.z); q.hl.copy(b[0]); q.hr.copy(b[1]); if (p.handsDown) { q.hl.set(0.1, 0.5 * H, -0.3 * H); q.hr.set(0.1, 0.5 * H, 0.3 * H); } q.pitch = 0.1; q.rate = 34; q.hand = 1;
-      } else { q.hl.set(0.32 * H * 0.6, R * 0.94, -0.16 * H); q.hr.set(-0.3 * H * 0.7, R * 0.84, 0.3 * H * 0.7); q.pitch = -0.16; q.twist = 0.5; q.rate = 24; }
+      } else { q.hl.set(0.32 * H * 0.6, R * 0.94, -0.16 * H); q.hr.set(-0.3 * H * 0.7, R * 0.84, 0.3 * H * 0.7); q.pitch = -0.2; q.twist = 0.5; q.rate = 24;
+        // Heels kick back while the arm is drawn, then both legs whip through with the swing.
+        const hit = ['spike', 'serve', 'roll'].includes(p.swing ?? '') && sw < 0.6, k = smooth(Math.min(1, p.st / 0.2)), fall = clamp((0.45 - p.p.y) / 0.35, 0, 1) * (up ? 0 : 1);
+        if (hit) { q.fl.set(0.15 * H, 0.05, -L.hipZ * 1.1); q.fr.set(0.09 * H, 0.03, L.hipZ * 1.1); } else { q.fl.set(-0.17 * H * k, 0.62 * L.hip * k, -L.hipZ); q.fr.set(-0.21 * H * k, 0.4 * L.hip * k, L.hipZ); }
+        if (fall) { q.fl.lerp(V(0.03, 0, -L.hipZ * 1.2), fall); q.fr.lerp(V(-0.03, 0, L.hipZ * 1.2), fall); } }
     }
     if (p.state === 'serve') {
       if (!p.serve) { q.hl.set(ball.x - 0.04, ball.y - 0.02, ball.z - 0.13); q.hr.set(ball.x, ball.y + 0.02 + Math.max(0, Math.sin(t * 2.3)) * 0.12, ball.z + 0.13); q.rate = 30; q.pitch = 0.05; q.hp = -0.15; q.hy = 0; }

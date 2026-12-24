@@ -2,6 +2,16 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.3.1: Replay fix
+_2026-12-24 23:56_
+
+- Fixed: v1.3 froze at the first instant replay
+- A drawing error can no longer stop the game
+- Every release now has to survive a replay on all four courts before it is saved
+- Heels kick back in the air and the legs whip through a spike
+- The crowd does the wave in long rallies
+- Hats, jerseys and outlines are freed after each match
+
 ## v1.3: Wind
 _2026-12-24 23:46_
 
@@ -11,6 +21,7 @@ _2026-12-24 23:46_
 - Four controllers tested together
 - A controller that drops out pauses the match, and any spare one can take over
 - Tidier player tags on the select screen
+- Known fault: this version freezes at its first instant replay. Use v1.3.1 instead
 
 ## v1.2: Real hands
 _2026-12-24 23:42_

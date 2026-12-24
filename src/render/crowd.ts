@@ -20,7 +20,7 @@ const KINDS: (() => THREE.BufferGeometry)[] = [
 ];
 
 export class Crowd {
-  root = new THREE.Group(); joy = 0; side = 0; private who: { m: THREE.InstancedMesh; o: THREE.InstancedMesh; i: number; x: number; z: number; s: number; ph: number; yaw: number }[] = []; private t = 0; private d = new THREE.Object3D();
+  root = new THREE.Group(); wave = 0; joy = 0; side = 0; private who: { m: THREE.InstancedMesh; o: THREE.InstancedMesh; i: number; x: number; z: number; s: number; ph: number; yaw: number }[] = []; private t = 0; private d = new THREE.Object3D();
   private ref = new THREE.Group(); private neck = new THREE.Group(); private wings: THREE.Group[] = []; private call = 0; private callT = 0;
   constructor() {
     const r = new Rng(31), spots: [number, number][] = []; for (let k = 0; k < 26; k++) { const x = -10.4 + (k / 25) * 20.8 + r.range(-0.2, 0.2); if (Math.abs(x) > 0.95) spots.push([x, -6.85 - (k % 2) * 0.75 + r.range(-0.12, 0.12)]); }
@@ -37,10 +37,11 @@ export class Crowd {
   /** Point scored: everyone jumps, and the referee signals the side that won it. */
   cheer(x: number, team: number): void { this.joy = Math.max(this.joy, x); if (team >= 0) { this.call = team === 0 ? -1 : 1; this.callT = 1.9; } }
   update(dt: number, ball: V3, tension: number): void {
-    this.t += dt; this.joy = Math.max(0, this.joy - dt * 0.55); this.callT -= dt; const t = this.t, d = this.d, up = clamp(this.joy, 0, 1);
+    this.t += dt; this.wave += ((tension > 0.6 ? 1 : 0) - this.wave) * damp(tension > 0.6 ? 1.2 : 3, dt); this.joy = Math.max(0, this.joy - dt * 0.55); this.callT -= dt; const t = this.t, d = this.d, up = clamp(this.joy, 0, 1);
     for (const w of this.who) {
-      const f = 7 + (w.i % 3), hop = Math.abs(Math.sin(t * f * 0.62 + w.ph)) * 0.42 * up * w.s, idle = Math.sin(t * 2 + w.ph) * 0.02 + tension * 0.03 * Math.abs(Math.sin(t * 9 + w.ph)); w.yaw += (clamp((ball.x - w.x) * 0.12, -0.9, 0.9) - w.yaw) * damp(3, dt);
-      d.position.set(w.x, hop, w.z); d.rotation.set(0, w.yaw, Math.sin(t * f * 0.62 + w.ph) * 0.16 * up); d.scale.set(w.s * (1 - idle * 0.6), w.s * (1 + idle + (hop < 0.06 && up > 0.2 ? -0.1 : 0)), w.s); d.updateMatrix(); w.m.setMatrixAt(w.i, d.matrix); w.o.setMatrixAt(w.i, d.matrix); w.m.instanceMatrix.needsUpdate = w.o.instanceMatrix.needsUpdate = true;
+      // A long rally sets off a wave that runs along the beach.
+      const f = 7 + (w.i % 3), wv = Math.max(0, Math.sin(t * 2.6 - w.x * 0.42)) ** 6 * this.wave, hop = Math.max(Math.abs(Math.sin(t * f * 0.62 + w.ph)) * 0.42 * up, wv * 0.5) * w.s, idle = Math.sin(t * 2 + w.ph) * 0.02 + tension * 0.03 * Math.abs(Math.sin(t * 9 + w.ph)); w.yaw += (clamp((ball.x - w.x) * 0.12, -0.9, 0.9) - w.yaw) * damp(3, dt);
+      d.position.set(w.x, hop, w.z); d.rotation.set(0, w.yaw, Math.sin(t * f * 0.62 + w.ph) * 0.16 * up); d.scale.set(w.s * (1 - idle * 0.6), w.s * (1 + idle + (hop < 0.06 && up > 0.2 ? -0.1 : 0) + wv * 0.12), w.s); d.updateMatrix(); w.m.setMatrixAt(w.i, d.matrix); w.o.setMatrixAt(w.i, d.matrix); w.m.instanceMatrix.needsUpdate = w.o.instanceMatrix.needsUpdate = true;
     }
     const n = this.neck, dx = ball.x, dz = ball.z + 6; n.rotation.y += (clamp(Math.atan2(dx, dz), -1.2, 1.2) - n.rotation.y) * damp(9, dt); n.rotation.x = clamp((2.4 - ball.y) * 0.06, -0.3, 0.2);
     this.wings.forEach((w, i) => { const s = i ? 1 : -1, on = this.callT > 0 && this.call === s, z = on ? s * 0.12 : -s * 1.15; w.rotation.z += (z - w.rotation.z) * damp(12, dt); });

@@ -200,6 +200,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && mod
 
 if (q.has('venue')) view.setVenue(q.get('venue') as 'beach'); if (q.has('styles')) world.cfg.styles = q.get('styles')!.split(',').map(Number);
 if (q.has('lesson')) training(+q.get('lesson')!); else if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();
-if (!capture) { let last = performance.now(); requestAnimationFrame(function loop(t) { input.poll(t / 1000); handleNav(); const dt = (t - last) / 1000; watch(dt); advance(Math.min(0.05, dt)); last = t; requestAnimationFrame(loop); }); }
+if (!capture) { let last = performance.now(); let faults = 0; requestAnimationFrame(function loop(t) {
+  requestAnimationFrame(loop); const dt = (t - last) / 1000; last = t;
+  // One bad frame must never freeze the game: report it, drop any replay, carry on.
+  try { input.poll(t / 1000); handleNav(); watch(dt); advance(Math.min(0.05, dt)); } catch (e) { if (faults++ < 5) console.error(e); if (replay.playing) endReplay(); }
+}); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
 Object.assign(window, { __cap: { board: (n: number) => { tour = true; opt.tour = n; seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, log, Audio, get world() { return world; }, get mode() { return mode; } } });
