@@ -163,5 +163,18 @@
    "The crowd does the wave in long rallies",
    "Hats, jerseys and outlines are freed after each match"
   ]
+ },
+ {
+  "v": "v1.4",
+  "title": "Party balls",
+  "at": "2026-12-25 00:05",
+  "loc": 3559,
+  "notes": [
+   "Play with a beach ball or a coconut: same physics, very different flight",
+   "Smooth 60 frames a second in the gym too: slow computers drop the floor reflection before the resolution",
+   "Fixed a slow memory leak between matches",
+   "A rolling ball no longer leaves a stack of dents",
+   "New checks: real-time play with real keys, and 16 matches in one sitting"
+  ]
  }
 ]

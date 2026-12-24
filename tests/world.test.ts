@@ -1,4 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { BALL, BALLS } from '../src/sim/constants.ts';
+import { fly } from '../src/sim/ballistics.ts';
+import { v3 } from '../src/core/math.ts';
 import { World, type GameEvent } from '../src/sim/world.ts'; import { noInput, type PInput } from '../src/sim/player.ts'; import { DRILL_ORDER } from '../src/sim/drills.ts'; import { COURT } from '../src/sim/constants.ts';
 const chars: any = [['capybara', 'platypus'], ['penguin', 'panda']];
 test('a match is deterministic for a seed and finishes with a legal score', () => {
@@ -48,4 +51,13 @@ test('three perfect touches in a row make a harder spike', () => {
   const by: Record<string, number[]> = { chain: [], plain: [] };
   for (let s = 0; s < 6; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda') by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
   const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`); assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
+});
+
+test('party balls: every ball can be played to the end, and the next match gets its own ball back', () => {
+  const speed: Record<string, number> = {};
+  for (const ball of ['beach', 'coconut', 'match'] as const) {
+    const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], difficulty: 'normal', points: 5, seed: 11, ball, wind: 4 }); while (w.phase !== 'over' && w.time < 600) { w.step(); w.events.length = 0; }
+    assert.equal(w.phase, 'over', ball); assert.equal(BALL.r, BALLS[ball].r); const l = fly(v3(0, 2, 0), v3(15, 4, 0), v3()); speed[ball] = l.x;
+  }
+  assert.ok(speed.beach < speed.match - 1 && speed.coconut > speed.match + 0.5, JSON.stringify(speed));
 });

@@ -4,7 +4,7 @@ import './ui/style.css';
 import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
 import type { Difficulty } from './sim/ai.ts';
 import { CHAR_IDS } from './sim/characters.ts';
-import { DT } from './sim/constants.ts';
+import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
 import { View } from './render/view.ts';
@@ -16,17 +16,19 @@ import { STYLES } from './render/animals.ts';
 import { TOUR } from './tour.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, styles: [0, 0, 0, 0], tour: 0, wins: 0, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
 const input = new Input(), audio = new Audio(), ui = new UI(document.querySelector('#ui')!, input), view = new View(document.querySelector<HTMLCanvasElement>('#game')!, { shadows: opt.shadows, scale: 1 });
 // Resolution 0 means automatic: it steps down when this computer cannot hold 60 frames a second, and tries stepping back up later.
-let auto = 1, slowT = 0, okT = 0;
+let auto = 1, okT = 0, frames = 0, late = 0;
 const setRes = (): void => { view.gl.setPixelRatio(Math.min(devicePixelRatio, 1.25) * (opt.res ? opt.res / 100 : auto)); view.resize(innerWidth, innerHeight); };
 function watch(dt: number): void {
-  if (opt.res || document.hidden || dt > 0.2) return; slowT = Math.max(0, slowT + (dt > 0.0195 ? dt : -dt * 1.5)); okT = dt > 0.0195 ? Math.max(0, okT - dt * 10) : okT + dt;
-  if (slowT > 0.7 && auto > 0.55) { auto -= 0.1; view.shine = auto > 0.75; slowT = 0; okT = -30; setRes(); } else if (okT > 25 && auto < 1) { auto = Math.min(1, auto + 0.1); view.shine = auto > 0.75; okT = 0; setRes(); }
+  if (opt.res || document.hidden || dt > 0.2) return; frames++; if (dt > 0.0195) late++; okT += dt; if (frames < 120) return;
+  // One frame in twenty arriving late is enough to feel, so step down; a long clean stretch steps back up.
+  const share = late / frames; frames = late = 0; if (share > 0.05) { okT = auto < 1 ? -40 : -15; if (auto < 0.95 && view.shine && view.venue === 'gym') view.shine = false; else if (auto > 0.55) { auto -= 0.1; setRes(); } } else if (share > 0.02) okT = Math.min(okT, 0);
+  else if (okT > 25 && auto < 1) { auto = Math.min(1, auto + 0.1); okT = 0; setRes(); }
 }
 const apply = (): void => { audio.vol = { music: opt.music / 10, sfx: opt.sfx / 10 }; audio.setVol(); input.rumble = opt.rumble; ui.hints = opt.hints; }; apply(); ui.onMove = () => audio.play('move');
 addEventListener('resize', setRes); setRes();
@@ -35,7 +37,7 @@ let tour = false;
 type Mode = 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
 let mode: Mode = 'title', world: World, seats: Seat[] = [], partner: number | null = null, devs: Device[] = [], cfg: MatchConfig, acc = 0, slow = 1, stop = 0, slowFor = 0, overAt = 0;
 const seedNow = (): number => (Math.random() * 1e9) | 0;
-const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0) }); };
+const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0), ball: (q.get('ball') ?? 'match') as BallKind }); };
 world = demo(+(q.get('seed') ?? seedNow()));
 
 // ---------------------------------------------------------------- screens
@@ -100,7 +102,7 @@ function board(): void {
 }
 function setup(): void {
   mode = 'menu'; view.mode = 'title'; venue(opt.court); const D: Difficulty[] = ['easy', 'normal', 'hard', 'pro'], P = [5, 7, 11, 15, 21], cyc = <T>(a: T[], v: T, d: number): T => a[(a.indexOf(v) + d + a.length) % a.length];
-  ui.menu('dim', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, { label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d) => { opt.diff = cyc(D, opt.diff, d); save(); } }, { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'Wind', value: () => (opt.court === 'gym' ? 'None indoors' : ['Calm', 'Breeze', 'Strong'][opt.wind]), change: (d) => { if (opt.court !== 'gym') { opt.wind = cyc([0, 1, 2], opt.wind, d); save(); } } }, { label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }, { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
+  ui.menu('dim', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, { label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d) => { opt.diff = cyc(D, opt.diff, d); save(); } }, { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'Wind', value: () => (opt.court === 'gym' ? 'None indoors' : ['Calm', 'Breeze', 'Strong'][opt.wind]), change: (d) => { if (opt.court !== 'gym') { opt.wind = cyc([0, 1, 2], opt.wind, d); save(); } } }, { label: 'Ball', value: () => ({ match: 'Volleyball', beach: 'Beach ball', coconut: 'Coconut' })[opt.ball], change: (d) => { opt.ball = cyc(['match', 'beach', 'coconut'] as BallKind[], opt.ball, d); save(); } }, { label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }, { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
 }
 function begin(): void {
   const chars: number[] = [-1, -1, -1, -1], humans = [-1, -1, -1, -1]; devs = seats.map((s) => s.dev);
@@ -109,9 +111,9 @@ function begin(): void {
   const st = (i: number): number => opt.styles[i], T = tour ? TOUR[Math.min(opt.tour, TOUR.length - 1)] : null, own = (humans.some((h, i) => h >= 0 && i < 2)), base = { assist: opt.assist, follow: opt.follow, humans };
   if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym', wind: T.wind }; startMatch(); return; }
   const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
-  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', wind: [0, 4, 7.5][opt.wind] }; startMatch();
+  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', wind: [0, 4, 7.5][opt.wind], ball: opt.ball }; startMatch();
 }
-function startMatch(): void { replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; const T = tour ? TOUR[Math.min(opt.tour, TOUR.length - 1)] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
+function startMatch(): void { audio.ball = cfg.ball ?? 'match'; replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; const T = tour ? TOUR[Math.min(opt.tour, TOUR.length - 1)] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
 let lesson = 0, lessonT = 0;
 function training(n = 0): void {
   tour = false; venue('beach'); replay.reset(); ui.replay(false); lesson = n; lessonT = 0; devs = [input.last]; cfg = { chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: DRILL_ORDER[n], seed: seedNow() };

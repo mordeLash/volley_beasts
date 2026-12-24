@@ -80,5 +80,18 @@
    "skip": 3.2,
    "dur": 5
   }
+ ],
+ "v1.3.1": [],
+ "v1.4": [
+  {
+   "query": "demo=1&seed=9&ball=beach&wind=4",
+   "skip": 3.2,
+   "dur": 3.4
+  },
+  {
+   "query": "demo=1&seed=9&ball=coconut&venue=night",
+   "skip": 3.2,
+   "dur": 3.4
+  }
  ]
 }

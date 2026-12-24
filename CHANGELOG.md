@@ -2,6 +2,15 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.4: Party balls
+_2026-12-25 00:05_
+
+- Play with a beach ball or a coconut: same physics, very different flight
+- Smooth 60 frames a second in the gym too: slow computers drop the floor reflection before the resolution
+- Fixed a slow memory leak between matches
+- A rolling ball no longer leaves a stack of dents
+- New checks: real-time play with real keys, and 16 matches in one sitting
+
 ## v1.3.1: Replay fix
 _2026-12-24 23:56_
 

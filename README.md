@@ -35,6 +35,9 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.
 
+### Party balls
+Match setup also offers a **beach ball** (big, light, at the mercy of the wind) and a **coconut** (small, heavy, hardly slows down).
+
 ### Serving
 Press once to toss, again as the ball meets your hand. Jump serve (fast topspin), jump float and standing float (they wobble), or an underhand sky ball.
 

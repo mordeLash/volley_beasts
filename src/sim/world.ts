@@ -1,5 +1,5 @@
 import { type V3, v3, copy, clamp, lerp, damp, Rng, distXZ } from '../core/math.ts';
-import { COURT, BALL, DT } from './constants.ts';
+import { COURT, BALL, DT, useBall, type BallKind } from './constants.ts';
 import { AIR, makeBall, stepBall, type Ball, type BallHit, type Plate, type Capsule } from './ball.ts';
 import { solveArc, solveDrive, fly, predict, spin, type PathPoint } from './ballistics.ts';
 import { CHARS, type CharId } from './characters.ts';
@@ -30,6 +30,7 @@ export interface MatchConfig {
   follow?: boolean;                  // a lone human always controls whoever plays the ball
   drill?: DrillId;                   // training mode: no score
   names?: string[]; styles?: number[]; // rivals can have their own names and outfits, per player id
+  ball?: BallKind;
   wind?: number;                     // top wind speed, m/s
   indoor?: boolean;                  // wooden floor: the ball bounces
 }
@@ -90,7 +91,7 @@ export class World {
 
   /** Advances one fixed step. inputs is indexed by control slot (one per human). */
   step(inputs: PInput[] = []): void {
-    AIR.x = this.wind.x; AIR.z = this.wind.z;
+    AIR.x = this.wind.x; AIR.z = this.wind.z; useBall(this.cfg.ball ?? 'match');
     const dt = DT; this.time += dt; this.pt += dt;
     this.ballPrev = copy(this.ball.p);
     const seen = this.events.length;

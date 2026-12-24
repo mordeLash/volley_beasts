@@ -35,9 +35,11 @@ export class Audio {
   private o(t: number, dur: number, type: OscillatorType, f0: number, f1: number, vol: number, atk = 0.002, to?: AudioNode): void {
     const c = this.ctx!, s = c.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(g).connect(to ?? this.sfx); s.start(t); s.stop(t + dur + 0.02);
   }
-  private song = SONGS.beach;
+  ball = 'match'; private song = SONGS.beach;
   play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
+    // A coconut knocks, a beach ball booms.
+    if (this.ball !== 'match' && ['spike', 'bump', 'set', 'tip', 'block'].includes(k)) { if (this.ball === 'coconut') { this.o(t, 0.07, 'triangle', 760 * j, 520, 0.6); this.o(t + 0.004, 0.05, 'sine', 1480 * j, 1100, 0.25); } else this.o(t, 0.2, 'sine', 330 * j, 170, 0.5, 0.004); }
     switch (k) {
       case 'spike': this.o(t, 0.16, 'sine', 210 * j, 58, 0.95 * v); this.n(t, 0.07, 'bandpass', 2100 * j, 900, 0.9, 1.1 * v); this.n(t, 0.2, 'lowpass', 900, 160, 0.5, 0.5 * v); break;
       case 'bump': this.o(t, 0.12, 'sine', 170 * j, 82, 0.8 * v); this.n(t, 0.055, 'bandpass', 900 * j, 500, 1, 0.62 * v); break;
