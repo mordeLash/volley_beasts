@@ -119,5 +119,20 @@
    "Every menu fits every window size, checked by a new tool",
    "Longest rally on the results screen"
   ]
+ },
+ {
+  "v": "v1.2",
+  "title": "Real hands",
+  "at": "2026-12-24 23:42",
+  "loc": 3380,
+  "notes": [
+   "Blocking hands give at the fingertips: balls can now loop up behind the block and stay in play",
+   "Rebalanced: the four animals are closer, and Hard is a smaller step up from Normal",
+   "Better computer players earn more perfect touches",
+   "The winners take the stage on the results screen",
+   "Sets and tips are easier to hear, the whistle is softer",
+   "Smoother crowd",
+   "The blocking lesson always swings at you"
+  ]
  }
 ]

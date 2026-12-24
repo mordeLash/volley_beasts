@@ -30,7 +30,7 @@ The right stick also aims. Buttons can be changed under Controls. New here? Star
 ### In the air
 - **Spike**, **tip** over the hands, or **roll** a looping shot behind the block.
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
-- **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point.
+- **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
 ### Serving
 Press once to toss, again as the ball meets your hand. Jump serve (fast topspin), jump float and standing float (they wobble), or an underhand sky ball.

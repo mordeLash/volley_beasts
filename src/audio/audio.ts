@@ -40,26 +40,26 @@ export class Audio {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
     switch (k) {
       case 'spike': this.o(t, 0.16, 'sine', 210 * j, 58, 0.95 * v); this.n(t, 0.07, 'bandpass', 2100 * j, 900, 0.9, 1.1 * v); this.n(t, 0.2, 'lowpass', 900, 160, 0.5, 0.5 * v); break;
-      case 'bump': this.o(t, 0.12, 'sine', 170 * j, 82, 0.55 * v); this.n(t, 0.05, 'bandpass', 900 * j, 500, 1, 0.4 * v); break;
-      case 'set': this.o(t, 0.07, 'sine', 320 * j, 190, 0.28); this.n(t, 0.035, 'bandpass', 1700, 1200, 1.2, 0.2); break;
-      case 'tip': this.o(t, 0.06, 'sine', 380 * j, 260, 0.22); this.n(t, 0.03, 'highpass', 2500, 2000, 1, 0.1); break;
+      case 'bump': this.o(t, 0.12, 'sine', 170 * j, 82, 0.8 * v); this.n(t, 0.055, 'bandpass', 900 * j, 500, 1, 0.62 * v); break;
+      case 'set': this.o(t, 0.07, 'sine', 320 * j, 190, 0.55); this.n(t, 0.04, 'bandpass', 1700, 1200, 1.2, 0.5); this.n(t + 0.03, 0.05, 'bandpass', 1300 * j, 900, 1.2, 0.34); this.o(t + 0.03, 0.08, 'sine', 260 * j, 170, 0.3); break;
+      case 'tip': this.o(t, 0.06, 'sine', 380 * j, 240, 0.5); this.n(t, 0.04, 'bandpass', 2300, 1700, 1, 0.42); break;
       case 'block': this.o(t, 0.18, 'sine', 150 * j, 52, 1 * v); this.n(t, 0.09, 'bandpass', 1300, 600, 0.8, 1 * v); this.n(t + 0.022, 0.07, 'bandpass', 1900, 800, 0.8, 0.7 * v); break;
       case 'net': this.n(t, 0.32, 'bandpass', 3200, 900, 0.7, 0.35 * v, 0.01); break;
       case 'tape': this.o(t, 0.09, 'triangle', 240, 120, 0.4 * v); this.n(t, 0.12, 'bandpass', 2600, 1200, 1, 0.35 * v); break;
       case 'post': this.o(t, 0.35, 'triangle', 480, 440, 0.4 * v); break;
       case 'sand': if (this.hall) { this.o(t, 0.14, 'sine', 128 * j, 62, 0.9 * v); this.n(t, 0.05, 'bandpass', 700, 400, 0.8, 0.55 * v); break; } this.n(t, 0.24, 'lowpass', 1500, 220, 0.6, 0.75 * v); this.o(t, 0.12, 'sine', 95, 45, 0.5 * v); break;
-      case 'whistle': case 'whistle2': for (const [s, d] of k === 'whistle' ? [[0, 0.22]] : [[0, 0.14], [0.2, 0.42]]) { const c = this.ctx, a = c.createOscillator(), b = c.createOscillator(), g = c.createGain(), m = c.createOscillator(), mg = c.createGain(); a.type = 'square'; a.frequency.value = 2450; b.frequency.value = 2520; m.frequency.value = 32; mg.gain.value = 0.05; g.gain.setValueAtTime(0, t + s); g.gain.linearRampToValueAtTime(0.11, t + s + 0.015); g.gain.setValueAtTime(0.11, t + s + d); g.gain.linearRampToValueAtTime(0, t + s + d + 0.05); m.connect(mg).connect(g.gain); a.connect(g); b.connect(g); g.connect(this.sfx); for (const q of [a, b, m]) { q.start(t + s); q.stop(t + s + d + 0.08); } } break;
+      case 'whistle': case 'whistle2': for (const [s, d] of k === 'whistle' ? [[0, 0.22]] : [[0, 0.14], [0.2, 0.42]]) { const c = this.ctx, a = c.createOscillator(), b = c.createOscillator(), g = c.createGain(), m = c.createOscillator(), mg = c.createGain(); a.type = 'square'; a.frequency.value = 2450; b.frequency.value = 2520; m.frequency.value = 32; mg.gain.value = 0.03; g.gain.setValueAtTime(0, t + s); g.gain.linearRampToValueAtTime(0.064, t + s + 0.015); g.gain.setValueAtTime(0.064, t + s + d); g.gain.linearRampToValueAtTime(0, t + s + d + 0.05); m.connect(mg).connect(g.gain); a.connect(g); b.connect(g); g.connect(this.sfx); for (const q of [a, b, m]) { q.start(t + s); q.stop(t + s + d + 0.08); } } break;
       case 'cheer': this.n(t, 1.9, 'bandpass', 900, 1300, 0.6, 0.85 * v, 0.18); this.n(t, 1.5, 'bandpass', 2300, 1900, 1, 0.34 * v, 0.12); for (let i = 0; i < 26; i++) this.n(t + 0.1 + Math.random() * 1.4, 0.03, 'bandpass', 1100 + Math.random() * 900, 900, 1.5, 0.3 * v); for (let i = 0; i < 4; i++) { const f = 480 + Math.random() * 420; this.o(t + Math.random() * 0.4, 0.5, 'triangle', f, f * 1.5, 0.028 * v, 0.1); } break;
-      case 'aww': this.n(t, 1.1, 'bandpass', 760, 380, 1, 0.55 * v, 0.14); break;
+      case 'aww': this.n(t, 1.1, 'bandpass', 760, 380, 1, 0.85 * v, 0.14); break;
       case 'move': this.o(t, 0.05, 'triangle', 620, 700, 0.14); break;
       case 'ok': this.o(t, 0.09, 'triangle', 660, 680, 0.2); this.o(t + 0.07, 0.16, 'triangle', 990, 1000, 0.2); break;
       case 'back': this.o(t, 0.12, 'triangle', 520, 330, 0.18); break;
-      case 'jump': if (this.hall) { this.o(t, 0.09, 'triangle', 1750 * j, 2500 * j, 0.05, 0.01); this.o(t, 0.1, 'sine', 110, 60, 0.35); break; } this.n(t, 0.13, 'lowpass', 900, 300, 0.5, 0.18); break;
+      case 'jump': if (this.hall) { this.o(t, 0.09, 'triangle', 1750 * j, 2500 * j, 0.05, 0.01); this.o(t, 0.1, 'sine', 110, 60, 0.35); break; } this.n(t, 0.13, 'lowpass', 900, 300, 0.5, 0.34); break;
       case 'dive': this.n(t, 0.42, 'bandpass', 1500, 420, 0.6, 0.4, 0.03); break;
-      case 'whoosh': this.n(t, 0.16, 'bandpass', 700, 2200, 1.1, 0.2, 0.05); break;
+      case 'whoosh': this.n(t, 0.16, 'bandpass', 700, 2200, 1.1, 0.36, 0.05); break;
       case 'clap': this.n(t, 0.06, 'bandpass', 1500 * j, 1100, 1, 0.9 * v); this.n(t + 0.012, 0.09, 'bandpass', 2300, 1500, 0.8, 0.5 * v); break;
       case 'rocket': this.o(t, 0.5, 'sine', 90, 34, 0.5 * v); this.n(t, 0.5, 'lowpass', 700, 120, 0.5, 0.5 * v); for (let i = 0; i < 14; i++) this.n(t + 0.25 + Math.random() * 0.8, 0.03, 'highpass', 3500, 3000, 1, 0.06 * v); break;
-      case 'perfect': [1320, 1760, 2640].forEach((f, i) => this.o(t + i * 0.035, 0.22, 'sine', f, f, 0.075)); break;
+      case 'perfect': [1320, 1760, 2640].forEach((f, i) => this.o(t + i * 0.035, 0.22, 'sine', f, f, 0.1)); break;
       case 'special': [392, 523, 659, 784, 1046].forEach((f, i) => this.o(t + i * 0.045, 0.5, 'triangle', f, f * 1.01, 0.13)); this.n(t, 0.6, 'bandpass', 500, 5200, 1.4, 0.35, 0.3); break;
     }
   }

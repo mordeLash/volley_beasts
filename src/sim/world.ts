@@ -342,7 +342,7 @@ export class World {
       w = v3(r.gauss() * 3, r.gauss() * 3, r.gauss() * 3);
     } else {
       // Attacks. Neutral stick is deep-middle-ish straight ahead; the stick bends it to the corners.
-      const h = b.p.y, tall = COURT.netH + BALL.r, miss = (1 - q) * (1.5 - c.control * 0.7) + 0.1;
+      const h = b.p.y, tall = COURT.netH + BALL.r, miss = (1 - q) * (1.5 - c.control * 0.7) + 0.02 + 0.32 * (1 - c.control);
       const z = clamp(Math.abs(a.z) > 0.15 ? a.z * 3.65 : p.p.z * 0.45, -3.7, 3.7);
       if (k === 'tip') {
         kind = 'tip';

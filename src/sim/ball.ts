@@ -22,7 +22,8 @@ export type HitKind = 'net' | 'tape' | 'antenna' | 'post' | 'ground' | 'plate' |
 export interface BallHit { kind: HitKind; p: V3; n: V3; speed: number; tag?: number; edge?: number }
 
 /** An oriented rectangle: a blocker's palm. The rounded ball meeting its rim is what makes tool shots work. */
-export interface Plate { c: V3; n: V3; u: V3; t: V3; hu: number; ht: number; v: V3; e: number; mu: number; tag: number }
+/** An open hand. `give` is how far, in radians, the fingertips bend back: zero is a stiff board. */
+export interface Plate { c: V3; n: V3; u: V3; t: V3; hu: number; ht: number; v: V3; e: number; mu: number; tag: number; give?: number }
 export interface Capsule { a: V3; b: V3; r: number; v: V3; e: number; mu: number; tag: number }
 
 export const makeBall = (): Ball => ({ p: v3(0, 3, 0), v: v3(), w: v3(), float: 0, phase: 0, age: 0, side: -1, live: true, floor: 0.35 });
@@ -62,7 +63,7 @@ export function bounce(b: Ball, n: V3, e: number, mu: number, sv?: V3): number {
 }
 
 /** Sphere against a point: pushes the ball out and bounces it. Returns impact speed, or 0 for no contact. */
-function hitPoint(b: Ball, q: V3, r: number, e: number, mu: number, sv: V3 | undefined, out: V3): number {
+function hitPoint(b: Ball, q: V3, r: number, e: number, mu: number, sv: V3 | undefined, out: V3, t?: V3, bend = 0): number {
   let dx = b.p.x - q.x, dy = b.p.y - q.y, dz = b.p.z - q.z;
   const d = Math.hypot(dx, dy, dz), min = BALL.r + r;
   if (d >= min) return 0;
@@ -70,6 +71,7 @@ function hitPoint(b: Ball, q: V3, r: number, e: number, mu: number, sv: V3 | und
   const l = Math.hypot(dx, dy, dz) || 1;
   out.x = dx / l; out.y = dy / l; out.z = dz / l;
   b.p.x = q.x + out.x * min; b.p.y = q.y + out.y * min; b.p.z = q.z + out.z * min;
+  if (t && bend > 0) { const c = Math.cos(bend), s = Math.sin(bend); out.x = out.x * c + t.x * s; out.y = out.y * c + t.y * s; out.z = out.z * c + t.z * s; const m = Math.hypot(out.x, out.y, out.z) || 1; out.x /= m; out.y /= m; out.z /= m; }
   return bounce(b, out, e, mu, sv);
 }
 const segClosest = (a: V3, c: V3, p: V3): V3 => {
@@ -143,7 +145,8 @@ function sub(b: Ball, h: number, hits: BallHit[], plates: Plate[], caps: Capsule
     const du = dx * q.u.x + dy * q.u.y + dz * q.u.z, dv = dx * q.t.x + dy * q.t.y + dz * q.t.z;
     const cu = clamp(du, -q.hu, q.hu), cv = clamp(dv, -q.ht, q.ht);
     const a = v3(q.c.x + q.u.x * cu + q.t.x * cv, q.c.y + q.u.y * cu + q.t.y * cv, q.c.z + q.u.z * cu + q.t.z * cv);
-    const s = hitPoint(b, a, 0.02, q.e, q.mu, q.v, nrm);
+    // The palm is firm. Fingers give: the higher up the hand, the more the ball is slowed and lifted over instead of sent back.
+    const f = q.give ? clamp((cv / q.ht - 0.5) / 0.5, 0, 1) : 0, s = hitPoint(b, a, 0.02, q.e * (1 - f * 0.75), q.mu, q.v, nrm, q.t, f * (q.give ?? 0));
     // edge = how far the bounce direction is from the palm's own facing: 0 is a clean stuff, 1 is a pure rim touch.
     if (s > 0) hits.push({ kind: 'plate', p: a, n: copy(nrm), speed: s, tag: q.tag, edge: 1 - Math.abs(nrm.x * q.n.x + nrm.y * q.n.y + nrm.z * q.n.z) });
   }

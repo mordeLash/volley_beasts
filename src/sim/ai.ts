@@ -9,7 +9,7 @@ export interface Level { react: number; jit: number; iq: number; block: number; 
 const LEVELS: Record<Difficulty, Level> = {
   easy: { react: 0.42, jit: 0.1, iq: 0.18, block: 0.22, pace: 0.8, dump: 0.03 },
   normal: { react: 0.27, jit: 0.064, iq: 0.46, block: 0.46, pace: 0.9, dump: 0.07 },
-  hard: { react: 0.18, jit: 0.032, iq: 0.82, block: 0.85, pace: 1, dump: 0.12 },
+  hard: { react: 0.21, jit: 0.043, iq: 0.7, block: 0.7, pace: 1, dump: 0.12 },
   pro: { react: 0.12, jit: 0.016, iq: 1, block: 1, pace: 1, dump: 0.16 },
 };
 type Shot = 'hit' | 'touch' | 'dive';
@@ -113,7 +113,8 @@ export class AI {
     const hot = Math.hypot(w.ball.v.x, w.ball.v.z) > 8, useSet = used === 1 && !!setQ && setQ.top > c.height + 0.45 && distXZ(setQ.p, p.p) < c.speed * setQ.t + 0.35 && !hot;
     const m = useSet ? setQ! : q, d = distXZ(v3(m.p.x + p.side * 0.3, 0, m.p.z), p.p);
     if (!p.intent) {
-      if (m.t < 0.14 + b.jit * 0.6 && distXZ(m.p, p.p) < 1.25) { if (useSet) i.set = true; else i.touch = true; }
+      // Safe players press early. Better ones more often wait for the perfect moment.
+      if (m.t < (b.r2 < 0.12 + 0.5 * L.iq ? 0.095 : 0.14) + b.jit * 0.6 && distXZ(m.p, p.p) < 1.25) { if (useSet) i.set = true; else i.touch = true; }
       else if (!useSet && q.t < 0.46 && d > c.speed * q.t * 0.85 + 0.6 && d < c.dive + 1.05 + c.speed * q.t * 0.4 && b.r < 0.5 + 0.5 * L.iq) {
         i.dive = true; i.mx = (q.p.x - p.p.x) / d; i.mz = (q.p.z - p.p.z) / d; return;
       } else { this.go(p, i, m.p.x + p.side * 0.3, m.p.z); return; }
@@ -157,7 +158,10 @@ export class AI {
 
   /** Looks at the other side of the net and scores a handful of shots. */
   private choose(p: Player, L: Level, dump: boolean): { b: Shot; x: number; z: number } {
-    const w = this.w, r = w.rng, f = -p.side, foes = w.players.filter((q) => q.team !== p.team), ball = w.ball.p;
+    const w = this.w, r = w.rng, f = -p.side, L0 = w.drill?.id === 'block' ? w.players.find((q) => q.human >= 0) : undefined;
+    // The blocking lesson: always a full swing, straight at the learner.
+    if (L0 && L0.team !== p.team) return { b: 'hit', x: 0.4 * f, z: clamp(w.ball.p.z / 3.6 + r.gauss() * 0.03, -0.9, 0.9) };
+    const foes = w.players.filter((q) => q.team !== p.team), ball = w.ball.p;
     let best = { b: 'hit' as Shot, x: 0.3 * f, z: 0 }, top = -1e9;
     for (const s of [['hit', 0.7, -0.85], ['hit', 0.7, 0.85], ['hit', 0.4, 0], ['hit', -0.5, -0.9], ['hit', -0.5, 0.9], ['touch', 0, -0.7], ['touch', 0, 0.7], ['touch', 0, 0], ['dive', 0.6, -0.8], ['dive', 0.6, 0.8]] as [Shot, number, number][]) {
       const depth = s[0] === 'hit' ? 5.4 + (s[1] > 0 ? s[1] * 2 : s[1] * 2.9) : s[0] === 'touch' ? 2.1 : 4.6 + s[1] * 2.2, tx = f * depth, tz = s[2] * 3.6;

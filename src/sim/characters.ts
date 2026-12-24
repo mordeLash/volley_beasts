@@ -14,14 +14,14 @@ export interface CharDef {
 export const CHARS: Record<CharId, CharDef> = {
   capybara: {
     id: 'capybara', name: 'Capy', title: 'The Unbothered', blurb: 'Nothing rattles Capy. The steadiest passer on the beach.',
-    height: 1.75, reach: 2.17, radius: 0.36, speed: 5.4, accel: 30, jump: 0.98,
-    power: 0.7, control: 0.8, set: 0.72, dig: 0.95, block: 0.68, dive: 2.1,
+    height: 1.75, reach: 2.17, radius: 0.36, speed: 5.75, accel: 33, jump: 1.05,
+    power: 0.8, control: 0.84, set: 0.76, dig: 1, block: 0.72, dive: 2.1,
     special: 'Zen Drop', specialText: 'A full swing that dies just over the net. On defence: a perfect, weightless dig.',
   },
   panda: {
     id: 'panda', name: 'Bao', title: 'The Wall', blurb: 'Slow to start, impossible to stop. Biggest block, hardest hit.',
-    height: 1.95, reach: 2.4, radius: 0.44, speed: 4.75, accel: 23, jump: 0.86,
-    power: 1, control: 0.55, set: 0.5, dig: 0.52, block: 1, dive: 1.6,
+    height: 1.95, reach: 2.32, radius: 0.44, speed: 4.7, accel: 22, jump: 0.84,
+    power: 1, control: 0.54, set: 0.5, dig: 0.5, block: 1, dive: 1.6,
     special: 'Bamboo Cannon', specialText: 'A spike so heavy it blows through blocks and knocks diggers over.',
   },
   penguin: {

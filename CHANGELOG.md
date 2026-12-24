@@ -2,6 +2,17 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.2: Real hands
+_2026-12-24 23:42_
+
+- Blocking hands give at the fingertips: balls can now loop up behind the block and stay in play
+- Rebalanced: the four animals are closer, and Hard is a smaller step up from Normal
+- Better computer players earn more perfect touches
+- The winners take the stage on the results screen
+- Sets and tips are easier to hear, the whistle is softer
+- Smoother crowd
+- The blocking lesson always swings at you
+
 ## v1.1: Line calls
 _2026-12-24 23:31_
 

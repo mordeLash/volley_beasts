@@ -60,5 +60,18 @@
    "skip": 6.4,
    "dur": 4.2
   }
+ ],
+ "v1.2": [
+  {
+   "query": "demo=1&seed=12&venue=sunset",
+   "skip": 3.2,
+   "dur": 4.2
+  },
+  {
+   "query": "demo=1&seed=9&noreplay=1",
+   "skip": 0.2,
+   "dur": 2.6,
+   "js": "(()=>{const c=__cap;while(c.world.phase!=='over')c.skip(1/30);for(let i=0;i<70;i++)c.advance(1/30)})()"
+  }
  ]
 }

@@ -3,7 +3,7 @@ import type { V3 } from '../core/math.ts';
 import { Rng, clamp, damp } from '../core/math.ts';
 import { type P3, blob as fine, ink, merge, place, toon } from './toon.ts';
 
-const blob = (r: P3, at: P3, c: string, rot: P3 = [0, 0, 0], seg = 11): THREE.BufferGeometry => fine(r, at, c, rot, Math.max(5, seg - 2));
+const blob = (r: P3, at: P3, c: string, rot: P3 = [0, 0, 0], seg = 11): THREE.BufferGeometry => fine(r, at, c, rot, Math.max(...r) > 0.15 ? 16 : Math.max(5, seg - 2));
 
 const K = '#241c1a';
 const eyes = (x: number, y: number, z: number, r: number): THREE.BufferGeometry[] => [-1, 1].flatMap((s) => [blob([r, r * 1.25, r], [x * s, y, z], K, [0, 0, 0], 8), blob([r * 0.4, r * 0.4, r * 0.4], [x * s + r * 0.3, y + r * 0.5, z + r * 0.75], '#ffffff', [0, 0, 0], 6)]);

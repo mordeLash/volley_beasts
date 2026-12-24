@@ -69,14 +69,14 @@ export class Player {
 
   /** The two palms and forearms of a block, as real colliders. */
   blockShape(): { plates: Plate[]; caps: Capsule[] } {
-    const s = this.side, k = 0.75 + this.c.block * 0.4, plates: Plate[] = [], caps: Capsule[] = [];
-    const y = this.p.y + this.c.reach - 0.02, tilt = 0.3 + this.push * 0.18, nx = -s * Math.cos(tilt), ny = -Math.sin(tilt);
+    const s = this.side, k = 0.79 + this.c.block * 0.3, plates: Plate[] = [], caps: Capsule[] = [];
+    const y = this.p.y + this.c.reach - 0.02, tilt = 0.4 + this.push * 0.2, nx = -s * Math.cos(tilt), ny = -Math.sin(tilt);
     // Hands reach over the tape only once they are above it.
     const over = clamp((y - 0.15 - COURT.netH) / 0.2, 0, 1), x = s * (0.24 - over * (0.2 + this.push * 0.16));
     const v = v3(this.v.x - s * (1.1 + this.push * 1.3) * over, this.v.y * 0.4, this.v.z);
     for (const h of [-1, 1]) {
       const z = this.p.z + this.lean * 0.34 + h * 0.215 * k, c = v3(x, y, z);
-      plates.push({ c, n: v3(nx, ny, 0), u: v3(0, 0, 1), t: v3(-ny * Math.sign(nx), Math.abs(nx), 0), hu: 0.15 * k, ht: 0.16 * k, v, e: 0.42, mu: 0.35, tag: this.id });
+      plates.push({ c, n: v3(nx, ny, 0), u: v3(0, 0, 1), t: v3(-ny * Math.sign(nx), Math.abs(nx), 0), hu: 0.15 * k, ht: 0.16 * k, v, e: 0.42, mu: 0.35, tag: this.id, give: 1.15 });
       caps.push({ a: v3(this.p.x, this.p.y + this.c.height * 0.72, this.p.z + h * this.c.radius * 0.8), b: v3(x + s * 0.05, y - 0.2, z), r: 0.07, v, e: 0.35, mu: 0.4, tag: this.id });
     }
     return { plates, caps };

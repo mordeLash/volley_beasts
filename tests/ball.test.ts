@@ -4,6 +4,8 @@ import { v3, len, type V3 } from '../src/core/math.ts';
 import { COURT, BALL, DT } from '../src/sim/constants.ts';
 import { makeBall, stepBall, type BallHit, type Plate } from '../src/sim/ball.ts';
 import { solveArc, solveDrive, fly, predict } from '../src/sim/ballistics.ts';
+import { Player } from '../src/sim/player.ts';
+import { CHARS } from '../src/sim/characters.ts';
 
 function run(p: V3, v: V3, w = v3(), plates: Plate[] = [], maxT = 4) {
   const b = makeBall(); b.p = { ...p }; b.v = { ...v }; b.w = { ...w }; b.side = Math.sign(p.x);
@@ -72,4 +74,11 @@ test('prediction matches the real flight', () => {
 test('a wooden floor bounces the ball, sand kills it', () => {
   const top = (floor: number): number => { const b = makeBall(); b.p = v3(3, 3, 0); b.v = v3(); b.side = 1; b.floor = floor; let hit = false, hi = 0; for (let i = 0; i < 360; i++) { const h: BallHit[] = []; stepBall(b, 1 / 120, h); if (h.length) { if (hit) break; hit = true; } if (hit) hi = Math.max(hi, b.p.y); } return hi; };
   assert.ok(top(0.72) > 1.1, 'wood'); assert.ok(top(0.35) < 0.6, 'sand');
+});
+
+test('block: the palm sends the ball back down, bending fingertips loop it up behind the block', () => {
+  const p = new Player(2, 1, 0, CHARS.panda); p.state = 'air'; p.p = v3(0.6, 0.75, 0); p.push = 0; p.lean = 0;
+  const { plates } = p.blockShape(), q = plates[0], shot = (up: number): { v: V3; hit: boolean } => { const b = makeBall(); b.p = v3(q.c.x - 0.5, q.c.y + up + 0.1, q.c.z); b.v = v3(18, -4, 0); let hit = false; for (let i = 0; i < 24 && !hit; i++) { const h: BallHit[] = []; stepBall(b, 1 / 240, h, plates); hit = h.some((x) => x.kind === 'plate'); } return { v: b.v, hit }; };
+  const palm = shot(0), tip = shot(q.ht * 0.95); assert.ok(palm.hit && tip.hit); assert.ok(palm.v.x < -3 && palm.v.y < 0, 'palm ' + JSON.stringify(palm.v));
+  assert.ok(tip.v.y > 3 && tip.v.x > 0 && tip.v.x < 14, 'fingertips ' + JSON.stringify(tip.v));
 });
