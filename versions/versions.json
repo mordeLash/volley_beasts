@@ -176,5 +176,16 @@
    "A rolling ball no longer leaves a stack of dents",
    "New checks: real-time play with real keys, and 16 matches in one sitting"
   ]
+ },
+ {
+  "v": "v1.5",
+  "title": "The Wild Cup",
+  "at": "2026-12-25 00:15",
+  "loc": 3596,
+  "notes": [
+   "A second cup for tour champions: beach ball, coconut, storm and the Old Guard",
+   "New Captain outfit for winning it",
+   "Each animal has its own habits when the computer plays it: the panda swings, the platypus tips, the capybara rolls, the penguin finds the angles"
+  ]
  }
 ]

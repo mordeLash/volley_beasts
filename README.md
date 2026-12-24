@@ -32,6 +32,9 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
+### Two cups
+The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions.
+
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.
 
@@ -49,6 +52,8 @@ Press once to toss, again as the ball meets your hand. Jump serve (fast topspin)
 | **Plato** the platypus | Setting and spin | Banana Curve: a spike that bends around the block |
 | **Pip** the penguin | Speed and diving | Torpedo Slide: a belly slide across half the court |
 | **Bao** the panda | Power and blocking | Bamboo Cannon: blows through blocks and knocks diggers over |
+
+Played by the computer, each one has habits you can learn: the panda nearly always swings, the platypus loves a tip, the capybara rolls it deep and the penguin goes for sharp angles.
 
 ## Working on it
 

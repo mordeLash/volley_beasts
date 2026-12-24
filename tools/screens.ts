@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 const out = process.argv[2], SIZES = [[1366, 768], [1280, 600], [1920, 1080], [1024, 768], [800, 600], [2560, 1080]];
 const SCREENS: Record<string, string> = {
-  title: '', results: "__cap.world.winner=1;__cap.world.setScores=[[25,23]];__cap.finish()", menu: "nav('ok')", select: "nav('ok');nav('ok')", setup: "nav('ok');nav('ok');nav('ok');nav('ok')", tour: '__cap.board(1)', controls: "nav('ok');nav('down');nav('down');nav('down');nav('ok')", buttons: "nav('ok');nav('down');nav('down');nav('down');nav('ok');nav('ok')", options: "nav('ok');nav('up');nav('ok')", match: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok')", pause: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok');nav('start')", lesson: "nav('ok');nav('down');nav('down');nav('ok')",
+  title: '', results: "__cap.world.winner=1;__cap.world.setScores=[[25,23]];__cap.finish()", menu: "nav('ok')", select: "nav('ok');nav('ok')", setup: "nav('ok');nav('ok');nav('ok');nav('ok')", tour: '__cap.board(1)', wild: '__cap.board(3, true)', controls: "nav('ok');nav('down');nav('down');nav('down');nav('ok')", buttons: "nav('ok');nav('down');nav('down');nav('down');nav('ok');nav('ok')", options: "nav('ok');nav('up');nav('ok')", match: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok')", pause: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok');nav('start')", lesson: "nav('ok');nav('down');nav('down');nav('ok')",
 };
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await br.newPage(), errs: string[] = []; let bad = 0; pg.on('pageerror', (e) => errs.push('' + e));
 for (const [name, js] of Object.entries(SCREENS)) {

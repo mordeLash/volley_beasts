@@ -2,7 +2,7 @@
 // Clips are cached in .cache/timelapse, so only new versions are recorded. Usage: node tools/timelapse.ts [only=v0.3]
 import { chromium, type Page } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
 interface Scene { query: string; skip: number; dur: number; js?: string; speed?: number }
 interface Ver { v: string; title: string; at: string; loc: number; notes: string[] }
@@ -15,6 +15,8 @@ try { Object.assign(SCENES, JSON.parse(readFileSync('tools/timelapse-scenes.json
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const color = (l: string): string => esc(l).replace(/(\/\/.*$|\/\*.*?\*\/)|('(?:[^'\\]|\\.)*'|`[^`]*`)|\b(const|let|function|return|if|else|for|while|class|export|import|from|new|this|private|interface|type|switch|case|break|of|in|void|number|string|boolean)\b|\b(\d+(?:\.\d+)?)\b/g, (m, c, s, k, n) => (c ? `<i style="color:#7f93b8">${m}</i>` : s ? `<i style="color:#ffd58a">${m}</i>` : k ? `<i style="color:#7fd6ff">${m}</i>` : n ? `<i style="color:#ff9fb0">${m}</i>` : m));
 
+// Versions with an empty scene list, such as small fixes, are left out of the film.
+list.splice(0, list.length, ...list.filter((r) => !SCENES[r.v] || SCENES[r.v].length));
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 class Clip {
   ff; n = 0; fx: { t: number; k: string; p: number }[] = []; private file: string;
@@ -62,7 +64,7 @@ if (!only) {
   const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1'); await pg.waitForFunction('window.__cap');
   const b64: string = await pg.evaluate(async ([secs, f]) => { const a = new (window as any).__cap.Audio(), b: AudioBuffer = await a.film(secs, f), n = b.length, o = new Int16Array(n * 2), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32000; o[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32000; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, [t, fx] as const);
   writeFileSync(`${C}/sound.raw`, Buffer.from(b64, 'base64'));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', 'timelapse/beach-beasts-timelapse.mp4']);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${C}/film.mp4`]); copyFileSync(`${C}/film.mp4`, 'timelapse/beach-beasts-timelapse.mp4');
   console.log('film:', t.toFixed(1), 's');
 }
 await br.close();

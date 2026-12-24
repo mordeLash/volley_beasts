@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { BALL, BALLS } from '../src/sim/constants.ts';
+import { AIR } from '../src/sim/ball.ts';
 import { fly } from '../src/sim/ballistics.ts';
 import { v3 } from '../src/core/math.ts';
 import { World, type GameEvent } from '../src/sim/world.ts'; import { noInput, type PInput } from '../src/sim/player.ts'; import { DRILL_ORDER } from '../src/sim/drills.ts'; import { COURT } from '../src/sim/constants.ts';
@@ -40,9 +41,9 @@ test('every drill can be completed', () => {
 });
 
 test('every tour round can be played to the end, with rival names and the right floor', async () => {
-  const { TOUR } = await import('../src/tour.ts');
-  for (const [i, r] of TOUR.entries()) {
-    const w = new World({ chars: [['capybara', 'platypus'], r.chars], names: ['', '', ...r.names], styles: [0, 0, ...r.styles], difficulty: r.diff, points: 5, seed: 40 + i, indoor: r.venue === 'gym' });
+  const { TOUR, WILD } = await import('../src/tour.ts');
+  for (const [i, r] of [...TOUR, ...WILD].entries()) {
+    const w = new World({ chars: [['capybara', 'platypus'], r.chars], names: ['', '', ...r.names], styles: [0, 0, ...r.styles], difficulty: r.diff, points: 5, seed: 40 + i, indoor: r.venue === 'gym', wind: r.wind, ball: r.ball });
     assert.equal(w.players[2].c.name, r.names[0]); assert.equal(w.players[0].c.name, 'Capy'); let fives = 0; while (w.phase !== 'over' && w.time < 900) { w.step(); fives += w.events.filter((e) => e.t === 'five').length; w.events.length = 0; }
     assert.equal(w.phase, 'over'); assert.ok(fives > 0, 'winners celebrate together');
   }
@@ -57,7 +58,7 @@ test('party balls: every ball can be played to the end, and the next match gets 
   const speed: Record<string, number> = {};
   for (const ball of ['beach', 'coconut', 'match'] as const) {
     const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], difficulty: 'normal', points: 5, seed: 11, ball, wind: 4 }); while (w.phase !== 'over' && w.time < 600) { w.step(); w.events.length = 0; }
-    assert.equal(w.phase, 'over', ball); assert.equal(BALL.r, BALLS[ball].r); const l = fly(v3(0, 2, 0), v3(15, 4, 0), v3()); speed[ball] = l.x;
+    assert.equal(w.phase, 'over', ball); assert.equal(BALL.r, BALLS[ball].r); AIR.x = AIR.z = 0; const l = fly(v3(0, 2, 0), v3(15, 4, 0), v3()); speed[ball] = l.x;
   }
   assert.ok(speed.beach < speed.match - 1 && speed.coconut > speed.match + 0.5, JSON.stringify(speed));
 });

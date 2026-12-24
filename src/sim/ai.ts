@@ -2,9 +2,15 @@ import { type V3, v3, clamp, lerp, distXZ } from '../core/math.ts';
 import { COURT } from './constants.ts';
 import { CROUCH, tUp, spikeY, noInput, type Player, type PInput, type ServeKind } from './player.ts';
 import type { World } from './world.ts';
+import type { CharId } from './characters.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'pro';
 /** The AI presses the same buttons a person does; levels only change how well it sees, times and chooses. */
+/** Shot habits: how much each animal likes a full swing, a tip, a roll shot and a sharp angle, and how often it dumps. */
+const TASTE: Record<CharId, { hit: number; touch: number; dive: number; sharp: number; dump: number }> = {
+  panda: { hit: 0.9, touch: -0.7, dive: -0.5, sharp: -0.3, dump: 0.4 }, platypus: { hit: -0.3, touch: 0.9, dive: 0, sharp: 0.3, dump: 1.9 },
+  capybara: { hit: 0, touch: 0, dive: 1.1, sharp: -0.2, dump: 0.8 }, penguin: { hit: 0.1, touch: 0.1, dive: -0.2, sharp: 1, dump: 1 },
+};
 export interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
 const LEVELS: Record<Difficulty, Level> = {
   easy: { react: 0.42, jit: 0.1, iq: 0.18, block: 0.22, pace: 0.8, dump: 0.03 },
@@ -46,7 +52,7 @@ export class AI {
     if (w.phase !== 'rally') return i;
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
-      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = false;
+      b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump * TASTE[p.c.id].dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = false;
     }
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
@@ -174,7 +180,7 @@ export class AI {
           if (Math.abs(z - q.p.z) < 0.62) v -= s[0] === 'hit' ? 2.6 * q.c.block + (q.p.y > 0.1 ? 1.2 : 0) : 0.2;
         }
       }
-      v += open * (s[0] === 'hit' ? 1 : s[0] === 'touch' ? 0.72 : 0.7) + (s[0] === 'hit' ? 1.5 + p.c.power : p.c.control * 0.7);
+      v += open * (s[0] === 'hit' ? 1 : s[0] === 'touch' ? 0.72 : 0.7) + (s[0] === 'hit' ? 1.5 + p.c.power : p.c.control * 0.7) + TASTE[p.c.id][s[0] as 'hit' | 'touch' | 'dive'] + (s[0] === 'hit' && s[1] < 0 ? TASTE[p.c.id].sharp : 0);
       if (dump && s[0] === 'touch') v += 2.5;
       v = v * L.iq + r.gauss() * (2.3 - 1.5 * L.iq);
       if (v > top) { top = v; best = { b: s[0], x: s[1] * f, z: s[2] }; }

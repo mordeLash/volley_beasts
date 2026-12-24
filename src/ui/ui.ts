@@ -85,9 +85,9 @@ export class UI {
   }
 
   /** The tour map: four stops on a string, the next one lit. */
-  tour(T: Round[], at: number, items: MenuItem[]): void {
+  tour(name: string, T: Round[], at: number, items: MenuItem[]): void {
     const r = T[at], dots = T.map((t, i) => `<div class="stop ${i < at ? 'done' : i === at ? 'now' : ''}"><i>${i < at ? '★' : i + 1}</i><b>${t.place}</b><small>${t.round}</small></div>`).join('<u></u>');
-    this.menu('dim lite', `<div class="h big" style="font-size:3.6em">Beach Tour</div><div class="stops">${dots}</div><div class="panel vs"><small>${r.round} &nbsp;·&nbsp; first to ${r.points}${r.wind ? ' &nbsp;·&nbsp; breeze' : ''}</small><div class="big">${r.team}</div><p><b>${r.names[0]}</b> the ${CHARS[r.chars[0]].id} &nbsp;and&nbsp; <b>${r.names[1]}</b> the ${CHARS[r.chars[1]].id}</p><p><em>“${r.line}”</em></p></div>`, items);
+    this.menu('dim lite', `<div class="h big" style="font-size:3.6em">${name}</div><div class="stops">${dots}</div><div class="panel vs"><small>${r.round} &nbsp;·&nbsp; first to ${r.points}${r.wind ? ` &nbsp;·&nbsp; ${r.wind > 5 ? 'strong wind' : 'breeze'}` : ''}${r.ball ? ` &nbsp;·&nbsp; ${r.ball === 'beach' ? 'beach ball' : 'coconut'}` : ''}</small><div class="big">${r.team}</div><p><b>${r.names[0]}</b> the ${CHARS[r.chars[0]].id} &nbsp;and&nbsp; <b>${r.names[1]}</b> the ${CHARS[r.chars[1]].id}</p><p><em>“${r.line}”</em></p></div>`, items);
   }
 
   /** Who is playing whom, shown while they walk on. */

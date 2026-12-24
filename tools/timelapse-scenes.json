@@ -93,5 +93,19 @@
    "skip": 3.2,
    "dur": 3.4
   }
+ ],
+ "v1.5": [
+  {
+   "query": "seed=5",
+   "skip": 0.4,
+   "dur": 2,
+   "js": "__cap.board(3, true)"
+  },
+  {
+   "query": "seed=5",
+   "skip": 0.3,
+   "dur": 3.4,
+   "js": "(()=>{const c=__cap;c.board(3,true);c.ui.items[0].act()})()"
+  }
  ]
 }

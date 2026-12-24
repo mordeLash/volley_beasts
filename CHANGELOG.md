@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.5: The Wild Cup
+_2026-12-25 00:15_
+
+- A second cup for tour champions: beach ball, coconut, storm and the Old Guard
+- New Captain outfit for winning it
+- Each animal has its own habits when the computer plays it: the panda swings, the platypus tips, the capybara rolls, the penguin finds the angles
+
 ## v1.4: Party balls
 _2026-12-25 00:05_
 
