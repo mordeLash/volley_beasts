@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.5.1: Monkey tested
+_2026-12-25 00:21_
+
+- Fixed: after a mistimed jump serve the server could sink into the sand for the rest of the rally
+- New monkey test: random button mashing through hundreds of matches, every menu, both cups and all four courts
+
 ## v1.5: The Wild Cup
 _2026-12-25 00:15_
 

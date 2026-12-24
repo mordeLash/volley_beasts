@@ -107,5 +107,6 @@
    "dur": 3.4,
    "js": "(()=>{const c=__cap;c.board(3,true);c.ui.items[0].act()})()"
   }
- ]
+ ],
+ "v1.5.1": []
 }

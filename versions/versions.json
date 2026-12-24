@@ -187,5 +187,15 @@
    "New Captain outfit for winning it",
    "Each animal has its own habits when the computer plays it: the panda swings, the platypus tips, the capybara rolls, the penguin finds the angles"
   ]
+ },
+ {
+  "v": "v1.5.1",
+  "title": "Monkey tested",
+  "at": "2026-12-25 00:21",
+  "loc": 3647,
+  "notes": [
+   "Fixed: after a mistimed jump serve the server could sink into the sand for the rest of the rally",
+   "New monkey test: random button mashing through hundreds of matches, every menu, both cups and all four courts"
+  ]
  }
 ]

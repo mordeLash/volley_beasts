@@ -232,7 +232,9 @@ export class World {
       case 'getup': p.v.x *= 1 - 10 * dt; p.v.z *= 1 - 10 * dt; if (p.st > 0.3) p.go('ground'); break;
       case 'stun': p.v.x *= 1 - 5 * dt; p.v.z *= 1 - 5 * dt; if (p.st > 0.75) p.go('ground'); break;
     }
-    p.p.x += p.v.x * dt; p.p.y += p.v.y * dt; p.p.z += p.v.z * dt;
+    // Only a jump may carry vertical speed. Anyone knocked out of one still falls to the sand, and nobody goes through it.
+    if (p.state !== 'air') p.v.y = p.p.y > 0 && p.state !== 'dive' ? p.v.y - PG * dt : 0;
+    p.p.x += p.v.x * dt; p.p.y = Math.max(0, p.p.y + p.v.y * dt); p.p.z += p.v.z * dt;
     // Stay on your own side and inside the arena.
     const nx = p.side * p.p.x; if (nx < 0.34) { p.p.x = p.side * 0.34; if (p.v.x * p.side < 0) p.v.x = 0; }
     if (nx > 12) p.p.x = p.side * 12;
@@ -423,7 +425,7 @@ export class World {
     } else if (b.p.y < (sv.kind === 'under' ? 0.5 : c.height * 0.62) && b.v.y < 0 && err > 0) {
       // Nobody swung: catch it and try again, once.
       if (++p.serveTries > 1) { p.serve = null; p.go('ground'); this.phase = 'rally'; this.lastTeam = p.team; return this.award(p.team === 0 ? 1 : 0, 'fault', p.id, copy(b.p), false); }
-      p.serve = null; p.p.y = 0; b.live = false; this.holder = p.id; this.pt = 0; p.go('serve');
+      p.serve = null; p.p.y = 0; p.v = v3(); b.live = false; this.holder = p.id; this.pt = 0; p.go('serve');
     }
   }
   private toss(p: Player, kind: ServeKind): void {
