@@ -1,6 +1,6 @@
 import { type V3, v3, copy, clamp, lerp, damp, Rng, distXZ } from '../core/math.ts';
 import { COURT, BALL, DT } from './constants.ts';
-import { makeBall, stepBall, type Ball, type BallHit, type Plate, type Capsule } from './ball.ts';
+import { AIR, makeBall, stepBall, type Ball, type BallHit, type Plate, type Capsule } from './ball.ts';
 import { solveArc, solveDrive, fly, predict, spin, type PathPoint } from './ballistics.ts';
 import { CHARS, type CharId } from './characters.ts';
 import { Player, PG, CROUCH, jumpV, tUp, spikeY, noInput, type PInput, type Intent, type ServeKind } from './player.ts';
@@ -30,6 +30,7 @@ export interface MatchConfig {
   follow?: boolean;                  // a lone human always controls whoever plays the ball
   drill?: DrillId;                   // training mode: no score
   names?: string[]; styles?: number[]; // rivals can have their own names and outfits, per player id
+  wind?: number;                     // top wind speed, m/s
   indoor?: boolean;                  // wooden floor: the ball bounces
 }
 /** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
@@ -73,7 +74,11 @@ export class World {
   home(p: Player): V3 { if (this.drill) return this.drill.home(p, this.me()); return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
   emit(e: GameEvent): void { this.events.push(e); }
 
+  /** This rally's wind. It wanders from point to point, so nobody is stuck with the bad side. */
+  wind = { x: 0, z: 0 }; private windA = 0;
+  private blow(): void { const W = this.cfg.wind ?? 0; if (!W || this.cfg.indoor || this.drill) return; const r = this.rng; this.windA = this.windA ? this.windA + r.gauss() * 0.9 : r.range(0.1, 6.28); const s = W * r.range(0.45, 1); this.wind = { x: Math.cos(this.windA) * s, z: Math.sin(this.windA) * s }; }
   beginServe(): void {
+    this.blow();
     this.phase = 'ready'; this.pt = 0; this.touches = 0; this.lastTeam = -1; this.lastPlayer = -1; this.lastKind = 'none';
     this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false; this.chain = 0; this.fived = false;
     const s = this.server(); this.holder = s.id; s.serveTries = 0; this.drillHit = false;
@@ -85,6 +90,7 @@ export class World {
 
   /** Advances one fixed step. inputs is indexed by control slot (one per human). */
   step(inputs: PInput[] = []): void {
+    AIR.x = this.wind.x; AIR.z = this.wind.z;
     const dt = DT; this.time += dt; this.pt += dt;
     this.ballPrev = copy(this.ball.p);
     const seen = this.events.length;

@@ -73,5 +73,12 @@
    "dur": 2.6,
    "js": "(()=>{const c=__cap;while(c.world.phase!=='over')c.skip(1/30);for(let i=0;i<70;i++)c.advance(1/30)})()"
   }
+ ],
+ "v1.3": [
+  {
+   "query": "demo=1&seed=7&wind=7.5&venue=sunset",
+   "skip": 3.2,
+   "dur": 5
+  }
  ]
 }

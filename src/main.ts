@@ -16,7 +16,7 @@ import { STYLES } from './render/animals.ts';
 import { TOUR } from './tour.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, styles: [0, 0, 0, 0], tour: 0, wins: 0, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, styles: [0, 0, 0, 0], tour: 0, wins: 0, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
@@ -35,7 +35,7 @@ let tour = false;
 type Mode = 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
 let mode: Mode = 'title', world: World, seats: Seat[] = [], partner: number | null = null, devs: Device[] = [], cfg: MatchConfig, acc = 0, slow = 1, stop = 0, slowFor = 0, overAt = 0;
 const seedNow = (): number => (Math.random() * 1e9) | 0;
-const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed }); };
+const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0) }); };
 world = demo(+(q.get('seed') ?? seedNow()));
 
 // ---------------------------------------------------------------- screens
@@ -100,16 +100,16 @@ function board(): void {
 }
 function setup(): void {
   mode = 'menu'; view.mode = 'title'; venue(opt.court); const D: Difficulty[] = ['easy', 'normal', 'hard', 'pro'], P = [5, 7, 11, 15, 21], cyc = <T>(a: T[], v: T, d: number): T => a[(a.indexOf(v) + d + a.length) % a.length];
-  ui.menu('dim', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, { label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d) => { opt.diff = cyc(D, opt.diff, d); save(); } }, { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }, { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
+  ui.menu('dim', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, { label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d) => { opt.diff = cyc(D, opt.diff, d); save(); } }, { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'Wind', value: () => (opt.court === 'gym' ? 'None indoors' : ['Calm', 'Breeze', 'Strong'][opt.wind]), change: (d) => { if (opt.court !== 'gym') { opt.wind = cyc([0, 1, 2], opt.wind, d); save(); } } }, { label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }, { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
 }
 function begin(): void {
   const chars: number[] = [-1, -1, -1, -1], humans = [-1, -1, -1, -1]; devs = seats.map((s) => s.dev);
   seats.forEach((s, k) => { let i = s.team * 2; if (chars[i] >= 0) i++; chars[i] = s.pick; humans[i] = k; });
   if (partner !== null) { const i = seats[0].team * 2; chars[chars[i] < 0 ? i : i + 1] = partner; }
   const st = (i: number): number => opt.styles[i], T = tour ? TOUR[Math.min(opt.tour, TOUR.length - 1)] : null, own = (humans.some((h, i) => h >= 0 && i < 2)), base = { assist: opt.assist, follow: opt.follow, humans };
-  if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym' }; startMatch(); return; }
+  if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym', wind: T.wind }; startMatch(); return; }
   const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
-  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym' }; startMatch();
+  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', wind: [0, 4, 7.5][opt.wind] }; startMatch();
 }
 function startMatch(): void { replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; const T = tour ? TOUR[Math.min(opt.tour, TOUR.length - 1)] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
 let lesson = 0, lessonT = 0;
@@ -119,9 +119,12 @@ function training(n = 0): void {
 }
 function nextLesson(): void { if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1); else { ui.announce('You are ready!', 'Go and win a match', 'gold'); audio.play('cheer'); mainMenu(0); } }
 function pause(): void {
-  mode = 'pause'; audio.play('back'); ui.menu('dim', '<div class="h big">Paused</div>', [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
+  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
 }
-function resume(): void { mode = 'match'; ui.clear(); held = true; audio.play('ok'); }
+function resume(): void {
+  // A spare or re-plugged controller takes over the seat that lost its own.
+  for (const k of lost()) { const g = input.pads().find((p) => !devs.some((d) => d.kind === 'pad' && d.index === p.index)); if (g) devs[k] = { kind: 'pad', index: g.index }; }
+  lostN = lost().length; mode = 'match'; ui.clear(); held = true; audio.play('ok'); }
 
 // ---------------------------------------------------------------- game events: sound, rumble, slow motion
 const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSpecial = false;
@@ -182,13 +185,17 @@ function advance(dt: number, draw = true): void {
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);
 }
 function handleNav(): void {
+  checkPads();
   for (const { nav, dev } of input.takeNav()) {
     audio.unlock(); if (mode === 'title') { audio.play('ok'); mainMenu(); } else if (mode === 'select') navSelect(nav, dev); else if (mode === 'match') { if (nav === 'start') pause(); } else if (mode === 'pause' && nav === 'start') resume();
     else if (!ui.nav(nav) && nav === 'back') ui.back();
   }
 }
 addEventListener('pointerdown', (e) => { audio.unlock(); if (mode === 'title') mainMenu(); else if (mode === 'select') { const i = ui.cardAt(e); if (i >= 0) { const s = seats[0]; if (partner !== null) { if (!taken(i)) { partner = i; navSelect('ok', s.dev); } } else if (!taken(i, s)) { s.pick = i; s.locked = false; navSelect('ok', s.dev); } } } });
-input.onPads = () => { if (mode === 'match' && devs.some((d) => d.kind === 'pad' && !input.pads().some((g) => g.index === d.index))) pause(); };
+/** Seats whose controller has gone. Checked every frame, because some wireless pads vanish without telling the browser. */
+function lost(): number[] { const on = input.pads().map((g) => g.index); return devs.flatMap((d, k) => (d.kind === 'pad' && !on.includes(d.index) ? [k] : [])); }
+let lostN = 0; const checkPads = (): void => { const n = mode === 'match' ? lost().length : 0; if (mode !== 'match') return; if (n > lostN) pause(); lostN = n; };
+input.onPads = checkPads;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); });
 
 if (q.has('venue')) view.setVenue(q.get('venue') as 'beach'); if (q.has('styles')) world.cfg.styles = q.get('styles')!.split(',').map(Number);

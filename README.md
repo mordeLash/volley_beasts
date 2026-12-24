@@ -18,7 +18,7 @@
 | Special (hold) | LT | L2 | U or E | Num 4 |
 | Pause | Menu | Options | Esc | Esc |
 
-The right stick also aims. Buttons can be changed under Controls. New here? Start with **Training**: seven short lessons.
+The right stick also aims. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: seven short lessons.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch.
@@ -31,6 +31,9 @@ The right stick also aims. Buttons can be changed under Controls. New here? Star
 - **Spike**, **tip** over the hands, or **roll** a looping shot behind the block.
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
+
+### Wind
+Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.
 
 ### Serving
 Press once to toss, again as the ball meets your hand. Jump serve (fast topspin), jump float and standing float (they wobble), or an underhand sky ball.

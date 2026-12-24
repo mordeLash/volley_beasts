@@ -134,5 +134,19 @@
    "Smoother crowd",
    "The blocking lesson always swings at you"
   ]
+ },
+ {
+  "v": "v1.3",
+  "title": "Wind",
+  "at": "2026-12-24 23:46",
+  "loc": 3442,
+  "notes": [
+   "Wind: calm, breeze or strong, with a pennant and a wind gauge",
+   "high balls drift, hard spikes cut through",
+   "Tour semi-final is played in a breeze",
+   "Four controllers tested together",
+   "A controller that drops out pauses the match, and any spare one can take over",
+   "Tidier player tags on the select screen"
+  ]
  }
 ]

@@ -28,12 +28,15 @@ export interface Capsule { a: V3; b: V3; r: number; v: V3; e: number; mu: number
 
 export const makeBall = (): Ball => ({ p: v3(0, 3, 0), v: v3(), w: v3(), float: 0, phase: 0, age: 0, side: -1, live: true, floor: 0.35 });
 
+/** Moving air. `k` is the share of it being counted: players aim with only part of the wind in mind, so floaty balls drift. */
+export const AIR = { x: 0, z: 0, k: 1 };
+export const READ = 0.55;
 /** Free flight only. The shot solver and the real ball share this, so aimed shots land where they were aimed. */
 export function flight(p: V3, v: V3, w: V3, dt: number): void {
-  const s = Math.hypot(v.x, v.y, v.z), d = BALL.drag * s, m = BALL.magnus;
-  const ax = -d * v.x + m * (w.y * v.z - w.z * v.y);
+  const rx = v.x - AIR.x * AIR.k, rz = v.z - AIR.z * AIR.k, s = Math.hypot(rx, v.y, rz), d = BALL.drag * s, m = BALL.magnus;
+  const ax = -d * rx + m * (w.y * v.z - w.z * v.y);
   const ay = -d * v.y + m * (w.z * v.x - w.x * v.z) - G;
-  const az = -d * v.z + m * (w.x * v.y - w.y * v.x);
+  const az = -d * rz + m * (w.x * v.y - w.y * v.x);
   p.x += v.x * dt + 0.5 * ax * dt * dt; p.y += v.y * dt + 0.5 * ay * dt * dt; p.z += v.z * dt + 0.5 * az * dt * dt;
   v.x += ax * dt; v.y += ay * dt; v.z += az * dt;
   const k = 1 - BALL.spinDecay * dt;

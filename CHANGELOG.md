@@ -2,6 +2,16 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.3: Wind
+_2026-12-24 23:46_
+
+- Wind: calm, breeze or strong, with a pennant and a wind gauge
+- high balls drift, hard spikes cut through
+- Tour semi-final is played in a breeze
+- Four controllers tested together
+- A controller that drops out pauses the match, and any spare one can take over
+- Tidier player tags on the select screen
+
 ## v1.2: Real hands
 _2026-12-24 23:42_
 

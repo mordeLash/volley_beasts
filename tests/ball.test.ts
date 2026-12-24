@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { v3, len, type V3 } from '../src/core/math.ts';
 import { COURT, BALL, DT } from '../src/sim/constants.ts';
-import { makeBall, stepBall, type BallHit, type Plate } from '../src/sim/ball.ts';
+import { AIR, makeBall, stepBall, type BallHit, type Plate } from '../src/sim/ball.ts';
 import { solveArc, solveDrive, fly, predict } from '../src/sim/ballistics.ts';
 import { Player } from '../src/sim/player.ts';
 import { CHARS } from '../src/sim/characters.ts';
@@ -81,4 +81,10 @@ test('block: the palm sends the ball back down, bending fingertips loop it up be
   const { plates } = p.blockShape(), q = plates[0], shot = (up: number): { v: V3; hit: boolean } => { const b = makeBall(); b.p = v3(q.c.x - 0.5, q.c.y + up + 0.1, q.c.z); b.v = v3(18, -4, 0); let hit = false; for (let i = 0; i < 24 && !hit; i++) { const h: BallHit[] = []; stepBall(b, 1 / 240, h, plates); hit = h.some((x) => x.kind === 'plate'); } return { v: b.v, hit }; };
   const palm = shot(0), tip = shot(q.ht * 0.95); assert.ok(palm.hit && tip.hit); assert.ok(palm.v.x < -3 && palm.v.y < 0, 'palm ' + JSON.stringify(palm.v));
   assert.ok(tip.v.y > 3 && tip.v.x > 0 && tip.v.x < 14, 'fingertips ' + JSON.stringify(tip.v));
+});
+
+test('wind: a high set drifts far more than a hard spike, and calm air changes nothing', () => {
+  const drift = (z: number, shot: () => { p: V3; v: V3; w: V3 }): number => { AIR.z = z; const s = shot(), l = fly(s.p, s.v, s.w); AIR.z = 0; return l.z; };
+  const set = (): { p: V3; v: V3; w: V3 } => { const p = v3(-5, 1.2, 0); return { p, v: solveArc(p, v3(-1.2, 0.15, 0), 6.5), w: v3() }; }, spike = (): { p: V3; v: V3; w: V3 } => { const p = v3(-1, 3.1, 0), d = solveDrive(p, v3(6, 0.15, 0), 19, 28, 0, 2.6); return { p, v: d.v, w: d.w }; };
+  assert.ok(Math.abs(drift(0, set)) < 0.05); const a = drift(7, set), b = drift(7, spike); assert.ok(a > 0.35 && a < 2, 'set ' + a); assert.ok(b > 0 && b < a * 0.6, 'spike ' + b); assert.equal(AIR.k, 1);
 });

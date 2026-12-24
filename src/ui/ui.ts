@@ -34,6 +34,7 @@ export class UI {
 
   // ---- generic menus, usable with a controller, keyboard or mouse
   menu(cls: string, head: string, items: MenuItem[], foot = '', sel = 0): void {
+    this.root.querySelector('.vsc')?.remove();
     const s = this.show(cls, `${head}<div class="menu${items.length > 7 ? ' long' : ''}"></div>${foot ? `<div class="foot">${foot}</div>` : ''}`), m = s.querySelector('.menu')!; this.items = items; this.sel = sel;
     items.forEach((it, i) => { const b = document.createElement('button'); b.className = 'it'; b.onmouseenter = () => { if (this.sel !== i) { this.sel = i; this.onMove(); this.paint(); } }; b.onclick = (e) => { if (it.change) it.change(e.offsetX < b.offsetWidth * 0.6 && e.detail ? 1 : 1); else it.act?.(); this.paint(); }; m.append(b); }); this.paint();
   }
@@ -86,7 +87,7 @@ export class UI {
   /** The tour map: four stops on a string, the next one lit. */
   tour(T: Round[], at: number, items: MenuItem[]): void {
     const r = T[at], dots = T.map((t, i) => `<div class="stop ${i < at ? 'done' : i === at ? 'now' : ''}"><i>${i < at ? '★' : i + 1}</i><b>${t.place}</b><small>${t.round}</small></div>`).join('<u></u>');
-    this.menu('dim lite', `<div class="h big" style="font-size:3.6em">Beach Tour</div><div class="stops">${dots}</div><div class="panel vs"><small>${r.round} &nbsp;·&nbsp; first to ${r.points}</small><div class="big">${r.team}</div><p><b>${r.names[0]}</b> the ${CHARS[r.chars[0]].id} &nbsp;and&nbsp; <b>${r.names[1]}</b> the ${CHARS[r.chars[1]].id}</p><p><em>“${r.line}”</em></p></div>`, items);
+    this.menu('dim lite', `<div class="h big" style="font-size:3.6em">Beach Tour</div><div class="stops">${dots}</div><div class="panel vs"><small>${r.round} &nbsp;·&nbsp; first to ${r.points}${r.wind ? ' &nbsp;·&nbsp; breeze' : ''}</small><div class="big">${r.team}</div><p><b>${r.names[0]}</b> the ${CHARS[r.chars[0]].id} &nbsp;and&nbsp; <b>${r.names[1]}</b> the ${CHARS[r.chars[1]].id}</p><p><em>“${r.line}”</em></p></div>`, items);
   }
 
   /** Who is playing whom, shown while they walk on. */
@@ -96,7 +97,7 @@ export class UI {
   // ---- match HUD
   startHud(w: World): void {
     this.endHud(); const nm = (t: number): string => w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
-    this.hud = el('', `<div class="sb big"><div class="t0"><span class="srv"></span><span>${nm(0)}</span><span class="pips"></span></div><div class="n t">0</div><div class="n u">0</div><div class="t1"><span class="srv"></span><span>${nm(1)}</span><span class="pips"></span></div></div>`); this.root.prepend(this.hud); this.lastScore = ''; if (w.drill) (this.hud.querySelector('.sb') as HTMLElement).style.display = 'none';
+    this.hud = el('', `<div class="sb big"><div class="t0"><span class="srv"></span><span>${nm(0)}</span><span class="pips"></span></div><div class="n t">0</div><div class="n u">0</div><div class="t1"><span class="srv"></span><span>${nm(1)}</span><span class="pips"></span></div></div>${w.cfg.wind && !w.cfg.indoor && !w.drill ? '<div class="wind"><i>➤</i><span></span></div>' : ''}`); this.root.prepend(this.hud); this.lastScore = ''; if (w.drill) (this.hud.querySelector('.sb') as HTMLElement).style.display = 'none';
     const hs = w.players.filter((p) => p.human >= 0); hs.forEach((p) => { const h = el('hype', `<div class="row"><span class="big">${p.c.name}</span><span style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</span></div><div class="bar"><i></i></div><small></small>`), left = p.team === 0, k = hs.filter((q) => q.team === p.team && q.id < p.id).length; h.style[left ? 'left' : 'right'] = '1.1em'; if (k) h.style.bottom = '6.6em'; h.dataset.h = '' + p.human; if (w.drill) h.style.display = 'none'; this.hud!.append(h); this.hypes.push(h);
       const t = el('tagp', `P${p.human + 1}`); t.style.background = SLOT_COLORS[p.human]; t.dataset.h = '' + p.human; this.hud!.append(t); this.tags.push(t); });
     this.hint = el('hint'); this.hint.style.display = 'none'; this.hud.append(this.hint); this.hintKey = '';
@@ -104,7 +105,7 @@ export class UI {
   endHud(): void { this.hud?.remove(); this.hud = null; this.hint = null; this.tags = []; this.hypes = []; this.coachE = null; this.annE?.remove(); this.root.querySelectorAll('.pop').forEach((p) => p.remove()); }
   private prevPts = [0, 0];
   frame(w: World, view: View, devs: Device[]): void {
-    const H = this.hud; if (!H) return; const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}`;
+    const H = this.hud; if (!H) return; const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}`; const we = H.querySelector<HTMLElement>('.wind'); if (we) { const s = Math.hypot(w.wind.x, w.wind.z); (we.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(w.wind.z * 0.55, w.wind.x).toFixed(2)}rad) scale(${(0.7 + s * 0.09).toFixed(2)})`; const tx = `${s.toFixed(1)} m/s`; if (we.lastElementChild!.textContent !== tx) we.lastElementChild!.textContent = tx; }
     if (key !== this.lastScore) {
       this.lastScore = key; const n = H.querySelectorAll<HTMLElement>('.sb .n'), pt = w.matchPoint(); [0, 1].forEach((t) => { if (n[t].textContent !== '' + w.score[t]) { n[t].textContent = '' + w.score[t]; if (w.score[t] > this.prevPts[t]) { n[t].classList.remove('bump'); void n[t].offsetWidth; n[t].classList.add('bump'); } } this.prevPts[t] = w.score[t]; });
       H.querySelectorAll('.srv').forEach((s, t) => s.classList.toggle('on', w.serving === t)); H.querySelectorAll('.pips').forEach((s, t) => { s.textContent = '★'.repeat(w.sets[t]); }); H.querySelector('.mp')?.remove(); if (pt >= 0 && w.phase !== 'over' && !w.cfg.drill) H.append(el('mp big', 'Match point'));

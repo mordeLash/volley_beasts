@@ -1,6 +1,6 @@
 import { type V3, v3, copy, clamp } from '../core/math.ts';
 import { COURT, G, BALL } from './constants.ts';
-import { flight, stepBall, makeBall, type Ball, type BallHit } from './ball.ts';
+import { AIR, READ, flight, stepBall, makeBall, type Ball, type BallHit } from './ball.ts';
 
 export interface Landing { x: number; z: number; t: number; netY: number; netZ: number; apex: number }
 
@@ -30,7 +30,10 @@ export function spin(dx: number, dz: number, top: number, side = 0): V3 {
 }
 
 /** A lofted ball that peaks at apexY and comes down through target. */
-export function solveArc(p0: V3, target: V3, apexY: number, w: V3 = v3()): V3 {
+/** Runs a solver as a player sees it: allowing for most of the wind, never all of it. */
+function reading<T>(f: () => T): T { AIR.k = READ; try { return f(); } finally { AIR.k = 1; } }
+export const solveArc = (p0: V3, target: V3, apexY: number, w: V3 = v3()): V3 => reading(() => arc(p0, target, apexY, w));
+function arc(p0: V3, target: V3, apexY: number, w: V3): V3 {
   const top = Math.max(apexY, p0.y + 0.15, target.y + 0.15);
   let vy = Math.sqrt(2 * G * (top - p0.y));
   const t0 = vy / G + Math.sqrt((2 * (top - target.y)) / G);
@@ -50,7 +53,8 @@ export interface Drive { v: V3; w: V3; land: Landing; speed: number; clears: boo
  * line is under the tape, lifts it; if lifting sends it long, takes pace off. So a low or late contact really
  * does cost you power and angle, without any special rules.
  */
-export function solveDrive(p0: V3, target: V3, speed: number, top: number, side: number, clear: number, maxX = 7.7, minScale = 0.6): Drive {
+export const solveDrive = (p0: V3, target: V3, speed: number, top: number, side: number, clear: number, maxX = 7.7, minScale = 0.6): Drive => reading(() => drive(p0, target, speed, top, side, clear, maxX, minScale));
+function drive(p0: V3, target: V3, speed: number, top: number, side: number, clear: number, maxX: number, minScale: number): Drive {
   let best: Drive | null = null;
   for (let sc = 1; sc >= minScale - 1e-6; sc -= 0.1) {
     const sp = speed * sc;
