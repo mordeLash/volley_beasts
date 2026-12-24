@@ -178,5 +178,12 @@
    "dur": 3,
    "js": "(()=>{const c=__cap;c.king(4);c.ui.items[0].act()})()"
   }
+ ],
+ "v2.2": [
+  {
+   "query": "lesson=8&seed=3",
+   "skip": 1.4,
+   "dur": 3.2
+  }
  ]
 }

@@ -105,7 +105,16 @@ export class Audio {
   }
   /** Renders music plus timed effects to samples, for the timelapse film. */
   async film(secs: number, fx: { t: number; k: string; p: number }[]): Promise<AudioBuffer> {
-    const c = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100); this.start(c); this.beat = 0; this.next = 0.05; this.vol = { music: 0.8, sfx: 0.5 }; this.setVol();
-    while (this.next < secs) this.band(); for (const e of fx) this.play(e.k as 'ok', e.p, e.t); this.out.gain.setValueAtTime(1, secs - 2.5); this.out.gain.linearRampToValueAtTime(0, secs - 0.1); return c.startRendering();
+    // In pieces, each with a run-up so that ringing notes carry over: one long render gets slower with every note in it.
+    const rate = 44100, piece = 12, lead = 2.5, all = new AudioBuffer({ length: Math.ceil(secs * rate), numberOfChannels: 2, sampleRate: rate }), past: { next: number; beat: number }[] = [{ next: 0.05, beat: 0 }];
+    for (let from = 0; from < secs; from += piece) {
+      const zero = Math.max(0, from - lead), end = Math.min(secs, from + piece), c = new OfflineAudioContext(2, Math.ceil((end - zero) * rate), rate); this.start(c); this.vol = { music: 0.8, sfx: 0.5 }; this.setVol();
+      const st = past.find((q) => q.next >= zero) ?? past[past.length - 1]; this.next = st.next - zero; this.beat = st.beat;
+      while (this.next < end - zero) { this.band(); const next = this.next + zero; if (next > past[past.length - 1].next + 1e-6) past.push({ next, beat: this.beat }); }
+      for (const e of fx) if (e.t >= zero && e.t < end) this.play(e.k as 'ok', e.p, e.t - zero);
+      if (end > secs - 2.5) { this.out.gain.setValueAtTime(1, Math.max(0, secs - 2.5 - zero)); this.out.gain.linearRampToValueAtTime(0, secs - 0.1 - zero); }
+      const b = await c.startRendering(), skip = Math.round((from - zero) * rate); for (const ch of [0, 1]) all.copyToChannel(b.getChannelData(ch).subarray(skip), ch, Math.round(from * rate));
+    }
+    return all;
   }
 }

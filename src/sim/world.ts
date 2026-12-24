@@ -224,7 +224,7 @@ export class World {
       }
       case 'land': p.v.x *= 1 - 9 * dt; p.v.z *= 1 - 9 * dt; if (p.st > 0.13) p.go('ground'); break;
       case 'dive': {
-        const T = 0.52, k = clamp(p.st / T, 0, 1), d = p.c.dive * (p.armedSpecial ? 1.75 : 1) + 0.4;
+        const T = 0.52, k = clamp(p.st / T, 0, 1), d = p.diveLen;
         const s = (d / T) * 1.7 * (1 - k) * (1 - k * 0.3) + 0.3; p.v.x = p.diveDir.x * s; p.v.z = p.diveDir.z * s;
         p.p.y = Math.max(0, Math.sin(Math.min(1, p.st / 0.24) * Math.PI) * 0.16);
         if (p.st > T) { p.disarm(); p.p.y = 0; p.go('getup'); }
@@ -256,6 +256,8 @@ export class World {
     // The dive bends towards the ball when you are roughly pointing at it, or not pointing at all.
     if (m < 0.3) { x = tx / l; z = tz / l; } else { x /= m; z /= m; if (x * tx / l + z * tz / l > 0.45) { x = x * 0.25 + (tx / l) * 0.75; z = z * 0.25 + (tz / l) * 0.75; } }
     const n = Math.hypot(x, z) || 1; p.diveDir = v3(x / n, 0, z / n); p.yaw = Math.atan2(z, x);
+    // Stretch only as far as it takes for the hands to meet the ball.
+    const far = p.c.dive * (special ? 1.75 : 1) + 0.4, ahead = (x / n) * (tx / l) + (z / n) * (tz / l); p.diveLen = ahead > 0.85 ? clamp((l * ahead - this.arms(p) - 0.1) / 0.765, 0.35, far) : far;
     p.go('dive'); p.arm('dig', special); if (special) this.spend(p);
     this.emit({ t: 'dive', player: p.id, p: copy(p.p) });
   }
@@ -265,7 +267,7 @@ export class World {
     const c = p.c, wide = p.human >= 0 && this.cfg.assist ? 1.18 : 1;
     switch (k) {
       case 'bump': return { hd: 0.42, hs: (0.66 + 0.18 * c.dig) * wide, y: c.height * 0.44, ys: 0.68, ttl: 9 };
-      case 'dig': return { hd: 0.55, hs: 0.95 * wide, y: 0.3, ys: 0.85, ttl: 9 };
+      case 'dig': return { hd: 0.38, hs: 0.8 * wide, y: 0.3, ys: 0.85, ttl: 9 };
       case 'set': return { hd: 0.12, hs: 0.72 * wide, y: c.height + 0.28, ys: 0.5, ttl: 9 };
       case 'stand': return { hd: 0.22, hs: 0.75 * wide, y: c.reach + 0.02, ys: 0.6, ttl: 9 };
       case 'jumpset': return { hd: 0.15, hs: 0.8 * wide, y: c.height + 0.32, ys: 0.6, ttl: 0.5 };
@@ -273,8 +275,10 @@ export class World {
       default: return { hd: 0.3, hs: 0.8 * wide, y: c.reach + 0.02, ys: 0.6, ttl: 0.26 * wide };
     }
   }
+  private arms(p: Player): number { return 0.15 + 0.35 * p.c.height; }
   private cost(p: Player, z: Zone): number {
-    const b = this.ball.p, hd = Math.hypot(b.x - p.p.x, b.z - p.p.z), dh = Math.max(0, hd - z.hd) / z.hs, dy = (b.y - p.p.y - z.y) / z.ys;
+    // In a dive the hands are out in front, so that is where the ball has to be.
+    const b = this.ball.p, r = p.state === 'dive' ? this.arms(p) : 0, hd = Math.hypot(b.x - p.p.x - p.diveDir.x * r, b.z - p.p.z - p.diveDir.z * r), dh = Math.max(0, hd - z.hd) / z.hs, dy = (b.y - p.p.y - z.y) / z.ys;
     return dh * dh + dy * dy;
   }
   /** Where the feet should be for the touch this player has committed to. */
@@ -328,14 +332,14 @@ export class World {
       const hot = clamp((inSpeed - (setting ? 8 : 10)) / (setting ? 9 : 14), 0, 1);
       q *= 1 - hot * (setting ? 0.75 : 0.95 - 0.72 * c.dig);
       // A served ball with pace on it, or one that wobbles, is hard to pass cleanly. Good timing cuts through most of that.
-      if (fresh && this.lastKind === 'serve' && !setting) q *= 1 - (clamp((inSpeed - 10) / 8, 0, 1) * (0.5 - 0.3 * c.dig) + (floats ? 0.14 * (1 - 0.5 * c.control) : 0)) * lerp(1, 0.3, clamp((q - 0.78) / 0.12, 0, 1));
+      if (fresh && this.lastKind === 'serve' && !setting) q *= 1 - (clamp((inSpeed - 10) / 8, 0, 1) * (0.5 - 0.3 * c.dig) + (floats ? 0.14 * (1 - 0.5 * c.control) : 0)) * lerp(1, 0.5, clamp((q - 0.78) / 0.12, 0, 1));
       if (sting && !special) q *= 0.5;
       if (heavy) q *= 0.45;
       if (special && k !== 'dig') { q = 1; this.spend(p); this.emit({ t: 'timeSlow' }); }
       if (special && k === 'dig') q = Math.max(q, 0.9);
       let err = (1 - q) * (2.5 - 1.1 * skill) + 0.12, shank = false;
       // A hard serve met badly comes off the arms at any angle.
-      if (fresh && (this.lastKind === 'serve' || sting) && !setting && !special && r.next() < clamp((0.8 - q) * 1.2, 0, 0.5) * (p.human >= 0 && this.cfg.assist ? 0.5 : 1)) { err = err * 1.6 + 1.2; q = Math.min(q, 0.3); shank = true; }
+      if (fresh && (this.lastKind === 'serve' || sting) && !setting && !special && r.next() < clamp((0.8 - q) * 1.2 + (q < 0.86 ? clamp((inSpeed - 13) / 5, 0, 1) * 0.22 : 0), 0, 0.55) * (p.human >= 0 && this.cfg.assist ? 0.5 : 1)) { err = err * 1.6 + 1.2; q = Math.min(q, 0.3); shank = true; }
       if (third || (fresh && fwd > 0.75 && k !== 'dig' && p.human >= 0)) {
         // Over the net: a high, deep free ball unless aimed short.
         const t = over(5.2 + fwd * 2, a.z * 3.4, err * 0.8);
@@ -350,7 +354,7 @@ export class World {
         // First ball: up to the setting spot, high enough to run under.
         const z = clamp(Math.abs(a.z) > 0.25 ? a.z * 3 : this.mate(p).p.z * 0.55, -3.2, 3.2), e2 = err * 1.25;
         const dep = clamp(1.7 + (fwd < -0.3 ? 1.6 : 0) + (1 - q) * 1.4 + r.gauss() * e2, -1.4, 8.6);
-        v = shank ? solveArc(b.p, v3(s * dep, 0.8, z + r.gauss() * e2), b.p.y + 0.7 + r.next() * 1.8) : solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
+        v = shank ? solveArc(b.p, v3(s * dep, 0.8, z + r.gauss() * e2), b.p.y + 0.45 + r.next() * 1.5) : solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
       }
       if (fresh && inSpeed > 13) { p.stats.digs++; this.gain(p, 14); }
       if (heavy && !special) { p.go('stun'); p.v.x = s * 3.4; this.emit({ t: 'stun', player: p.id, p: copy(p.p) }); }

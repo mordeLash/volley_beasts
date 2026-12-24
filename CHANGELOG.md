@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.2: Hands to the ball
+_2026-12-25 01:10_
+
+- Dives stop where the hands meet the ball: before, animals often slid past it and it bounced off their side
+- Fast jump serves are harder to pass, so they win a few more points outright
+- The film's soundtrack is made in short pieces, which is much faster
+
 ## v2.1: King of the Court
 _2026-12-25 01:03_
 

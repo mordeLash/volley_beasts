@@ -61,10 +61,10 @@ if (!only) {
   for (const p of parts) { const j = JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')); for (const e of j.fx) fx.push({ ...e, t: +(t + e.t).toFixed(3) }); t += j.n / FPS; } fx.push({ t: t - 4.4, k: 'cheer', p: 1 });
   writeFileSync(`${C}/list.txt`, parts.map((p) => `file '${p}.mp4'`).join('\n'));
   // Soundtrack from the game's own synthesiser
-  const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1'); await pg.waitForFunction('window.__cap');
+  const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve(`versions/${z.v}/index.html`)).href + '?capture=1'); await pg.waitForFunction('window.__cap');
   const b64: string = await pg.evaluate(async ([secs, f]) => { const a = new (window as any).__cap.Audio(), b: AudioBuffer = await a.film(secs, f), n = b.length, o = new Int16Array(n * 2), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32000; o[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32000; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, [t, fx] as const);
   writeFileSync(`${C}/sound.raw`, Buffer.from(b64, 'base64'));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${C}/film.mp4`]); copyFileSync(`${C}/film.mp4`, 'timelapse/beach-beasts-timelapse.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${C}/film.mp4`]); copyFileSync(`${C}/film.mp4`, 'timelapse/beach-beasts-timelapse.mp4');
   console.log('film:', t.toFixed(1), 's');
 }
 await br.close();

@@ -10,7 +10,7 @@ const seen = (cfg: object, medals: Medals): void => {
   while (w.phase !== 'over' && w.time < 1500) { w.step(); for (const e of w.events) medals.see(e, as); w.events.length = 0; }
 };
 test('ordinary matches hand out the classic plays, and only to the team with people', () => {
-  const m = new Medals(); for (let i = 0; i < 24; i++) seen({ seed: 90 + i, difficulty: i % 2 ? 'pro' : 'hard', ball: i === 3 ? 'coconut' : 'match', chars: i % 3 ? [['platypus', 'capybara'], ['penguin', 'panda']] : [['panda', 'penguin'], ['platypus', 'capybara']] }, m);
+  const m = new Medals(); for (let i = 0; i < 24; i++) seen({ seed: 90 + i, difficulty: (['normal', 'hard', 'pro'] as const)[i % 3], ball: i === 3 ? 'coconut' : 'match', chars: i % 3 ? [['platypus', 'capybara'], ['penguin', 'panda']] : [['panda', 'penguin'], ['platypus', 'capybara']] }, m);
   const miss = MEDALS.map((q) => q.id).filter((id) => !m.have.has(id)); console.log('not earned in 24 matches:', miss.join(' ') || 'none'); assert.ok(!m.have.has('tour') && !m.have.has('wild'));
   for (const id of ['tip', 'dump', 'roll', 'fake', 'block', 'tool', 'chain', 'super', 'jumpace']) assert.ok(m.have.has(id), 'never earned: ' + id);
   const none = new Medals(), w = new World({ chars: [['platypus', 'capybara'], ['penguin', 'panda']], points: 11, seed: 4 }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) none.see(e, w); w.events.length = 0; } assert.equal(none.have.size, 0);
