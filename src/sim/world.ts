@@ -44,6 +44,7 @@ export class World {
   phase: Phase = 'ready'; pt = 0; time = 0;
   score: [number, number] = [0, 0]; sets: [number, number] = [0, 0]; setScores: [number, number][] = [];
   serving: 0 | 1 = 0; order: [number, number] = [0, 0];
+  /** Set by a Zen Drop: everyone braced for a full swing and needs a moment to come forward. */ feint = 0; /** Set by a curving or icy spike: hard to dig cleanly. */ sting = 0;
   touches = 0; lastTeam: 0 | 1 | -1 = -1; lastPlayer = -1; lastKind: Intent | 'serve' | 'none' = 'none'; lastBlock = false;
   attacker = -1; heavy = 0; rally = 0; contactId = 0; contactT = 0;
   winner: 0 | 1 | -1 = -1;
@@ -81,7 +82,7 @@ export class World {
   beginServe(): void {
     this.blow();
     this.phase = 'ready'; this.pt = 0; this.touches = 0; this.lastTeam = -1; this.lastPlayer = -1; this.lastKind = 'none';
-    this.lastBlock = false; this.attacker = -1; this.heavy = 0; this.rally = 0; this.crossed = false; this.chain = 0; this.fived = false;
+    this.lastBlock = false; this.attacker = -1; this.heavy = this.feint = this.sting = 0; this.rally = 0; this.crossed = false; this.chain = 0; this.fived = false;
     const s = this.server(); this.holder = s.id; s.serveTries = 0; this.drillHit = false;
     if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
@@ -314,7 +315,7 @@ export class World {
     let q = clamp(0.2 + 0.62 * pos + 0.28 * tq, 0, 1);
     const a = p.aim(), fwd = a.x * -s;                 // fwd: +1 is towards the opponents
     const floats = b.float > 0; b.float = 0; let kind: Intent = k;
-    const heavy = this.heavy; this.heavy = 0;
+    const heavy = this.heavy, sting = this.sting; this.heavy = this.feint = this.sting = 0;
     if (fresh) this.chain = 0; let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.21 && !special ? 'pancake' : undefined;
     const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
     let v: V3, w = v3();
@@ -328,12 +329,13 @@ export class World {
       q *= 1 - hot * (setting ? 0.75 : 0.95 - 0.72 * c.dig);
       // A served ball with pace on it, or one that wobbles, is hard to pass cleanly. Good timing cuts through most of that.
       if (fresh && this.lastKind === 'serve' && !setting) q *= 1 - (clamp((inSpeed - 10) / 8, 0, 1) * (0.5 - 0.3 * c.dig) + (floats ? 0.14 * (1 - 0.5 * c.control) : 0)) * lerp(1, 0.3, clamp((q - 0.78) / 0.12, 0, 1));
+      if (sting && !special) q *= 0.5;
       if (heavy) q *= 0.45;
       if (special && k !== 'dig') { q = 1; this.spend(p); this.emit({ t: 'timeSlow' }); }
       if (special && k === 'dig') q = Math.max(q, 0.9);
       let err = (1 - q) * (2.5 - 1.1 * skill) + 0.12, shank = false;
       // A hard serve met badly comes off the arms at any angle.
-      if (fresh && this.lastKind === 'serve' && !setting && !special && r.next() < clamp((0.8 - q) * 1.2, 0, 0.5) * (p.human >= 0 && this.cfg.assist ? 0.5 : 1)) { err = err * 1.6 + 1.2; q = Math.min(q, 0.3); shank = true; }
+      if (fresh && (this.lastKind === 'serve' || sting) && !setting && !special && r.next() < clamp((0.8 - q) * 1.2, 0, 0.5) * (p.human >= 0 && this.cfg.assist ? 0.5 : 1)) { err = err * 1.6 + 1.2; q = Math.min(q, 0.3); shank = true; }
       if (third || (fresh && fwd > 0.75 && k !== 'dig' && p.human >= 0)) {
         // Over the net: a high, deep free ball unless aimed short.
         const t = over(5.2 + fwd * 2, a.z * 3.4, err * 0.8);
@@ -377,11 +379,11 @@ export class World {
         if (special && !stand) {
           this.spend(p); q = Math.max(q, 0.9); margin = 0.12;
           if (c.id === 'panda') { sp *= 1.28; this.heavy = 1; }
-          else if (c.id === 'platypus') { side = (Math.abs(a.z) > 0.15 ? Math.sign(a.z) : r.chance(0.5) ? 1 : -1) * -s * 115; top = 18; sp *= 0.95; }
-          else if (c.id === 'penguin') { b.float = 34; top = 0; sp *= 0.98; }
+          else if (c.id === 'platypus') { side = (Math.abs(a.z) > 0.15 ? Math.sign(a.z) : r.chance(0.5) ? 1 : -1) * -s * 115; top = 18; sp *= 1.04; this.sting = 1; }
+          else if (c.id === 'penguin') { b.float = 26; top = 0; sp *= 1.1; this.sting = 1; target = tx(clamp(Math.abs(target.x), 3, 6.7), clamp(target.z, -2.9, 2.9)); }
           else { sp = 0; }
         }
-        if (sp === 0) { target = tx(1.25, z * 0.9); v = solveArc(b.p, target, Math.max(h + 0.25, tall + 0.35)); w = spin(v.x, v.z, -30); }
+        if (sp === 0) { target = tx(1.7, z * 0.9); v = solvePoke(b.p, target, tall + 0.12, 1.02); w = spin(v.x, v.z, -30); this.feint = 1; }
         else { const d = solveDrive(b.p, target, sp, top, side, tall + margin, 7.75); v = d.v; w = d.w; }
       }
       this.attacker = p.id;
@@ -528,7 +530,7 @@ export class World {
   }
   private award(team: 0 | 1, why: PointWhy, player: number, p: V3, inside: boolean): void {
     if (this.phase !== 'rally') return;
-    this.phase = 'point'; this.pt = 0; this.heavy = 0; this.ball.float = 0;
+    this.phase = 'point'; this.pt = 0; this.heavy = this.feint = this.sting = 0; this.ball.float = 0;
     if (!this.drill) this.score[team]++; this.longest = Math.max(this.longest, this.rally);
     const pl = this.players[player];
     if (pl) {

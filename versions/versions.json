@@ -232,5 +232,16 @@
    "Quick sets beat the block, and the computer uses them",
    "Normal eased a little to match"
   ]
+ },
+ {
+  "v": "v1.9",
+  "title": "Specials that sting",
+  "at": "2026-12-25 00:48",
+  "loc": 3872,
+  "notes": [
+   "Zen Drop is a real finisher now: it used to be worse than an ordinary spike",
+   "Curving and icy spikes are hard to dig, and the icy one stays in more often",
+   "The platypus dumps a little less and wins a little more"
+  ]
  }
 ]

@@ -32,8 +32,8 @@ export const CHARS: Record<CharId, CharDef> = {
   },
   platypus: {
     id: 'platypus', name: 'Plato', title: 'The Trickster', blurb: 'Hands of a genius, tail of a mystery. Sets and spin are pure art.',
-    height: 1.55, reach: 2.04, radius: 0.32, speed: 5.8, accel: 34, jump: 1.1,
-    power: 0.62, control: 0.95, set: 1, dig: 0.7, block: 0.52, dive: 2.3,
+    height: 1.55, reach: 2.04, radius: 0.32, speed: 5.9, accel: 34, jump: 1.15,
+    power: 0.66, control: 0.95, set: 1, dig: 0.76, block: 0.54, dive: 2.3,
     special: 'Banana Curve', specialText: 'A tail-spun spike that bends around the block and still lands in.',
   },
 };

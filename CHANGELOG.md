@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v1.9: Specials that sting
+_2026-12-25 00:48_
+
+- Zen Drop is a real finisher now: it used to be worse than an ordinary spike
+- Curving and icy spikes are hard to dig, and the icy one stays in more often
+- The platypus dumps a little less and wins a little more
+
 ## v1.8: Serves that matter
 _2026-12-25 00:44_
 

@@ -8,8 +8,8 @@ export type Difficulty = 'easy' | 'normal' | 'hard' | 'pro';
 /** The AI presses the same buttons a person does; levels only change how well it sees, times and chooses. */
 /** Shot habits: how much each animal likes a full swing, a tip, a roll shot and a sharp angle, and how often it dumps. */
 const TASTE: Record<CharId, { hit: number; touch: number; dive: number; sharp: number; dump: number }> = {
-  panda: { hit: 0.9, touch: -0.7, dive: -0.5, sharp: -0.3, dump: 0.4 }, platypus: { hit: -0.3, touch: 0.9, dive: 0, sharp: 0.3, dump: 1.9 },
-  capybara: { hit: 0, touch: 0, dive: 1.1, sharp: -0.2, dump: 0.8 }, penguin: { hit: 0.1, touch: 0.1, dive: -0.2, sharp: 1, dump: 1 },
+  panda: { hit: 0.9, touch: -0.7, dive: -0.5, sharp: -0.3, dump: 0.4 }, platypus: { hit: -0.1, touch: 0.5, dive: 0, sharp: 0.3, dump: 1.2 },
+  capybara: { hit: 0, touch: 0, dive: 1.1, sharp: -0.2, dump: 0.7 }, penguin: { hit: 0.1, touch: 0.1, dive: -0.2, sharp: 1, dump: 0.7 },
 };
 export interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
 const LEVELS: Record<Difficulty, Level> = {
@@ -57,7 +57,7 @@ export class AI {
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
     // Good defenders read the hitter's shoulders: the better the level, the more often they are already moving.
-    const read = b.r2 < 0.25 + 0.55 * L.iq * (0.6 + 0.4 * p.c.dig), blind = w.lastTeam !== p.team && w.time - w.contactT < L.react * (read ? 0.35 : 1);
+    const read = b.r2 < 0.25 + 0.55 * L.iq * (0.6 + 0.4 * p.c.dig), blind = w.lastTeam !== p.team && w.time - w.contactT < L.react * (read ? 0.35 : 1) + (w.feint ? 0.3 : 0);
     if (blind && p.state === 'ground') { if (w.toPlay === p.team && w.chaser[p.team] === p.id) this.go(p, i, p.p.x + (p.side * 5.2 - p.p.x) * 0.3, p.p.z * 0.85); return i; }
     if (w.toPlay === p.team && used < 3) {
       if (w.chaser[p.team] === p.id) this.playBall(p, i, b, L, used); else this.support(p, i, used);
