@@ -8,7 +8,7 @@ export type Difficulty = 'easy' | 'normal' | 'hard' | 'pro';
 interface Level { react: number; jit: number; iq: number; block: number; pace: number; dump: number }
 const LEVELS: Record<Difficulty, Level> = {
   easy: { react: 0.36, jit: 0.085, iq: 0.25, block: 0.3, pace: 0.84, dump: 0.03 },
-  normal: { react: 0.26, jit: 0.055, iq: 0.55, block: 0.6, pace: 0.93, dump: 0.08 },
+  normal: { react: 0.23, jit: 0.055, iq: 0.55, block: 0.55, pace: 0.93, dump: 0.08 },
   hard: { react: 0.18, jit: 0.032, iq: 0.82, block: 0.85, pace: 1, dump: 0.12 },
   pro: { react: 0.12, jit: 0.016, iq: 1, block: 1, pace: 1, dump: 0.16 },
 };
@@ -43,8 +43,9 @@ export class AI {
     }
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
-    const blind = w.lastTeam !== p.team && w.time - w.contactT < L.react;
-    if (blind && p.state === 'ground') return i;
+    // Good defenders read the hitter's shoulders: the better the level, the more often they are already moving.
+    const read = b.r2 < 0.25 + 0.55 * L.iq * (0.6 + 0.4 * p.c.dig), blind = w.lastTeam !== p.team && w.time - w.contactT < L.react * (read ? 0.35 : 1);
+    if (blind && p.state === 'ground') { if (w.toPlay === p.team && w.chaser[p.team] === p.id) this.go(p, i, p.p.x + (p.side * 5.2 - p.p.x) * 0.3, p.p.z * 0.85); return i; }
     if (w.toPlay === p.team && used < 3) {
       if (w.chaser[p.team] === p.id) this.playBall(p, i, b, L, used); else this.support(p, i, used);
     } else this.defend(p, i, b, L);
@@ -92,7 +93,7 @@ export class AI {
     const m = useSet ? setQ! : q, d = distXZ(v3(m.p.x + p.side * 0.3, 0, m.p.z), p.p);
     if (!p.intent) {
       if (m.t < 0.14 + b.jit * 0.6 && distXZ(m.p, p.p) < 1.25) { if (useSet) i.set = true; else i.touch = true; }
-      else if (!useSet && q.t < 0.42 && d > c.speed * q.t + 0.62 && d < c.dive + 0.9 + c.speed * q.t * 0.4 && b.r < 0.45 + 0.55 * L.iq) {
+      else if (!useSet && q.t < 0.46 && d > c.speed * q.t * 0.85 + 0.6 && d < c.dive + 1.05 + c.speed * q.t * 0.4 && b.r < 0.5 + 0.5 * L.iq) {
         i.dive = true; i.mx = (q.p.x - p.p.x) / d; i.mz = (q.p.z - p.p.z) / d; return;
       } else { this.go(p, i, m.p.x + p.side * 0.3, m.p.z); return; }
     } else { if (p.intent === 'set') i.set = true; else i.touch = true; }
@@ -150,7 +151,7 @@ export class AI {
       }
       v += open * (s[0] === 'hit' ? 1 : s[0] === 'touch' ? 0.72 : 0.7) + (s[0] === 'hit' ? 1.5 + p.c.power : p.c.control * 0.7);
       if (dump && s[0] === 'touch') v += 2.5;
-      v = v * L.iq + r.gauss() * (1.7 - L.iq);
+      v = v * L.iq + r.gauss() * (2.3 - 1.5 * L.iq);
       if (v > top) { top = v; best = { b: s[0], x: s[1] * f, z: s[2] }; }
     }
     best.x += r.gauss() * 0.08; best.z = clamp(best.z + r.gauss() * 0.1, -0.97, 0.97);
@@ -192,7 +193,7 @@ export class AI {
     if (up) {
       // One up, one back: stand in the lane the block leaves open.
       const z = q ? clamp(-Math.sign(blk.p.z - q.p.z * 0.6 || 1) * 0.9 - q.p.z * 0.35, -2.4, 2.4) : clamp(-blk.p.z * 0.4, -1.5, 1.5);
-      this.go(p, i, s * 5.6, z);
+      this.go(p, i, s * 4.9, z);
     } else {
       const m = w.mate(p), up2 = p.p.z === m.p.z ? p.slot === 0 : p.p.z < m.p.z; this.go(p, i, s * (serving ? 5.4 : 5), up2 ? -1.9 : 1.9);
     }

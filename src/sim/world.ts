@@ -235,8 +235,8 @@ export class World {
   zone(p: Player, k: Intent): Zone {
     const c = p.c, wide = p.human >= 0 && this.cfg.assist ? 1.18 : 1;
     switch (k) {
-      case 'bump': return { hd: 0.42, hs: (0.62 + 0.14 * c.dig) * wide, y: c.height * 0.46, ys: 0.62, ttl: 9 };
-      case 'dig': return { hd: 0.55, hs: 0.85 * wide, y: 0.3, ys: 0.75, ttl: 9 };
+      case 'bump': return { hd: 0.42, hs: (0.66 + 0.18 * c.dig) * wide, y: c.height * 0.44, ys: 0.68, ttl: 9 };
+      case 'dig': return { hd: 0.55, hs: 0.95 * wide, y: 0.3, ys: 0.85, ttl: 9 };
       case 'set': return { hd: 0.12, hs: 0.72 * wide, y: c.height + 0.28, ys: 0.5, ttl: 9 };
       case 'stand': return { hd: 0.22, hs: 0.75 * wide, y: c.reach + 0.02, ys: 0.6, ttl: 9 };
       case 'jumpset': return { hd: 0.15, hs: 0.8 * wide, y: c.height + 0.32, ys: 0.6, ttl: 0.5 };
@@ -334,7 +334,7 @@ export class World {
         v = d.v; w = d.w;
       } else {
         const stand = k === 'stand', run = clamp(Math.hypot(p.v.x, p.v.z) / 3, 0, 1);
-        let sp = stand ? 11 + 3 * c.power : (15 + 7.2 * c.power) * (0.72 + 0.28 * q) * (0.97 + 0.04 * run);
+        let sp = stand ? 11 + 3 * c.power : (13 + 6.6 * c.power) * (0.74 + 0.26 * q) * (0.97 + 0.04 * run);
         let side = 0, top = stand ? 22 : 26 + 8 * c.control, target = over(5.4 + (fwd > 0 ? fwd * 2.05 : fwd * 2.9), z, miss * (stand ? 0.8 : 1));
         let margin = 0.05 + 0.1 * r.next() - (1 - q) * 0.22 * r.next();
         if (special && !stand) {
