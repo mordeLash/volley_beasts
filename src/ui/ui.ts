@@ -67,7 +67,9 @@ export class UI {
       pass: ['Pass', `Run to the ring where the ball will land. Press ${g('touch')} as it drops to your arms. Pressing late, just before contact, is a perfect pass.`],
       set: ['Set', `Get under the ball and press ${g('set')}. ${st} picks where along the net it goes; push towards the net for a quick, low set.`],
       spike: ['Spike', `Watch the pink ring close. When it meets the inner ring and turns green, ${g('jump')} jump, then ${g('hit')} at the top. ${st} aims while you are in the air.`],
-      shots: ['Tip and roll', `A blocker is in your way. Jump, then ${g('touch')} to tip over the hands or ${g('dive')} for a looping roll shot. ${g('set')} in the air fakes the spike and sets instead.`],
+      shots: ['Tip and roll', `A blocker is in your way. Jump, then ${g('touch')} to tip over the hands or ${g('dive')} for a looping roll shot. Tips drop short; push the stick forward to poke one deep.`],
+      dump: ['On two', `Nobody expects it: send the second touch straight over. Jump with ${g('jump')} when the ring turns green, then ${g('touch')} at the top.`],
+      fake: ['The fake', `Jump as if to spike the second touch, then ${g('set')} in the air. In a match the blocker jumps with you, and your partner has a clear net.`],
       serve: ['Serve', `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`],
       block: ['Block', `Line up with the hitter and ${g('jump')} jump just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`],
       dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`] };

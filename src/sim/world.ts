@@ -173,7 +173,7 @@ export class World {
           : vs > c.speed * 0.6 && !this.near(p, 2) ? Math.atan2(p.v.z, p.v.x) : this.toPlay === p.team ? ballYaw : toNet;
         p.turn(face, dt, 13);
         // Between points the buttons are for showing off.
-        p.emoteT += dt; if (this.phase === 'point' && this.pt > 0.5) { const k = p.human >= 0 ? (p.pressed('jump') ? 4 : p.pressed('hit') ? 1 : p.pressed('set') ? 2 : p.pressed('touch') ? 3 : 0) : p.mood > 0 && this.fived && this.pt > 1.5 && p.emoteT > 3 ? 1 + ((this.contactId + p.id) % 4) : 0; if (k && p.emoteT > 0.5) { p.emote = k; p.emoteT = 0; if (p.human >= 0) this.emit({ t: 'emote', player: p.id, kind: k }); } }
+        p.emoteT += dt; if (this.phase === 'point' && this.pt > 0.5) { const k = p.human >= 0 ? (p.pressed('special') ? 5 : p.pressed('jump') ? 4 : p.pressed('hit') ? 1 : p.pressed('set') ? 2 : p.pressed('touch') ? 3 : 0) : p.mood > 0 && this.fived && this.pt > 1.5 && p.emoteT > 3 ? Math.min(5, 1 + ((this.contactId + p.id) % 6)) : 0; if (k && p.emoteT > 0.5) { p.emote = k; p.emoteT = 0; if (p.human >= 0) this.emit({ t: 'emote', player: p.id, kind: k }); } }
         if (this.phase !== 'rally') break;
         const sp1 = i.special && p.hype >= 100;
         if (p.pressed('jump')) { p.disarm(); p.go('crouch'); }

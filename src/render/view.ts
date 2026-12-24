@@ -93,7 +93,7 @@ export class View {
     // Jump cue: the outer ring closes on the take-off spot; jump when they meet
     let cue = false, aim = false; const h = w.players.find((p) => p.human >= 0 && ((w.toPlay === p.team && w.chaser[p.team] === p.id) || p.state === 'serve'));
     if (h && show) {
-      if (rally && w.lastTeam === h.team && w.touches === 2 && h.state !== 'air') {
+      if (rally && w.lastTeam === h.team && (w.touches === 2 || (w.touches === 1 && (w.cfg.drill === 'dump' || w.cfg.drill === 'fake'))) && h.state !== 'air') {
         const q = w.ai.when(h, spikeY(h.c)); if (q && q.top > spikeY(h.c) - 0.3 && Math.abs(q.p.x) < 5.4) { const tj = q.t - tUp(h.c) * 0.97 - CROUCH; if (tj > -0.12) { cue = true; this.cueIn.position.set(q.p.x + h.side * 0.32, 0.034, q.p.z); this.cueOut.position.copy(this.cueIn.position); this.cueIn.scale.setScalar(0.42); this.cueOut.scale.setScalar(0.42 + clamp(tj, 0, 1.4) * 1.5); const c = tj < 0.1 ? '#12c95c' : '#ff2e7e'; (this.cueIn.material as THREE.MeshBasicMaterial).color.set(c); (this.cueOut.material as THREE.MeshBasicMaterial).color.set(c); } }
       }
       if ((h.state === 'air' && h.intent !== 'block' && w.canTouch(h)) || h.state === 'serve') { const q = w.aimPoint(h); aim = true; this.aim.position.set(q.x, 0.035, q.z); this.aim.rotation.z = t * 1.5; }

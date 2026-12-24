@@ -151,5 +151,18 @@
    "dur": 4.5,
    "js": "__cap.world.players.forEach((p)=>{p.hype=100})"
   }
+ ],
+ "v2.0": [
+  {
+   "query": "lesson=4&seed=3",
+   "skip": 1.0,
+   "dur": 2.2
+  },
+  {
+   "query": "demo=1&seed=9",
+   "skip": 0,
+   "dur": 1.7,
+   "js": "(()=>{const c=__cap,w=c.world;for(let i=0;i<20;i++)c.advance(1/30);w.phase='point';w.pt=0.6;w.holder=-1;w.ball.live=false;w.ball.p.y=w.ballPrev.y=-3;w.players.forEach((p,i)=>{p.p.x=[-4.6,-2.4,2.4,4.6][i];p.p.z=1.4;p.p.y=0;p.v.x=p.v.z=0;p.yaw=Math.PI/2;p.state='ground';p.emote=5;p.emoteT=0;p.mood=0})})()"
+  }
  ]
 }

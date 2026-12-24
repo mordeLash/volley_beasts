@@ -35,7 +35,7 @@ test('every drill can be completed', () => {
   for (const id of DRILL_ORDER) {
     const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], seed: 3, drill: id, assist: true }); let old = noInput();
     // Stand in for a player with the AI's button presses.
-    while (w.drillOk < w.drill!.need && w.time < 150) { const a = w.ai.think(w.players[0], 1 / 120); if (id === 'shots' && w.players[0].state === 'air' && a.hit) { a.hit = false; a.touch = true; } w.step([a]); w.events.length = 0; old = a; } void old;
+    while (w.drillOk < w.drill!.need && w.time < 150) { if (id === 'dump' || id === 'fake') (w.ai as unknown as { brains: Record<string, boolean>[] }).brains[0][id] = true; const a = w.ai.think(w.players[0], 1 / 120); if (id === 'shots' && w.players[0].state === 'air' && a.hit) { a.hit = false; a.touch = true; } w.step([a]); w.events.length = 0; old = a; } void old;
     assert.ok(w.drillOk >= w.drill!.need, `${id}: ${w.drillOk}/${w.drill!.need} after ${w.time.toFixed(0)} s`);
   }
 });

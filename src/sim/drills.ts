@@ -3,7 +3,7 @@ import { solveArc, solveDrive } from './ballistics.ts';
 import type { World, GameEvent } from './world.ts';
 import type { Player } from './player.ts';
 
-export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'serve' | 'block' | 'dive';
+export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'dump' | 'fake' | 'serve' | 'block' | 'dive';
 /** Practice feeds: each drill puts the ball in play from the moment it wants to teach. */
 export interface Drill { id: DrillId; need: number; home: (p: Player, me: Player) => V3; frozen: (p: Player, me: Player) => boolean; feed: ((w: World, me: Player) => void) | null; ok: (e: GameEvent, w: World, me: Player) => boolean }
 
@@ -25,6 +25,12 @@ export const DRILLS: Record<DrillId, Drill> = {
     ok: (e, w, me) => e.t === 'point' && e.team === me.team && w.lastPlayer === me.id && (w.lastKind === 'spike' || w.lastKind === 'roll') },
   shots: { id: 'shots', need: 3, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 3.7, 0, 0.8) : p.team === me.team ? v3(p.side * 1.1, 0, -2.2) : p.slot ? v3(p.side * 5.5, 0, 0) : v3(p.side * 0.7, 0, 0.8)),
     feed: (w, me) => DRILLS.spike.feed!(w, me), ok: (e, w, me) => e.t === 'point' && e.team === me.team && w.lastPlayer === me.id && (w.lastKind === 'tip' || w.lastKind === 'roll') },
+  // The second touch, close to the net: over it yourself, or up as if to hit and set your partner instead.
+  dump: { id: 'dump', need: 2, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 2.6, 0, 0) : p.team === me.team ? v3(p.side * 5, 0, 1.6) : p.slot ? v3(p.side * 6.4, 0, 1.4) : v3(p.side * 0.8, 0, -1.6)),
+    feed: (w, me) => { const m = w.mate(me); launch(w, v3(m.p.x, 1, m.p.z), v3(me.side * 1.2, 2.6, w.rng.range(-0.5, 0.4)), 5.4, me.team, m.id, 1); },
+    ok: (e, w, me) => e.t === 'point' && e.team === me.team && w.lastPlayer === me.id && w.touches === 2 },
+  fake: { id: 'fake', need: 2, frozen: foe, home: (p, me) => DRILLS.dump.home(p, me), feed: (w, me) => DRILLS.dump.feed!(w, me),
+    ok: (e, _w, me) => e.t === 'contact' && e.player === me.id && e.kind === 'jumpset' && e.grade !== 'poor' },
   serve: { id: 'serve', need: 3, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 9.2, 0, 0.8) : p.team === me.team ? v3(p.side * 4, 0, -2) : back(p)), feed: null,
     ok: (e, _w, me) => e.t === 'point' && e.team === me.team },
   block: { id: 'block', need: 2, frozen: () => false, home: (p, me) => (p === me ? v3(p.side * 0.9, 0, 0.3) : p.team === me.team ? v3(p.side * 5, 0, -0.5) : p.slot ? v3(p.side * 1.1, 0, -2) : v3(p.side * 3.4, 0, 0.4)),
@@ -38,4 +44,4 @@ export const DRILLS: Record<DrillId, Drill> = {
     },
     ok: (e, _w, me) => e.t === 'contact' && e.player === me.id && e.kind === 'dig' },
 };
-export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'serve', 'block', 'dive'];
+export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'dump', 'fake', 'serve', 'block', 'dive'];

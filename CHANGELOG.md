@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.0: Every beast its own
+_2026-12-25 00:57_
+
+- Each animal has its own celebration: Capy floats, Plato moonwalks, Pip flaps, Bao drums
+- Two new lessons: the dump on two and the fake spike to set, nine in all
+- Long checks before this version: 16 matches in a row, all four playthroughs, random button mashing
+
 ## v1.9: Specials that sting
 _2026-12-25 00:48_
 

@@ -127,11 +127,19 @@ export class Rig {
     const mt = w.players[p.id ^ 1], dm = Math.hypot(mt.p.x - p.p.x, mt.p.z - p.p.z); if (w.phase === 'point' && p.mood > 0 && p.state === 'ground' && w.pt > 0.45 && dm < 1.7) {
       const k = loc({ x: (p.p.x + mt.p.x) / 2, y: (this.reach + mt.c.reach) / 2 - 0.25, z: (p.p.z + mt.p.z) / 2 }), on = dm < 1.35 ? 1 : 0; q.hl.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z - 0.12); q.hr.set(lerp(0.1, k.x, on), lerp(this.reach * 0.9, k.y, on), k.z + 0.12); q.hand = 1; q.rate = 24; q.roll = 0; q.pitch = 0.08;
     }
-    if (p.emoteT < 1.3 && p.state === 'ground' && w.phase === 'point') {
+    if (p.emoteT < (p.emote === 5 ? 1.9 : 1.3) && p.state === 'ground' && w.phase === 'point') {
       const u = p.emoteT, b = Math.sin(u * 14); q.hy = q.hp = 0; q.rate = 22; q.roll = 0; q.shut = 0; q.fl.set(0.02, 0, -L.hipZ * 1.5); q.fr.set(0.02, 0, L.hipZ * 1.5); this.root.position.y = y;
       if (p.emote === 1) { const k = 0.04 * b; q.pitch = -0.12; q.y = -0.03; q.hl.set(0.06, (0.8 + k) * H, -0.33 * H); q.hr.set(0.06, (0.8 + k) * H, 0.33 * H); q.mouth = 1; q.brow = 1; }
       else if (p.emote === 2) { const k = Math.sign(Math.sin(u * 9)); q.shut = 1; q.mouth = 0.8; q.roll = 0.16 * k; q.y = -0.05 + Math.abs(b) * 0.05; q.hl.set(0.12, (k > 0 ? 0.95 : 0.45) * H, -0.28 * H); q.hr.set(0.12, (k > 0 ? 0.45 : 0.95) * H, 0.28 * H); (k > 0 ? q.fl : q.fr).y = 0.14; }
       else if (p.emote === 3) { const k = smooth(Math.min(u, 1.3 - u) / 0.25); q.pitch = 0.95 * k; q.hl.set(0.1, 0.3 * H, -0.16 * H); q.hr.set(0.3 * k * H, 0.34 * H, 0.05); q.shut = 1; q.hp = -0.3 * k; }
+      else if (p.emote === 5) {
+        // Each animal's own: Capy floats in meditation, Bao drums on the chest, Pip almost flies, Plato moonwalks.
+        const k = smooth(clamp(Math.min(u, 1.9 - u) / 0.35, 0, 1)), id = p.c.id;
+        if (id === 'capybara') { this.root.position.y = y + k * (0.42 + 0.05 * Math.sin(u * 5)); q.shut = 1; q.mouth = 0; q.y = -0.03; q.hl.set(0.2 * H * k + 0.08, 0.36 * H, -0.26 * H); q.hr.set(0.2 * H * k + 0.08, 0.36 * H, 0.26 * H); q.fl.set(0.16 * k, 0.12 * k, 0.1 * k - 0.06); q.fr.set(0.16 * k, 0.12 * k, 0.06 - 0.1 * k); q.hp = 0.12; }
+        else if (id === 'panda') { const s = Math.sin(u * 22); q.pitch = -0.22 * k; q.mouth = 1; q.brow = 1; q.hp = 0.35 * k; q.hl.set((0.26 + 0.1 * Math.max(0, s)) * H, 0.6 * H, -0.1 * H - 0.1 * Math.max(0, s)); q.hr.set((0.26 + 0.1 * Math.max(0, -s)) * H, 0.6 * H, 0.1 * H + 0.1 * Math.max(0, -s)); q.roll = 0.06 * s; q.rate = 40; }
+        else if (id === 'penguin') { const f = Math.sin(u * 34); this.root.position.y = y + k * (0.3 + 0.1 * Math.sin(u * 7)); q.pitch = 0.25 * k; q.hp = 0.3; q.mouth = 1; q.hl.set(-0.02, (0.55 + 0.24 * f) * H, -0.5 * H); q.hr.set(-0.02, (0.55 + 0.24 * f) * H, 0.5 * H); q.fl.set(-0.08, 0.05 + 0.05 * f, -L.hipZ * 1.2); q.fr.set(-0.08, 0.05 - 0.05 * f, L.hipZ * 1.2); q.rate = 45; }
+        else { const g = Math.sin(clamp(u / 1.9, 0, 1) * Math.PI * 2) * 0.5, st = Math.sin(u * 10) * 0.16; this.root.position.x = x - Math.cos(p.yaw) * g; this.root.position.z = z - Math.sin(p.yaw) * g; q.pitch = 0.1; q.y = -0.05; q.fl.set(st, st < 0 ? 0 : 0.03, -L.hipZ * 1.1); q.fr.set(-st, st > 0 ? 0 : 0.03, L.hipZ * 1.1); q.hl.set(0.14 + st, 0.42 * H, -0.2 * H); q.hr.set(0.14, 0.98 * H, 0.12 * H); q.shut = 1; q.mouth = 0.4; q.hp = -0.25; }
+      }
       else { const k = clamp(u / 0.75, 0, 1); this.root.position.y = y + Math.sin(k * Math.PI) * 0.85; this.root.rotation.y = -p.yaw + smooth(k) * Math.PI * 4; q.hl.set(0.05, R * 0.95, -0.12); q.hr.set(0.05, R * 0.95, 0.12); q.fl.y = q.fr.y = Math.sin(k * Math.PI) * 0.16; q.mouth = 1; q.shut = 1; }
     }
     if (ready && p.state === 'ground' && !it) { q.y -= 0.03 * H; }

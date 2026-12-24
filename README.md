@@ -18,17 +18,17 @@
 | Special (hold) | LT | L2 | U or E | Num 4 |
 | Pause | Menu | Options | Esc | Esc |
 
-The right stick also aims. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: seven short lessons.
+The right stick also aims. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: nine short lessons.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch.
 - **Jump when the rings meet.** They show where and when to take off for a spike.
 - After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
-- Close balls get a **line call** in slow motion. Between points, press any hit button to show off.
+- Close balls get a **line call** in slow motion. Between points, press any hit button to show off; the special button does your beast's own celebration.
 
 ### In the air
-- **Spike**, **tip** over the hands, or **roll** a looping shot behind the block.
+- **Spike**, **tip** over the hands (stick forward pokes it deep), or **roll** a looping shot behind the block.
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
