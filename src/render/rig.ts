@@ -86,7 +86,11 @@ export class Rig {
     else if (p.state === 'land') { q.y = -0.15 * H * (1 - p.st / 0.14); q.pitch = 0.3; q.rate = 30; }
     else if (air) {
       const up = p.v.y > 0; q.fl.set(up ? -0.1 : 0.02, up ? 0.02 : 0.1, -L.hipZ); q.fr.set(up ? 0.12 : -0.12, up ? 0.12 : 0.05, L.hipZ); q.y = 0.02;
-      if (it === 'block' || (p.swing === 'block' && sw < 0.4)) {
+      if (p.joust) {
+        // Both palms on the ball, whole body behind it, legs kicking for something to push against.
+        const kick = Math.sin(t * 23 + p.id * 2) * 0.07 * H; q.hl.set(ball.x - 0.09, ball.y + 0.02, ball.z - 0.1); q.hr.set(ball.x - 0.09, ball.y + 0.02, ball.z + 0.1); q.pitch = 0.26 + Math.sin(t * 47) * 0.02; q.roll = Math.sin(t * 39 + p.id) * 0.03; q.rate = 40; q.hand = 1; q.shut = p.effort < 0.75 ? 1 : 0; q.mouth = 0.9;
+        q.fl.set(-0.2 * H + kick, 0.2, -L.hipZ); q.fr.set(-0.2 * H - kick, 0.1, L.hipZ);
+      } else if (it === 'block' || (p.swing === 'block' && sw < 0.4)) {
         const b = p.blockShape().plates.map((k) => loc(k.c)).sort((m, n) => m.z - n.z); q.hl.copy(b[0]); q.hr.copy(b[1]); if (p.handsDown) { q.hl.set(0.1, 0.5 * H, -0.3 * H); q.hr.set(0.1, 0.5 * H, 0.3 * H); } q.pitch = 0.1; q.rate = 34; q.hand = 1;
       } else { q.hl.set(0.32 * H * 0.6, R * 0.94, -0.16 * H); q.hr.set(-0.3 * H * 0.7, R * 0.84, 0.3 * H * 0.7); q.pitch = -0.2; q.twist = 0.5; q.rate = 24;
         // Heels kick back while the arm is drawn, then both legs whip through with the swing.

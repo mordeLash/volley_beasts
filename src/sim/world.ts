@@ -9,7 +9,7 @@ import { DRILLS, type Drill, type DrillId } from './drills.ts';
 
 export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
-export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor';
+export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor' | 'joust';
 export type GameEvent =
   | { t: 'contact'; player: number; kind: Intent | 'serve'; grade: Grade; speed: number; p: V3; special: boolean; serve?: ServeKind; note?: 'pancake' | 'chain' }
   | { t: 'block'; player: number; p: V3; edge: number; speed: number }
@@ -17,6 +17,7 @@ export type GameEvent =
   | { t: 'ball'; kind: BallHit['kind']; p: V3; n: V3; speed: number }
   | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
   | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
+  | { t: 'joust' | 'jousted'; player: number; rival: number; p: V3; even: boolean }
   | { t: 'five'; p: V3 }
   | { t: 'emote'; player: number; kind: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
@@ -55,6 +56,8 @@ export class World {
   holder = -1; crossed = false;
   /** Perfect touches in a row on this side of the net. Two of them make the third one count for more. */
   chain = 0; longest = 0; private fived = false;
+  /** Two rivals pushing the ball at each other above the tape. push runs from -1 to 1; above 0 the left pair is winning. */
+  joust: { a: number; b: number; t: number; push: number; y: number; z: number; /** How each side feels today: chance, for the computer only. */ form: [number, number] } | null = null; private jousted = -1;
   drill: Drill | null = null; drillOk = 0; private drillHit = false;
 
   constructor(cfg: MatchConfig) {
@@ -87,7 +90,7 @@ export class World {
     if (this.drill?.feed) { this.holder = -1; this.ball.p = v3(0, -3, 0); this.ball.v = v3(); this.ballPrev = copy(this.ball.p); }
     this.ball.live = false; this.ball.float = 0; this.toPlay = this.serving === 0 ? 1 : 0;
     if (this.cfg.follow && s.human < 0 && this.mate(s).human >= 0) this.swap(this.mate(s), s);
-    for (const p of this.players) { p.emoteT = 9; p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
+    this.joust = null; this.jousted = -1; for (const p of this.players) { p.joust = false; p.emoteT = 9; p.mood = 0; p.disarm(); p.serve = null; if (p.state !== 'ground') p.go('ground'); p.p.y = 0; p.v = v3(); }
   }
 
   /** Advances one fixed step. inputs is indexed by control slot (one per human). */
@@ -101,9 +104,9 @@ export class World {
       p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.drill?.frozen(p, this.me()) ? noInput() : this.ai.think(p, dt);
     }
     if (this.phase === 'ready') this.readyStep(dt);
-    for (const p of this.players) this.stepPlayer(p, dt);
+    for (const p of this.players) if (!p.joust) this.stepPlayer(p, dt);
     this.separate();
-    if (this.ball.live) this.stepLive(dt);
+    if (this.joust) this.stepJoust(dt); else if (this.ball.live) this.stepLive(dt);
     else if (this.holder >= 0) this.carry(this.players[this.holder]);
     if (this.drill && !this.drillHit) for (let k = seen; k < this.events.length; k++) if (this.drill.ok(this.events[k], this, this.me())) { this.drillHit = true; this.drillOk++; this.emit({ t: 'drill' }); break; }
     if (this.phase === 'point' && this.pt > (this.drill ? 1.1 : 2.6)) this.nextPoint();
@@ -302,12 +305,58 @@ export class World {
     if (c > 1 && was > 1) return;
     // Take the ball at its best moment: as soon as it stops getting closer to ideal.
     if (c < was - 1e-5 && c > 0.012) return;
-    this.contact(p, k, 1 - Math.sqrt(Math.min(1, Math.min(c, was))));
+    const rival = this.handsInTheWay(p, k); if (rival) this.startJoust(p, rival); else this.contact(p, k, 1 - Math.sqrt(Math.min(1, Math.min(c, was))));
+  }
+
+  // ---------------------------------------------------------------- jousts
+  /** A full swing at a tight ball, straight into a rival's hands. A tip or a roll goes over them instead. */
+  private handsInTheWay(p: Player, k: Intent): Player | null {
+    const b = this.ball.p; if (k !== 'spike' || p.armedSpecial || this.drill || Math.abs(b.x) > 0.9 || b.y < COURT.netH + 0.05) return null;
+    return this.players.find((q) => q.team !== p.team && q.blocking() && q.cool <= 0 && Math.abs(q.p.x) < 0.95 && Math.abs(q.p.z + q.lean * 0.34 - b.z) < 0.4 && q.p.y + q.c.reach > b.y - 0.12) ?? null;
+  }
+  private startJoust(p: Player, q: Player): void {
+    const b = this.ball; this.heavy = this.feint = this.sting = 0; b.float = 0;
+    for (const h of [p, q]) {
+      if (this.cfg.follow && h.human < 0 && this.mate(h).human >= 0) this.swap(this.mate(h), h);
+      h.disarm(); h.arm('block', false); h.handsDown = false; h.lean = 0; h.push = 0.4; h.v = v3(); h.joust = true; h.effort = 0.4;
+    }
+    this.joust = { a: p.team === 0 ? p.id : q.id, b: p.team === 0 ? q.id : p.id, t: 0, push: -p.side * 0.08, y: clamp(b.p.y, COURT.netH + 0.24, COURT.netH + 0.42), z: (b.p.z + q.p.z) / 2, form: [this.rng.range(0.68, 1.32), this.rng.range(0.68, 1.32)] };
+    this.emit({ t: 'joust', player: p.id, rival: q.id, p: copy(b.p), even: false });
+  }
+  /** Both hang in the air while they push: people by hammering any hit button, the computer as hard as its level allows. */
+  private stepJoust(dt: number): void {
+    const j = this.joust!, b = this.ball; j.t += dt; let force = 0;
+    for (const id of [j.a, j.b]) {
+      const p = this.players[id], i = p.inp; p.st += dt; p.it = 0.1; p.swingT += dt;
+      if (p.human >= 0) {
+        if (p.pressed('jump') || p.pressed('hit') || p.pressed('touch') || p.pressed('set')) p.effort = Math.min(1, p.effort + (this.cfg.assist ? 0.28 : 0.24));
+        p.effort = Math.max(p.effort * Math.exp(-2.2 * dt), clamp(i.mx * -p.side, 0, 1) * 0.35);
+      } else p.effort = clamp(p.effort + (this.ai.shove(p) * j.form[p.team] - p.effort) * damp(6, dt) + this.rng.gauss() * 0.03, 0, 1);
+      force -= p.side * p.effort * (0.85 + 0.3 * (p.c.power - 0.5));
+      const k = damp(11, dt), x = p.side * Math.max(0.36, 0.5 + p.side * j.push * 0.16), y = clamp(j.y - p.c.reach, 0.05, p.c.jump);
+      p.v = v3(); p.p.x += (x - p.p.x) * k; p.p.y += (y - p.p.y) * k; p.p.z += (j.z - p.p.z) * k; p.turn(p.side < 0 ? 0 : Math.PI, dt, 14);
+    }
+    j.push = clamp(j.push + force * 3.4 * dt, -1, 1);
+    const k = damp(24, dt); b.p.x += (j.push * 0.2 - b.p.x) * k; b.p.y += (j.y - b.p.y) * k; b.p.z += (j.z - b.p.z) * k; b.v = v3(); b.w = v3(0, 0, -j.push * 6);
+    if (Math.abs(j.push) >= 1 || j.t > 1.15) this.endJoust();
+  }
+  private endJoust(): void {
+    const j = this.joust!, b = this.ball, r = this.rng, lead = Math.abs(j.push), even = lead < 0.07;
+    const w = this.players[j.push >= 0 ? j.a : j.b], l = this.players[j.push >= 0 ? j.b : j.a], s = w.side, hide = this.mate(l).p.z > j.z ? -1 : 1;
+    const a = w.human >= 0 ? w.aim() : { x: 0, z: r.chance(0.6) ? hide * r.range(0.3, 0.9) : r.range(-0.6, 0.6) };
+    const depth = even ? r.range(0.9, 1.9) : 1.5 + lead * 1.3 + clamp(a.x * -s, -1, 1) * 0.7, t = v3(-s * depth, BALL.r, clamp(j.z + (even ? r.gauss() * 0.8 : a.z * 1.9), -3.5, 3.5));
+    this.joust = null;
+    for (const p of [w, l]) { p.joust = false; p.disarm(); p.cool = p === l ? 0.55 : 0.35; p.swing = 'block'; p.swingT = 0; p.v = v3(p.side * (p === l ? 1.8 : 0.5), even ? 0 : p === w ? 0.8 : -0.6, 0); }
+    this.registerTouch(w, 'block'); this.jousted = w.id; this.attacker = w.id; this.chain = 0; this.gain(w, 10);
+    // A clear win is slammed down. A narrow one only drops over, and a dead heat pops up for anyone to chase.
+    if (even) b.v = solveArc(b.p, t, b.p.y + 1.7); else if (lead < 0.35) b.v = solveArc(b.p, t, b.p.y + 0.2); else { const d = Math.hypot(t.x - b.p.x, t.y - b.p.y, t.z - b.p.z), v = 8 + lead * 3.5; b.v = v3(((t.x - b.p.x) / d) * v, ((t.y - b.p.y) / d) * v, ((t.z - b.p.z) / d) * v); }
+    b.w = spin(b.v.x, b.v.z, 8); b.age = 0; b.side = s;
+    this.emit({ t: 'jousted', player: w.id, rival: l.id, p: copy(b.p), even }); this.repath();
   }
 
   private registerTouch(p: Player, kind: Intent | 'serve', block = false): void {
     if (this.lastTeam !== p.team) { this.touches = 0; }
-    this.touches++; this.lastTeam = p.team; this.lastPlayer = p.id; this.lastKind = kind; this.lastBlock = block;
+    this.jousted = -1; this.touches++; this.lastTeam = p.team; this.lastPlayer = p.id; this.lastKind = kind; this.lastBlock = block;
     this.contactId++; this.contactT = this.time; this.rally++; p.stats.touches++;
   }
 
@@ -478,7 +527,8 @@ export class World {
   private stepLive(dt: number): void {
     const b = this.ball, px = b.p.x, py = b.p.y, pz = b.p.z, plates: Plate[] = [], caps: Capsule[] = [];
     if (this.phase === 'rally') {
-      for (const p of this.players) this.tryContact(p);
+      for (const p of this.players) if (!this.joust) this.tryContact(p);
+      if (this.joust) return;
       const sp = Math.hypot(b.v.x, b.v.y, b.v.z);
       for (const p of this.players) {
         if (p.cool > 0) continue;
@@ -521,7 +571,7 @@ export class World {
     const team = (p.x < 0 ? 0 : 1) as 0 | 1, last = this.lastTeam as 0 | 1, other = (t: number): 0 | 1 => (t === 0 ? 1 : 0);
     if (inside && team !== last) {
       const k = this.lastKind;
-      this.award(last, k === 'serve' ? 'ace' : k === 'block' ? 'block' : k === 'tip' ? (this.touches === 2 ? 'dump' : 'tip') : 'kill', this.lastPlayer, p, true);
+      this.award(last, this.jousted >= 0 ? 'joust' : k === 'serve' ? 'ace' : k === 'block' ? 'block' : k === 'tip' ? (this.touches === 2 ? 'dump' : 'tip') : 'kill', this.lastPlayer, p, true);
     } else if (inside) {
       // Down on the side of whoever touched it last: a block stuffed them, or they failed to get it over.
       const att = this.attacker >= 0 && this.players[this.attacker].team !== last && this.touches <= 1;

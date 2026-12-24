@@ -200,5 +200,12 @@
    "skip": 0.6,
    "dur": 2.0
   }
+ ],
+ "v2.5": [
+  {
+   "query": "demo=1&seed=1&noreplay=1",
+   "skip": 8.3,
+   "dur": 3.2
+  }
  ]
 }

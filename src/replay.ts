@@ -5,14 +5,14 @@ import type { Ball } from './sim/ball.ts';
 import { BALL, COURT } from './sim/constants.ts';
 
 interface Snap { t: number; ball: Ball; pl: Player[]; w: Pick<World, 'phase' | 'pt' | 'toPlay' | 'chaser' | 'lastTeam' | 'touches' | 'winner' | 'land' | 'landT' | 'time'> }
-const KEYS = ['state', 'st', 'intent', 'it', 'yaw', 'swing', 'swingT', 'lean', 'push', 'handsDown', 'mood', 'armedSpecial'] as const;
+const KEYS = ['state', 'st', 'intent', 'it', 'yaw', 'swing', 'swingT', 'lean', 'push', 'handsDown', 'mood', 'armedSpecial', 'joust'] as const;
 
 /** Keeps the last few seconds of play and shows them again as a "ghost" world the normal view can draw. */
 export class Replay {
   private buf: Snap[] = []; private n = 0; playing = false; private at = 0; private end = 0; private i = 0; ghost: World | null = null; private events: { t: number; e: GameEvent }[] = []; private quiet = 0; rate = 0.42; hold = 0;
   reset(): void { this.buf.length = 0; this.events.length = 0; this.playing = false; this.ghost = null; this.quiet = 0; }
   record(w: World, events: GameEvent[]): void {
-    for (const e of events) if (e.t === 'contact' || e.t === 'block' || e.t === 'ball' || e.t === 'land' || e.t === 'jump' || e.t === 'dive') this.events.push({ t: w.time, e });
+    for (const e of events) if (e.t === 'contact' || e.t === 'block' || e.t === 'joust' || e.t === 'jousted' || e.t === 'ball' || e.t === 'land' || e.t === 'jump' || e.t === 'dive') this.events.push({ t: w.time, e });
     if (this.n++ % 2) return; const b = w.ball;
     const pl = w.players.map((p) => { const q = Object.create(Player.prototype) as Player; q.id = p.id; q.team = p.team; q.slot = p.slot; q.c = p.c; q.side = p.side; q.human = -1; q.p = copy(p.p); q.v = copy(p.v); q.prev = q.p; for (const k of KEYS) (q as unknown as Record<string, unknown>)[k] = p[k]; q.serve = p.serve ? { ...p.serve } : null; q.hype = 0; return q; });
     this.buf.push({ t: w.time, ball: { ...b, p: copy(b.p), v: copy(b.v), w: copy(b.w) }, pl, w: { phase: w.phase, pt: w.pt, toPlay: w.toPlay, chaser: [...w.chaser], lastTeam: w.lastTeam, touches: w.touches, winner: w.winner, land: w.land, landT: w.landT, time: w.time } });
@@ -20,7 +20,7 @@ export class Replay {
   }
   /** Decides whether the point that just ended deserves another look. */
   wants(w: World, why: string, special: boolean): boolean {
-    this.quiet++; const s = (special ? 3 : 0) + (why === 'block' ? 2 : why === 'tool' ? 2 : why === 'ace' ? 1 : 0) + (w.rally >= 9 ? 2 : w.rally >= 6 ? 1 : 0) + (why === 'kill' || why === 'dump' ? 0.6 : 0) + this.quiet * 0.3;
+    this.quiet++; const s = (special ? 3 : 0) + (why === 'block' || why === 'joust' ? 2 : why === 'tool' ? 2 : why === 'ace' ? 1 : 0) + (w.rally >= 9 ? 2 : w.rally >= 6 ? 1 : 0) + (why === 'kill' || why === 'dump' ? 0.6 : 0) + this.quiet * 0.3;
     if (s < 2.6 || this.quiet < 2) return false; this.quiet = 0; return true;
   }
   /** How far a landing was from the nearest line that mattered, in centimetres. Negative is in. Null when it was not close. */

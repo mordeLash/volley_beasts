@@ -38,7 +38,7 @@ export class Audio {
     const c = this.ctx!, s = c.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(g).connect(to ?? this.sfx); s.start(t); s.stop(t + dur + 0.02);
   }
   ball = 'match'; private song = SONGS.beach;
-  play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
+  play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'strain' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
     // A coconut knocks, a beach ball booms.
     if (this.ball !== 'match' && ['spike', 'bump', 'set', 'tip', 'block'].includes(k)) { if (this.ball === 'coconut') { this.o(t, 0.07, 'triangle', 760 * j, 520, 0.6); this.o(t + 0.004, 0.05, 'sine', 1480 * j, 1100, 0.25); } else this.o(t, 0.2, 'sine', 330 * j, 170, 0.5, 0.004); }
@@ -60,6 +60,7 @@ export class Audio {
       case 'back': this.o(t, 0.12, 'triangle', 520, 330, 0.18); break;
       case 'jump': if (this.hall) { this.o(t, 0.09, 'triangle', 1750 * j, 2500 * j, 0.05, 0.01); this.o(t, 0.1, 'sine', 110, 60, 0.35); break; } this.n(t, 0.13, 'lowpass', 900, 300, 0.5, 0.34); break;
       case 'dive': this.n(t, 0.42, 'bandpass', 1500, 420, 0.6, 0.4, 0.03); break;
+      case 'strain': this.o(t, 1.15, 'sawtooth', 62, 168, 0.16 * v, 0.1); this.o(t, 1.15, 'triangle', 124, 340, 0.2 * v, 0.1); for (let i = 0; i < 15; i++) this.n(t + i * 0.075, 0.05, 'bandpass', 500 + i * 70, 400, 2, (0.2 + i * 0.022) * v); break;
       case 'whoosh': this.n(t, 0.16, 'bandpass', 700, 2200, 1.1, 0.36, 0.05); break;
       case 'clap': this.n(t, 0.06, 'bandpass', 1500 * j, 1100, 1, 0.9 * v); this.n(t + 0.012, 0.09, 'bandpass', 2300, 1500, 0.8, 0.5 * v); break;
       case 'rocket': this.o(t, 0.5, 'sine', 90, 34, 0.5 * v); this.n(t, 0.5, 'lowpass', 700, 120, 0.5, 0.5 * v); for (let i = 0; i < 14; i++) this.n(t + 0.25 + Math.random() * 0.8, 0.03, 'highpass', 3500, 3000, 1, 0.06 * v); break;

@@ -50,6 +50,8 @@ export class Player {
     this.yaw = team === 0 ? 0 : Math.PI;
   }
   get airborne(): boolean { return this.state === 'air'; }
+  /** Pushing against a rival over the tape, and how hard (0..1). */
+  joust = false; effort = 0;
   pressed(k: 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special'): boolean { return this.inp[k] && !this.old[k]; }
   aim(): { x: number; z: number } {
     const i = this.inp, m = Math.hypot(i.ax, i.az);

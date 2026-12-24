@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.5: Joust
+_2026-12-25 01:38_
+
+- Jousts: spike a tight ball into a blocker's hands and both of you hang there pushing, so hammer a button to win it
+- Dumping on the second touch surprises defenders
+- Four new medals, twenty-eight in all
+
 ## v2.4: Good manners
 _2026-12-25 01:24_
 

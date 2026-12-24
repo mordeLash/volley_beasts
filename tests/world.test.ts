@@ -51,7 +51,7 @@ test('every tour round can be played to the end, with rival names and the right 
 });
 test('three perfect touches in a row make a harder spike', () => {
   const by: Record<string, number[]> = { chain: [], plain: [] };
-  for (let s = 0; s < 16; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda') by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
+  for (let s = 0; s < 26; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda') by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
   const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`); assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
 });
 
@@ -73,3 +73,18 @@ test('a mistimed jump serve is caught and tried again, and the server stays on t
   }
   assert.ok(tosses >= 2 && served > 0, `${tosses} tosses, ${served} serves`); assert.ok(low >= 0, 'lowest ' + low); assert.ok(high < 0.6, 'highest while not jumping ' + high);
 });
+
+/** Two rivals at the tape with a tight ball between them; the left one swings (or tips) at it. */
+function atTheTape(hit: 'hit' | 'touch', rate: number, seed: number): { w: World; events: GameEvent[] } {
+  const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'capybara']], humans: [0, -1, 1, -1], seed }), all: GameEvent[] = []; w.phase = 'rally'; w.ball.live = true; w.lastTeam = 0; w.touches = 2; w.lastPlayer = 1;
+  const p = w.players[0], q = w.players[2]; p.go('air'); q.go('air'); q.arm('block', false); q.st = 0.2; for (const h of [p, q]) { h.p = { x: h.side * 0.75, y: h === p ? 0.62 : 0.85, z: 0 }; h.prev = { ...h.p }; h.v = { x: 0, y: 1, z: 0 }; }
+  w.ball.p = { x: -0.5, y: 2.78, z: 0 }; w.ball.v = { x: 0, y: -0.5, z: 0 }; w.repath();
+  for (let i = 0; i < 220; i++) { const a = noInput(), b = noInput(), per = 120 / rate; if (i < 4) a[hit] = true; else a.jump = i % per < per / 2; b.jump = i % 60 < 30; w.step([a, b]); all.push(...w.events); w.events.length = 0; if (all.some((e) => e.t === 'jousted')) break; }
+  return { w, events: all };
+}
+test('a full swing into the hands at the tape is a joust, and pushing harder wins it', () => {
+  let won = 0; for (let s = 0; s < 10; s++) { const { w, events } = atTheTape('hit', 8, s); const a = events.find((e) => e.t === 'joust'), z = events.find((e) => e.t === 'jousted'); assert.ok(a && z, 'no joust'); assert.equal(w.joust, null); assert.ok(w.players.every((p) => !p.joust)); if (z.t === 'jousted' && z.player === 0) { won++; assert.ok(w.land.x > 0, 'the ball drops on the loser\'s side'); } }
+  assert.equal(won, 10);
+});
+test('a tip goes over the hands instead of jousting', () => { for (let s = 0; s < 6; s++) assert.ok(!atTheTape('touch', 8, s).events.some((e) => e.t === 'joust')); });
+

@@ -148,10 +148,12 @@ function onEvent(e: GameEvent): void {
   const buzz = (id: number, s: number, w: number, ms: number): void => { const p = world.players[id]; if (live && p && p.human >= 0) input.shake(devs[p.human], s, w, ms); };
   switch (e.t) {
     case 'contact': { lastSpecial = e.special; const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (live && hard && (e.special || e.note === 'chain')) ui.rush(view, e.p, e.special ? '#d9b8ff' : '#ffe08a'); if (e.special) audio.play('special', vol); if (e.note === 'chain' && live) { audio.play('special', 0.7); stop = Math.max(stop, 0.09); } if (live) incoming(e.player, e.kind); break; }
+    case 'joust': audio.play('block', vol); audio.play('strain', vol); buzz(e.player, 0.35, 0.9, 1100); buzz(e.rival, 0.35, 0.9, 1100); break;
+    case 'jousted': audio.play(e.even ? 'bump' : 'spike', vol); if (!e.even) audio.play('block', vol * 0.8); if (live) stop = Math.max(stop, 0.07); buzz(e.player, 1, 0.8, 200); buzz(e.rival, 0.6, 1, 260); break;
     case 'block': audio.play('block', vol); if (live) stop = Math.max(stop, 0.06); buzz(e.player, 1, 1, 200); break;
     case 'body': audio.play('bump', vol); buzz(e.player, 0.8, 0.5, 160); break;
     case 'ball': if (e.kind === 'ground') audio.play('sand', vol * Math.min(1, 0.25 + e.speed / 14)); else audio.play(e.kind === 'net' ? 'net' : e.kind === 'tape' ? 'tape' : 'post', vol * Math.min(1, e.speed / 8)); break;
-    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
+    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
     case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
     case 'emote': audio.play('perfect', 0.6); break;
     case 'five': audio.play('clap', vol); break;
@@ -189,7 +191,7 @@ function advance(dt: number, draw = true): void {
   if (!replay.playing) held = true; else if (!devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; })) held = false;
   if (replay.playing && draw) {
     if (mode === 'pause') { view.frame(replay.ghost!, 1, 0); return; }
-    const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block') audio.play('block', 0.7); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
+    const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block' || e.t === 'joust') audio.play('block', 0.7); else if (e.t === 'jousted') audio.play('spike', 0.6); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
     if (!setCall && replay.hold < 1.45) { setCall = true; ui.announce(call, '', call.startsWith('IN') ? 'gold low' : 'c1 low'); audio.play(call.startsWith('IN') ? 'cheer' : 'aww', 0.6); }
     view.shake *= 0.5; view.zoom = 0; view.frame(replay.ghost!, r.a, dt * replay.rate); audio.update(dt); if (!replay.playing || devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; }) && replaySkip()) endReplay(); return;
   }
@@ -198,7 +200,7 @@ function advance(dt: number, draw = true): void {
   if (acc > 0.1) acc = 0;
   if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
-  if (!opt.shake) view.shake = 0; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
+  view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
   if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
   if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; finish(); } } }
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);

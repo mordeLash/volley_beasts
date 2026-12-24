@@ -25,7 +25,7 @@ export interface MenuItem { label: string; value?: () => string; act?: () => voi
 export interface Seat { dev: Device; team: 0 | 1; pick: number; locked: boolean }
 
 const el = (cls: string, html = ''): HTMLElement => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
-const WHY: Record<string, [string, string]> = { kill: ['KILL!', ''], ace: ['ACE!', 'untouched serve'], block: ['BLOCKED!', 'stuffed straight back'], out: ['OUT!', 'landed past the line'], net: ['NET!', 'did not make it over'], tool: ['TOOL!', 'off the block and out'], tip: ['TIP!', 'just over the hands'], dump: ['DUMP!', 'sneaky second touch'], fault: ['FAULT!', 'service error'], antenna: ['ANTENNA!', 'touched the antenna'], floor: ['DROPPED!', 'nobody got there'] };
+const WHY: Record<string, [string, string]> = { kill: ['KILL!', ''], ace: ['ACE!', 'untouched serve'], block: ['BLOCKED!', 'stuffed straight back'], joust: ['JOUST!', 'won the battle at the net'], out: ['OUT!', 'landed past the line'], net: ['NET!', 'did not make it over'], tool: ['TOOL!', 'off the block and out'], tip: ['TIP!', 'just over the hands'], dump: ['DUMP!', 'sneaky second touch'], fault: ['FAULT!', 'service error'], antenna: ['ANTENNA!', 'touched the antenna'], floor: ['DROPPED!', 'nobody got there'] };
 
 export class UI {
   root: HTMLElement; input: Input; private screen: HTMLElement | null = null; private items: MenuItem[] = []; private sel = 0; private hud: HTMLElement | null = null; private hint: HTMLElement | null = null; private hintKey = ''; private tags: HTMLElement[] = []; private hypes: HTMLElement[] = []; private lastScore = ''; private annE: HTMLElement | null = null; hints = true; onMove: () => void = () => {}; private coachE: HTMLElement | null = null;
@@ -83,7 +83,7 @@ export class UI {
   controls(back: () => void, change?: () => void): void {
     const f = this.fam(), g = (a: Action): string => glyph(f, a), r = (k: string, t: string): string => `<span>${k}</span><span>${t}</span>`;
     this.menu('dim', `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. At the net on defence: block')}${r(g('dive'), 'Dive')}
-    <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
+    <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r('Joust', 'Both on the ball at the net: hammer any hit button')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
     <h3>Serving</h3>${r(g('hit'), 'Jump serve: fast topspin')}${r(g('set'), 'Jump float: wobbles')}${r(g('jump'), 'Standing float')}${r(g('touch'), 'Underhand sky ball')}<span style="grid-column:1/-1">Press once to toss, then again as the ball meets your hand.</span></div></div>`, [...(change ? [{ label: 'Change buttons', act: change }] : []), { label: 'Back', act: back }]); (this.screen!.querySelector('.menu') as HTMLElement).style.cssText = 'flex-direction:row;margin-top:1em;min-width:0';
   }
 
@@ -113,16 +113,22 @@ export class UI {
       const t = el('tagp', `P${p.human + 1}`); t.style.background = SLOT_COLORS[p.human]; t.dataset.h = '' + p.human; this.hud!.append(t); this.tags.push(t); });
     this.hint = el('hint'); this.hint.style.display = 'none'; this.hud.append(this.hint); this.hintKey = '';
   }
-  endHud(): void { this.hud?.remove(); this.hud = null; this.hint = null; this.tags = []; this.hypes = []; this.coachE = null; this.annE?.remove(); this.root.querySelectorAll('.pop').forEach((p) => p.remove()); }
+  endHud(): void { this.hud?.remove(); this.hud = null; this.tugE = null; this.hint = null; this.tags = []; this.hypes = []; this.coachE = null; this.annE?.remove(); this.root.querySelectorAll('.pop').forEach((p) => p.remove()); }
   private prevPts = [0, 0];
+  /** The tug-of-war bar while two rivals push the ball at each other. */
+  private tugE: HTMLElement | null = null;
+  private tug(w: World, H: HTMLElement, devs: Device[]): void {
+    const j = w.joust; if (!j || !this.tugE) { if (this.tugE) { this.tugE.remove(); this.tugE = null; } if (!j) return; const me = [j.a, j.b].map((i) => w.players[i]).filter((p) => p.human >= 0); this.tugE = el('tug', `<div class="big">${me.length ? 'Push!' : 'Joust!'}</div><div class="bar"><i></i><b></b></div>${me.length ? `<div class="how">Hammer ${me.map((p) => glyph(this.input.family(devs[p.human]), 'hit')).join(' ')}</div>` : ''}`); H.append(this.tugE); }
+    const k = 50 + j.push * 50; (this.tugE.querySelector('i') as HTMLElement).style.width = k + '%'; (this.tugE.querySelector('b') as HTMLElement).style.left = k + '%';
+  }
   frame(w: World, view: View, devs: Device[]): void {
     const H = this.hud; if (!H) return; const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}`; const we = H.querySelector<HTMLElement>('.wind'); if (we) { const s = Math.hypot(w.wind.x, w.wind.z); (we.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(w.wind.z * 0.55, w.wind.x).toFixed(2)}rad) scale(${(0.7 + s * 0.09).toFixed(2)})`; const tx = `${s.toFixed(1)} m/s`; if (we.lastElementChild!.textContent !== tx) we.lastElementChild!.textContent = tx; }
-    if (key !== this.lastScore) {
+    this.tug(w, H, devs); if (key !== this.lastScore) {
       this.lastScore = key; const n = H.querySelectorAll<HTMLElement>('.sb .n'), pt = w.matchPoint(); [0, 1].forEach((t) => { if (n[t].textContent !== '' + w.score[t]) { n[t].textContent = '' + w.score[t]; if (w.score[t] > this.prevPts[t]) { n[t].classList.remove('bump'); void n[t].offsetWidth; n[t].classList.add('bump'); } } this.prevPts[t] = w.score[t]; });
       H.querySelectorAll('.srv').forEach((s, t) => s.classList.toggle('on', w.serving === t)); H.querySelectorAll('.pips').forEach((s, t) => { s.textContent = '★'.repeat(w.sets[t]); }); H.querySelector('.mp')?.remove(); if (pt >= 0 && w.phase !== 'over' && !w.cfg.drill) H.append(el('mp big', 'Match point'));
     }
     for (const h of this.hypes) { const p = w.players.find((q) => q.human === +h.dataset.h!); if (!p) continue; const nm = h.querySelector('.big')!; if (nm.textContent !== p.c.name) { nm.textContent = p.c.name; h.classList.remove('full'); h.querySelector('small')!.innerHTML = ''; } (h.querySelector('i') as HTMLElement).style.width = p.hype + '%'; const full = p.hype >= 100; if (h.classList.contains('full') !== full) { h.classList.toggle('full', full); h.querySelector('small')!.innerHTML = full ? `Hold ${glyph(this.input.family(devs[p.human]), 'special')} + hit: ${p.c.special}` : ''; } }
-    for (const t of this.tags) { const p = w.players.find((r) => r.human === +t.dataset.h!); if (!p) continue; const q = view.project({ x: p.p.x, y: p.p.y + p.c.height + 0.32, z: p.p.z }); t.style.left = q.x + 'px'; t.style.top = q.y + 'px'; }
+    for (const t of this.tags) { const p = w.players.find((r) => r.human === +t.dataset.h!); if (!p) continue; const q = view.project({ x: p.p.x, y: p.p.y + p.c.height + 0.32, z: p.p.z }); t.style.left = q.x + 'px'; t.style.top = q.y + 'px'; t.style.visibility = p.joust ? 'hidden' : ''; }
     this.hintFor(w, devs);
   }
   private hintFor(w: World, devs: Device[]): void {
@@ -131,11 +137,11 @@ export class UI {
       if (p.state === 'serve') k = p.serve ? (p.serve.done ? '' : 'swing') : 'serve';
       else if (w.phase === 'rally') {
         const mine = w.toPlay === p.team, me = w.chaser[p.team] === p.id, n = w.lastTeam === p.team ? w.touches : 0;
-        if (p.state === 'air') k = p.intent === 'block' ? 'blk' : w.canTouch(p) ? 'air' : ''; else if (mine && me) k = n === 0 ? 'pass' : n === 1 ? 'set' : 'att'; else if (!mine && Math.abs(p.p.x) < 2.6) k = 'def'; else if (mine && n >= 1) k = 'wait';
+        if (p.state === 'air') k = p.joust ? 'joust' : p.intent === 'block' ? 'blk' : w.canTouch(p) ? 'air' : ''; else if (mine && me) k = n === 0 ? 'pass' : n === 1 ? 'set' : 'att'; else if (!mine && Math.abs(p.p.x) < 2.6) k = 'def'; else if (mine && n >= 1) k = 'wait';
       }
     } else p = undefined;
     const f = p ? this.input.family(devs[p.human]) : 'xbox'; if (k + f === this.hintKey) return; this.hintKey = k + f; const g = (a: Action, t: string): string => `<span>${glyph(f, a)} ${t}</span>`;
-    const T: Record<string, string> = { serve: g('hit', 'Jump serve') + g('set', 'Jump float') + g('jump', 'Float') + g('touch', 'Underhand'), swing: g('hit', 'Hit it at the top!'), pass: g('touch', 'Pass') + g('dive', 'Dive'), set: g('set', 'Set') + g('jump', 'Jump, then dump or fake'), att: g('jump', 'Jump when the rings meet') , air: g('hit', 'Spike') + g('touch', 'Tip') + g('dive', 'Roll shot') + g('set', 'Fake set'), def: g('jump', 'Block') + g('dive', 'Dive'), blk: '<span>Stick moves your hands</span>', wait: '<span>Get ready to attack</span>' };
+    const T: Record<string, string> = { serve: g('hit', 'Jump serve') + g('set', 'Jump float') + g('jump', 'Float') + g('touch', 'Underhand'), swing: g('hit', 'Hit it at the top!'), pass: g('touch', 'Pass') + g('dive', 'Dive'), set: g('set', 'Set') + g('jump', 'Jump, then dump or fake'), att: g('jump', 'Jump when the rings meet') , air: g('hit', 'Spike') + g('touch', 'Tip') + g('dive', 'Roll shot') + g('set', 'Fake set'), def: g('jump', 'Block') + g('dive', 'Dive'), joust: g('hit', 'Hammer it!'), blk: '<span>Stick moves your hands</span>', wait: '<span>Get ready to attack</span>' };
     h.innerHTML = T[k] ?? ''; h.style.display = T[k] ? '' : 'none';
   }
   /** Anime speed lines closing in on the ball. */
@@ -154,7 +160,7 @@ export class UI {
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');
     } else if (e.t === 'drill') this.announce(['Nice!', 'Great!', 'Lovely!', 'Yes!'][(Math.random() * 4) | 0], '', 'gold');
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
-    else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
+    else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
   results(w: World, items: MenuItem[], title = '', note = ''): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');

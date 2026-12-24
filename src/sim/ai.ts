@@ -40,6 +40,8 @@ export class AI {
     return LEVELS[mateHuman && (this.level === 'easy' || this.level === 'normal') ? 'hard' : this.level];
   }
 
+  /** How hard the computer pushes in a joust. */
+  shove(p: Player): number { return 0.24 + 0.52 * this.lv(p).iq ** 0.8; }
   think(p: Player, _dt: number): PInput {
     const w = this.w, i = noInput(), L = this.lv(p), b = this.brains[p.id], r = w.rng;
     if (w.phase === 'serve' && w.server() === p) { this.serve(p, i, b, L); return i; }
@@ -50,6 +52,8 @@ export class AI {
       return i;
     }
     if (w.phase !== 'rally') return i;
+    // Cover behind a partner who is jousting: the ball will drop short.
+    if (w.joust) { if (!p.joust && p.state === 'ground') this.go(p, i, p.side * 3.5, w.joust.z * 0.5); return i; }
     if (b.cid !== w.contactId) {
       b.cid = w.contactId; b.jit = r.gauss() * L.jit; b.r = r.next(); b.r2 = r.next(); b.leave = r.gauss() * (0.5 - 0.4 * L.iq) + 0.12;
       b.dump = r.chance(w.mate(p).human >= 0 ? 0.03 : L.dump * TASTE[p.c.id].dump); b.quick = r.chance(0.3 * L.iq); b.fake = r.chance(0.3 * L.iq * (0.5 + p.c.set * 0.6)); b.shot = null; b.fired = false; b.jumped = b.going = false;
@@ -57,7 +61,8 @@ export class AI {
     if (this.seenOwn !== w.contactId) { this.seenOwn = w.contactId; if (w.lastTeam >= 0) this.pickBlocker(w.lastTeam as 0 | 1); }
     const used = w.lastTeam === p.team ? w.touches : 0;
     // Good defenders read the hitter's shoulders: the better the level, the more often they are already moving.
-    const read = b.r2 < 0.25 + 0.55 * L.iq * (0.6 + 0.4 * p.c.dig), blind = w.lastTeam !== p.team && w.time - w.contactT < L.react * (read ? 0.35 : 1) + (w.feint ? 0.3 : 0);
+    // Nobody expects the second touch to come over, so that takes longer to see.
+    const early = w.touches === 2 && (w.lastKind === 'tip' || w.lastKind === 'spike' || w.lastKind === 'roll'), read = !early && b.r2 < 0.25 + 0.55 * L.iq * (0.6 + 0.4 * p.c.dig), blind = w.lastTeam !== p.team && w.time - w.contactT < (L.react + (early ? 0.12 : 0)) * (read ? 0.35 : 1) + (w.feint ? 0.3 : 0);
     if (blind && p.state === 'ground') { if (w.toPlay === p.team && w.chaser[p.team] === p.id) this.go(p, i, p.p.x + (p.side * 5.2 - p.p.x) * 0.3, p.p.z * 0.85); return i; }
     if (w.toPlay === p.team && used < 3) {
       if (w.chaser[p.team] === p.id) this.playBall(p, i, b, L, used); else this.support(p, i, used);
