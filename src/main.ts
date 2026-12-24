@@ -17,10 +17,12 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
-const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify(opt)); } catch { /* fine */ } apply(); };
+// Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
+if (opt.snowy) opt.court = 'snow';
+const save = (): void => { try { localStorage.setItem('beach-beasts', JSON.stringify({ ...opt, snowy: opt.court === 'snow', court: opt.court === 'snow' ? 'beach' : opt.court })); } catch { /* fine */ } apply(); };
 const medals = new Medals(opt.medals, opt.wonWith); medals.onWin = (m) => { opt.medals = [...medals.have]; save(); audio.play('special'); ui.medal(m, medals.have.size === STAR ? 'and a new outfit: Superstar' : m.how); };
 /** The court needs 3D graphics; without them, say so instead of leaving a blank page. */
 function makeView(): View {
@@ -120,9 +122,9 @@ function begin(): void {
   seats.forEach((s, k) => { let i = s.team * 2; if (chars[i] >= 0) i++; chars[i] = s.pick; humans[i] = k; });
   if (partner !== null) { const i = seats[0].team * 2; chars[chars[i] < 0 ? i : i + 1] = partner; }
   const st = (i: number): number => opt.styles[i], T = tour ? cup()[stage()] : null, own = (humans.some((h, i) => h >= 0 && i < 2)), base = { assist: opt.assist, follow: opt.follow, humans };
-  if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym', wind: T.wind, ball: T.ball }; startMatch(); return; }
+  if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym', snow: T.venue === 'snow', wind: T.wind, ball: T.ball }; startMatch(); return; }
   const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
-  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', wind: [0, 4, 7.5][opt.wind], ball: opt.ball }; startMatch();
+  const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', snow: opt.court === 'snow', wind: [0, 4, 7.5][opt.wind], ball: opt.ball }; startMatch();
 }
 function startMatch(): void { view.trophy = 0; medals.reset(); audio.ball = cfg.ball ?? 'match'; replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; const T = tour ? cup()[stage()] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
 let lesson = 0, lessonT = 0;
@@ -220,7 +222,7 @@ input.onPads = checkPads;
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'match') pause(); audio.sleep(document.hidden); });
 addEventListener('blur', () => { if (mode === 'match' && !capture) pause(); });
 
-if (q.has('venue')) view.setVenue(q.get('venue') as 'beach'); if (q.has('styles')) world.cfg.styles = q.get('styles')!.split(',').map(Number);
+if (q.has('venue')) { view.setVenue(q.get('venue') as 'beach'); world.cfg.snow = q.get('venue') === 'snow'; } if (q.has('styles')) world.cfg.styles = q.get('styles')!.split(',').map(Number);
 if (q.has('lesson')) training(+q.get('lesson')!); else if (q.has('demo')) { mode = 'match'; view.mode = 'match'; world.cfg.points = 11; ui.startHud(world); } else title();
 if (!capture) { let last = performance.now(); let faults = 0; requestAnimationFrame(function loop(t) {
   requestAnimationFrame(loop); const dt = (t - last) / 1000; last = t;

@@ -87,4 +87,7 @@ test('a full swing into the hands at the tape is a joust, and pushing harder win
   assert.equal(won, 10);
 });
 test('a tip goes over the hands instead of jousting', () => { for (let s = 0; s < 6; s++) assert.ok(!atTheTape('touch', 8, s).events.some((e) => e.t === 'joust')); });
-
+test('snow is slippery for everyone but the penguin', () => {
+  const run = (id: string, snow: boolean): number => { const w = new World({ chars: [[id, 'capybara'], ['capybara', 'capybara']], humans: [0, -1, -1, -1], snow } as never), p = w.players[0]; w.phase = 'rally'; w.ball.live = true; w.ball.p = { x: 5, y: 9, z: 0 }; w.ball.v = { x: 0, y: 6, z: 0 }; w.lastTeam = 1; w.repath(); p.p = { x: -6, y: 0, z: 0 }; p.v = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 18; i++) w.step([{ ...noInput(), mx: 1 }]); return p.v.x; };
+  assert.ok(run('capybara', true) < run('capybara', false) * 0.75); assert.equal(run('penguin', true), run('penguin', false));
+});

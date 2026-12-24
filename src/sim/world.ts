@@ -33,6 +33,7 @@ export interface MatchConfig {
   names?: string[]; styles?: number[]; // rivals can have their own names and outfits, per player id
   ball?: BallKind;
   wind?: number;                     // top wind speed, m/s
+  snow?: boolean;                    // slippery: everyone but the penguin takes longer to start and stop
   indoor?: boolean;                  // wooden floor: the ball bounces
 }
 /** Cost of a contact: 0 is the ideal ball position for that move, above 1 is out of reach. */
@@ -167,7 +168,7 @@ export class World {
             if (d > 0.03 && d < 2.2) { const q = Math.min(sp * 0.72, d * 11); tx = (dx / d) * q; tz = (dz / d) * q; }
           }
         }
-        const dv = Math.hypot(tx - p.v.x, tz - p.v.z), a = c.accel * dt, k = dv > a ? a / dv : 1;
+        const dv = Math.hypot(tx - p.v.x, tz - p.v.z), a = c.accel * (this.cfg.snow && c.id !== 'penguin' ? 0.6 : 1) * dt, k = dv > a ? a / dv : 1;
         p.v.x += (tx - p.v.x) * k; p.v.z += (tz - p.v.z) * k;
         const vs = Math.hypot(p.v.x, p.v.z);
         const m2 = this.mate(p), dm = distXZ(p.p, m2.p), five = this.phase === 'point' && p.mood > 0 && this.pt > 0.45 && this.pt < 2.2 && dm < 1.7;

@@ -35,7 +35,7 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Joust.** Spike a tight ball straight into a blocker's hands and the two of you hang there pushing. Hammer any hit button (or lean the stick towards the net) to shove it down on their side. Or avoid it: tip or roll over the hands.
 
 ### Two cups
-The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a storm, and the pair who taught the champions. Win a cup and you get to lift it.
+The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a blizzard, and the pair who taught the champions. Win a cup and you get to lift it.
 
 ### King of the Court
 Winner stays on. Short sets to five against an endless line of challengers who get better, with stranger weather and balls as you go. It keeps your best run.
@@ -45,6 +45,9 @@ The **jump serve** is the gamble: the hardest to pass, and the one most likely t
 
 ### Medals
 Twenty-eight medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit.
+
+### The courts
+Sunny Cove, Sunset Bay, Moonlight, the School Gym (a hard floor, so the ball bounces) and **Frosty Bay**: snow volleyball under the northern lights, with scarves. Snow is slippery, so everyone takes longer to start and stop. Except the penguin.
 
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.

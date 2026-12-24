@@ -43,16 +43,16 @@ export class View {
   setVenue(v: VenueId): void {
     this.venue = v; const hall = v === 'gym'; if (hall && !this.gym) { this.gym = new Gym(); this.scene.add(this.gym.root); }
     if (this.gym) this.gym.root.visible = hall; this.beach.root.visible = !hall; this.prints.mesh.visible = !hall; this.net.style(hall); this.fx.indoor = hall;
-    if (hall) this.lamp.mood(GYM); else { this.beach.hour(v); this.lamp.mood(this.beach.pal); (this.prints.mesh.material as THREE.MeshBasicMaterial).color.setRGB(...this.beach.pal.sand); this.fx.tint.setRGB(...this.beach.pal.sand); } if (this.rigFor) this.rigFor = null;
+    if (hall) this.lamp.mood(GYM); else { this.beach.hour(v); this.lamp.mood(this.beach.pal); const dust = this.beach.pal.dust ?? this.beach.pal.sand; (this.prints.mesh.material as THREE.MeshBasicMaterial).color.setRGB(...dust); this.fx.tint.setRGB(...dust); } if (this.rigFor) this.rigFor = null;
   }
   /** Dresses one of the four animals on the select screen. */
   dress(i: number, style: number): void { const c = CHARS[CHAR_IDS[i]], old = this.stage[i], r = new Rig(CHAR_IDS[i], c.height, c.reach, { style }); r.root.position.copy(old.root.position); this.stageG.remove(old.root); old.dispose(); this.stage[i] = r; this.stageG.add(r.root); }
   setShadows(on: boolean): void { this.lamp.set(on); this.gl.shadowMap.needsUpdate = true; }
-  resize(w: number, h: number): void { this.w = w; this.h = h; this.gl.setSize(w, h, false); this.fx.setHeight(h * this.gl.getPixelRatio()); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  resize(w: number, h: number): void { this.w = w; this.h = h; this.gl.setSize(w, h, false); this.fx.setHeight(h * this.gl.getPixelRatio()); this.beach.flakeH.value = h * this.gl.getPixelRatio(); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   /** World position to screen pixels, for labels drawn in HTML. */
   project(p: V3): { x: number; y: number } { const v = new THREE.Vector3(p.x, p.y, p.z).project(this.cam); return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }; }
   private setWorld(w: World): void {
-    for (const r of this.rigs) { this.scene.remove(r.root); r.dispose(); } this.rigs = w.players.map((p, i) => new Rig(p.c.id, p.c.height, p.c.reach, { style: w.cfg.styles?.[i] ?? 0, indoor: this.venue === 'gym', team: p.team, name: p.c.name })); for (const r of this.rigs) this.scene.add(r.root); this.rigFor = w; this.fx.resetTrail();
+    for (const r of this.rigs) { this.scene.remove(r.root); r.dispose(); } this.rigs = w.players.map((p, i) => new Rig(p.c.id, p.c.height, p.c.reach, { style: w.cfg.styles?.[i] ?? 0, indoor: this.venue === 'gym', scarf: this.venue === 'snow', team: p.team, name: p.c.name })); for (const r of this.rigs) this.scene.add(r.root); this.rigFor = w; this.fx.resetTrail();
   }
 
   frame(w: World, a: number, dt: number): void {
@@ -119,7 +119,7 @@ export class View {
   private rocket = 0.4; onRocket: () => void = () => {};
   private confetti(dt: number): void { this.party -= dt; this.pop -= dt;
     // Fireworks over the sea once it is dark enough
-    if ((this.venue === 'night' || this.venue === 'sunset') && (this.rocket -= dt) < 0) { this.rocket = 0.55 + Math.random() * 0.6; const C = [['#ff5f7a', '#ffd0d8'], ['#ffd23c', '#fff6cf'], ['#4fc3ff', '#dff4ff'], ['#7ae582', '#e4ffe6'], ['#b48cff', '#efe4ff']][(Math.random() * 5) | 0], c = { x: this.at.x + (Math.random() - 0.5) * 34, y: 9 + Math.random() * 6, z: -40 }; for (let k = 0; k < 34; k++) { const a = (k / 34) * 6.28, e = Math.random() * 2 - 1, r = Math.sqrt(1 - e * e), s = 9 * (0.85 + Math.random() * 0.3); this.fx.add(c, { x: Math.cos(a) * r * s, y: e * s, z: Math.sin(a) * r * s }, C[k % 2], 0.55, 0.15, 1.5 + Math.random() * 0.5, 0, 3); } this.fx.add(c, { x: 0, y: 0, z: 0 }, '#ffffff', 3, 7, 0.25, 1); this.onRocket(); } if (this.pop < 0) { this.pop = 0.16; const x = this.at.x + (Math.random() - 0.5) * 9; this.fx.burst({ x, y: 5.2, z: this.at.z + (Math.random() - 0.3) * 3 }, 5, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582', '#b48cff'], 1.6, 0.15, 0.13, 3.4, 4, 1.6, 0.2); } }
+    if ((this.venue === 'night' || this.venue === 'sunset' || this.venue === 'snow') && (this.rocket -= dt) < 0) { this.rocket = 0.55 + Math.random() * 0.6; const C = [['#ff5f7a', '#ffd0d8'], ['#ffd23c', '#fff6cf'], ['#4fc3ff', '#dff4ff'], ['#7ae582', '#e4ffe6'], ['#b48cff', '#efe4ff']][(Math.random() * 5) | 0], c = { x: this.at.x + (Math.random() - 0.5) * 34, y: 9 + Math.random() * 6, z: -40 }; for (let k = 0; k < 34; k++) { const a = (k / 34) * 6.28, e = Math.random() * 2 - 1, r = Math.sqrt(1 - e * e), s = 9 * (0.85 + Math.random() * 0.3); this.fx.add(c, { x: Math.cos(a) * r * s, y: e * s, z: Math.sin(a) * r * s }, C[k % 2], 0.55, 0.15, 1.5 + Math.random() * 0.5, 0, 3); } this.fx.add(c, { x: 0, y: 0, z: 0 }, '#ffffff', 3, 7, 0.25, 1); this.onRocket(); } if (this.pop < 0) { this.pop = 0.16; const x = this.at.x + (Math.random() - 0.5) * 9; this.fx.burst({ x, y: 5.2, z: this.at.z + (Math.random() - 0.3) * 3 }, 5, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582', '#b48cff'], 1.6, 0.15, 0.13, 3.4, 4, 1.6, 0.2); } }
   /** Fast-forward without drawing: only the camera keeps up. */
   settle(w: World): void { this.camera(w, w.ball.p, 1 / 30, this.t); this.fx.resetTrail(); this.shake = 0; this.zoom = 0; }
 

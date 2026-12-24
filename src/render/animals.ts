@@ -104,6 +104,12 @@ export function shortsFor(id: CharId, style: number): THREE.Texture { const c = 
 function strip(f: (x: number, y: number, z: number) => number, y: number, h: number, out: number, tilt: number, color: string): THREE.BufferGeometry {
   const n = 30, g = new THREE.PlaneGeometry(1, 1, n, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = -(i % (n + 1)) / n * Math.PI * 2, row = (i / (n + 1)) | 0, yy = y + tilt * Math.cos(a) + h * (0.5 - row / 2), r = reachTo(f, 0, yy, a) + out * (row === 1 ? 1.35 : 0.8); p.setXYZ(i, Math.cos(a) * r, yy, Math.sin(a) * r); } g.computeVertexNormals(); return paint(g, color);
 }
+/** A knitted scarf in the team colour, for the court in the snow. */
+export function scarfFor(id: CharId, team: 0 | 1): THREE.BufferGeometry {
+  const L = lookOf(id), f = L.torso.userData.sdf as (x: number, y: number, z: number) => number, A = team ? '#ff7a2f' : '#2f7bff', B = '#ffffff', y = SCARF[id], r = reachTo(f, 0, y, 0.55) + 0.07, x = Math.cos(0.55) * r, z = Math.sin(0.55) * r, g = [strip(f, y, 0.13, 0.085, 0.012, A), strip(f, y + 0.035, 0.028, 0.095, 0.012, B), strip(f, y - 0.035, 0.028, 0.095, 0.012, B), blob([0.065, 0.085, 0.08], [x, y, z], A, [0, 0, 0], 10)];
+  for (let k = 0; k < 5; k++) g.push(blob([0.036, 0.042, 0.066], [x + 0.016 - k * 0.003, y - 0.09 - k * 0.055, z + 0.012 * k], k % 2 ? B : A, [0, 0.4, 0.05], 8)); return merge(g);
+}
+const SCARF: Record<CharId, number> = { capybara: 0.79, panda: 0.86, penguin: 0.79, platypus: 0.72 };
 export function hatFor(id: CharId, style: number): THREE.BufferGeometry | null {
   const { eye: [ex, ey, ez, er], top: [tx, ty, tr], band } = HEAD[id], f = lookOf(id).head.userData.sdf as (x: number, y: number, z: number) => number;
   if (style === 1 || style === 8) { const frame = style === 8 ? '#ffc21f' : '#ff4d7a', g: THREE.BufferGeometry[] = []; for (const s of [-1, 1]) { const a = Math.atan2(ez, ex * (id === 'capybara' ? 0.75 : 1.6)), nx = Math.cos(a), nz = Math.sin(a) * s, put = (r: P3, c: string, o: number, dy = 0): THREE.BufferGeometry => blob(r, [ex + nx * o, ey + dy, s * ez + nz * o], c, [0, -Math.atan2(nz, nx), 0], 14); g.push(put([er * 0.5, er * 1.5, er * 2.3], frame, er * 0.6, -er * 0.1), put([er * 0.55, er * 1.24, er * 2.02], '#12131d', er * 0.8, -er * 0.12), put([er * 0.5, er * 0.16, er * 1.35], '#5a6bb8', er * 0.96, er * 0.42)); } g.push(strip(f, ey + er * 0.75, 0.024, 0.012, 0, frame)); return merge(g); }

@@ -4,6 +4,7 @@ const SONGS: Record<string, Song> = {
   beach: { id: 'beach', bpm: 112, swing: 0.14, ch: [[60, 64, 67, 72], [55, 62, 67, 71], [57, 64, 69, 72], [53, 60, 65, 69]], root: [36, 43, 45, 41], scale: [79, 81, 84, 86, 88, 91] },
   sunset: { id: 'sunset', bpm: 88, swing: 0.1, ch: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]], root: [41, 40, 38, 36], scale: [77, 79, 81, 84, 86] },
   night: { id: 'night', bpm: 122, swing: 0, ch: [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]], root: [45, 41, 36, 43], scale: [81, 84, 86, 88, 91] },
+  snow: { id: 'snow', bpm: 100, swing: 0.12, ch: [[60, 64, 67, 71], [57, 60, 64, 67], [65, 69, 72, 76], [55, 59, 62, 65]], root: [36, 33, 41, 43], scale: [84, 86, 88, 91, 93, 96] },
   gym: { id: 'gym', bpm: 126, swing: 0.04, ch: [[62, 66, 69], [57, 61, 64], [59, 62, 66], [55, 59, 62]], root: [38, 45, 47, 43], scale: [74, 76, 78, 81, 83, 86] },
 };
 /** Every sound is synthesised: no audio files. */
@@ -95,6 +96,12 @@ export class Audio {
       // Slow and warm: held chords, a soft bossa click and a lazy tune
       if (s === 0) ch.forEach((m) => { this.o(t, 1.9, 'triangle', f(m), f(m), 0.055, 0.25, M); this.o(t, 1.9, 'sine', f(m) * 1.004, f(m) * 1.004, 0.05, 0.3, M); });
       if ([0, 3, 6, 10, 12].includes(s)) this.pluck(ch[(s / 3) % ch.length | 0] + 12, t, 0.13, 0.4); if (s === 0 || s === 7 || s === 8) bass(root + (s === 7 ? 7 : 0), 0.42, 0.32); if ([0, 3, 6, 10, 12].includes(s)) this.o(t, 0.03, 'triangle', 1500, 1300, 0.05, 0.001, M); if (s % 4 === 2) hat(0.045); lead(12, [0.5, 0.2, 0.02], 'sine', 0.13);
+    } else if (S.id === 'snow') {
+      // Sleigh bells, a music box and a soft bass
+      if (s % 2 === 0) { this.n(t, 0.06, 'highpass', 7800, 8200, 1, s % 4 === 0 ? 0.07 : 0.042, 0.004, M); this.o(t, 0.05, 'triangle', 4200, 4150, s % 4 === 0 ? 0.012 : 0.007, 0.002, M); }
+      const bell = (m: number, v: number): void => { this.o(t, 0.9, 'sine', f(m), f(m), v, 0.002, M); this.o(t, 0.35, 'sine', f(m) * 3.01, f(m) * 3.01, v * 0.28, 0.002, M); };
+      if ([0, 3, 6, 8, 11, 14].includes(s)) bell(ch[[0, 2, 1, 3, 2, 1][[0, 3, 6, 8, 11, 14].indexOf(s)] % ch.length] + 12, 0.07); if (s === 0) ch.forEach((m) => this.o(t, 2.1, 'triangle', f(m), f(m), 0.032, 0.35, M));
+      if (s === 0 || s === 8) bass(root + (s === 8 ? 7 : 0), 0.4, 0.28); if (s === 0) kick(0.26); if (s === 8) this.n(t, 0.12, 'bandpass', 2400, 1800, 0.8, 0.07, 0.01, M); if (bar >= 2 && this.r.chance(s % 4 === 0 ? 0.6 : s % 2 === 0 ? 0.25 : 0.03)) bell(S.scale[(this.r.next() * S.scale.length) | 0], 0.085);
     } else if (S.id === 'night') {
       // Four on the floor under a running arpeggio
       if (s % 4 === 0) kick(0.55); if (s % 4 === 2) hat(0.11); if (s % 8 === 4) { snare(0.2); this.n(t + 0.015, 0.08, 'bandpass', 1250, 1100, 1.2, 0.12, 0.002, M); }

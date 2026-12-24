@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.7: Frosty Bay
+_2026-12-25 01:52_
+
+- A fifth court: snow volleyball under the northern lights, with falling snow, lit pines, an igloo, snowmen and team scarves
+- Snow is slippery for everyone but the penguin
+- Its own music-box tune
+- The Wild Cup's storm round is now a blizzard in the snow
+
 ## v2.6: Trickster
 _2026-12-25 01:44_
 

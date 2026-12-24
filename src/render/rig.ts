@@ -3,9 +3,9 @@ import { type V3, clamp, damp, lerp, smooth } from '../core/math.ts';
 import { COURT } from '../sim/constants.ts';
 import { tUp, type Player } from '../sim/player.ts';
 import type { World } from '../sim/world.ts';
-import { KIT, hatFor, jerseyFor, lookOf, shortsFor, type Look } from './animals.ts';
+import { KIT, hatFor, scarfFor, jerseyFor, lookOf, shortsFor, type Look } from './animals.ts';
 
-export interface Outfit { style?: number; indoor?: boolean; team?: 0 | 1; name?: string }
+export interface Outfit { style?: number; indoor?: boolean; scarf?: boolean; team?: 0 | 1; name?: string }
 import { ink, toon } from './toon.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -55,7 +55,7 @@ export class Rig {
   constructor(id: Player['c']['id'], H: number, reach: number, fit: Outfit = {}) {
     this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), kit = fit.indoor ? jerseyFor(id, fit.team ?? 0, fit.name ?? '') : null, pat = toon({ map: kit ? kit.shorts : shortsFor(id, fit.style ?? 0) }), hat = hatFor(id, fit.style ?? 0); this.mats = [m, pat];
     const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = m, out = true): THREE.Mesh => { const q = new THREE.Mesh(g, mat); q.castShadow = out; to.add(q); if (out) { const o = new THREE.Mesh(g, line); o.frustumCulled = false; q.frustumCulled = false; to.add(o); } return q; };
-    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) { add(hat, this.head); this.own.push(hat); } if (kit) { this.own.push(kit.geo); add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); add(this.sleeves.geo, this.root); }
+    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) { add(hat, this.head); this.own.push(hat); } if (fit.scarf) { const s = scarfFor(id, fit.team ?? 0); this.own.push(s); add(s, this.body); } if (kit) { this.own.push(kit.geo); add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); add(this.sleeves.geo, this.root); }
     this.eyes = add(L.eyes, this.head, m, false); this.shut = add(L.shut, this.head, m, false); this.mouth = add(L.mouth, this.head, m, false); this.mouth.position.set(...L.mouthAt); this.fierce = add(L.fierce, this.head, m, false); this.worry = add(L.worry, this.head, m, false);
     for (let i = 0; i < 2; i++) { const h = new THREE.Group(), f = new THREE.Group(); if (L.hand) add(L.hand, h); add(L.foot, f); this.root.add(h, f); this.hands.push(h); this.feet.push(f); }
     const tail: [string, string][] = L.tail ? [[L.tail.color, L.tail.color]] : [];

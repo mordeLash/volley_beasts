@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { COURT } from '../sim/constants.ts';
 import { LIGHT, SUN, blob, canvasTex, ink, merge, paint, place, toon } from './toon.ts';
 
-export type VenueId = 'beach' | 'sunset' | 'night' | 'gym';
-export const VENUES: { id: VenueId; name: string }[] = [{ id: 'beach', name: 'Sunny Cove' }, { id: 'sunset', name: 'Sunset Bay' }, { id: 'night', name: 'Moonlight' }, { id: 'gym', name: 'School Gym' }];
+export type VenueId = 'beach' | 'sunset' | 'night' | 'gym' | 'snow';
+export const VENUES: { id: VenueId; name: string }[] = [{ id: 'beach', name: 'Sunny Cove' }, { id: 'sunset', name: 'Sunset Bay' }, { id: 'night', name: 'Moonlight' }, { id: 'gym', name: 'School Gym' }, { id: 'snow', name: 'Frosty Bay' }];
 
 /** The net gives where the ball pushes into it and wobbles back. Posts change with the venue. */
 export class Net {

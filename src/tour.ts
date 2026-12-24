@@ -17,7 +17,7 @@ export const TOUR: Round[] = [
 export const WILD: Round[] = [
   { wind: 4, ball: 'beach', venue: 'beach', place: 'Sunny Cove', round: 'Beach ball round', diff: 'normal', points: 7, chars: ['penguin', 'platypus'], names: ['Splash', 'Noodle'], styles: [4, 1], team: 'The Pool Party', line: 'The ball is mostly air. So is our plan.' },
   { ball: 'coconut', venue: 'gym', place: 'School Gym', round: 'Coconut round', diff: 'hard', points: 9, chars: ['panda', 'panda'], names: ['Knock', 'Nock'], styles: [3, 3], team: 'The Nutcrackers', line: 'Please do not head the ball.' },
-  { wind: 7.5, venue: 'sunset', place: 'Sunset Bay', round: 'Storm round', diff: 'hard', points: 11, chars: ['capybara', 'capybara'], names: ['Mo', 'Bo'], styles: [2, 2], team: 'The Unmoved', line: 'Wind? What wind?' },
+  { wind: 7.5, venue: 'snow', place: 'Frosty Bay', round: 'Blizzard round', diff: 'hard', points: 11, chars: ['capybara', 'capybara'], names: ['Mo', 'Bo'], styles: [2, 2], team: 'The Unmoved', line: 'Wind? What wind?' },
   { wind: 4, venue: 'night', place: 'Moonlight Arena', round: 'Wild final', diff: 'pro', points: 11, chars: ['penguin', 'panda'], names: ['Nami', 'Titan'], styles: [7, 7], team: 'The Old Guard', line: 'We taught the champions everything they know. Almost.' },
 ];
 
@@ -26,7 +26,7 @@ const FIRST = ['The Salty', 'The Sleepy', 'The Flying', 'The Soggy', 'The Mighty
 const LINES = ['We were next in line.', 'Nice court. We will take it.', 'We watched you play. We took notes.', 'One of us is good. Guess which.', 'We came for the ice cream and stayed for this.', 'Our coach is a seagull.', 'Do you ever get tired? Asking for a friend.', 'Somebody has to stop you.', 'We have never lost. This is our first match.', 'Winner stays on, right?'];
 /** King of the Court: winner stays on. Challenger n (from 1) of a run; the same run number always sends the same pairs. */
 export function challenger(n: number, run: number): Round {
-  const r = new Rng(run * 977 + n * 131 + 7), pick = <T>(a: readonly T[]): T => a[Math.floor(r.next() * a.length) % a.length], V: [VenueId, string][] = [['beach', 'Sunny Cove'], ['sunset', 'Sunset Bay'], ['gym', 'School Gym'], ['night', 'Moonlight Arena']];
-  for (let i = 0; i < 4; i++) r.next(); const [venue, place] = V[Math.floor((n - 1) / 2) % 4], a = pick(NAMES); let b = pick(NAMES); while (b === a) b = pick(NAMES); const style = 1 + Math.floor(r.next() * 5);
+  const r = new Rng(run * 977 + n * 131 + 7), pick = <T>(a: readonly T[]): T => a[Math.floor(r.next() * a.length) % a.length], V: [VenueId, string][] = [['beach', 'Sunny Cove'], ['sunset', 'Sunset Bay'], ['gym', 'School Gym'], ['night', 'Moonlight Arena'], ['snow', 'Frosty Bay']];
+  for (let i = 0; i < 4; i++) r.next(); const [venue, place] = V[Math.floor((n - 1) / 2) % 5], a = pick(NAMES); let b = pick(NAMES); while (b === a) b = pick(NAMES); const style = 1 + Math.floor(r.next() * 5);
   return { venue, place, round: 'Challengers ' + n, diff: n < 4 ? 'easy' : n < 7 ? 'normal' : n < 10 ? 'hard' : 'pro', points: 5, chars: [pick(IDS), pick(IDS)], names: [a, b], styles: [style, style], team: pick(FIRST) + ' ' + pick(LAST), line: pick(LINES), wind: venue === 'gym' ? undefined : n > 2 ? pick([undefined, 4, n > 5 ? 7.5 : 4]) : undefined, ball: n % 5 === 4 ? pick(['beach', 'coconut'] as const) : undefined };
 }
