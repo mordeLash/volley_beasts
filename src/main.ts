@@ -812,7 +812,7 @@ function lessons(sel = 0): void {
     'dim two',
     '<div class="h big">Training</div><div class="tag" style="margin-top:-.6em">Pick a skill to practise, or take them all in order</div>',
     [
-      { label: 'Full course', value: () => `${DRILL_ORDER.length} lessons`, act: go(0, false) },
+      { label: 'Full course', value: () => `All ${DRILL_ORDER.length}`, act: go(0, false) },
       ...DRILL_ORDER.map((id, n) => ({
         label: DRILL_NAMES[id],
         value: () => (opt.learned.includes(id) ? '★' : ''),

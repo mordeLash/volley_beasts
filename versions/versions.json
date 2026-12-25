@@ -631,5 +631,14 @@
    "Training: pick any single skill and practise it as long as you like, or take the full course",
    "Blocks: hold jump to bend your knees and let go to jump, with a small shuffle along the net while you wait"
   ]
+ },
+ {
+  "v": "v5.1.1",
+  "title": "Neater list",
+  "at": "2026-12-25 09:39",
+  "loc": 18591,
+  "notes": [
+   "Fix: a label in the new training list ran over its edge"
+  ]
  }
 ]

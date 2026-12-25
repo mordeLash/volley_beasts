@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.1.1: Neater list
+_2026-12-25 09:39_
+
+- Fix: a label in the new training list ran over its edge
+
 ## v5.1: Hold, then jump
 _2026-12-25 09:35_
 
