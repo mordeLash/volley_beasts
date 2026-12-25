@@ -3,7 +3,7 @@
 2 v 2 beach volleyball with a capybara, a platypus, a penguin and a panda. For one to four players, on controllers or a keyboard.
 
 **To play:** open `PLAY.html` in Chrome, Edge or Firefox. Nothing to install, no internet needed.
-**To see how it grew:** open `VERSIONS.html`. Every saved version is still playable. The film of it being built is in `timelapse/`.
+**To see how it grew:** open `VERSIONS.html`. Every saved version is still playable. The films of it being built, a one-minute one and a full one, are in `timelapse/` and at the top of that page.
 
 ## Controls
 

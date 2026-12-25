@@ -1,11 +1,11 @@
 // Builds the "making of" film: for every saved version, the code that changed and then that version being played.
-// Clips are cached in .cache/timelapse, so only new versions are recorded. Usage: node tools/timelapse.ts [only=v0.3]
+// Clips are cached in .cache/timelapse, so only new versions are recorded. Usage: node tools/timelapse.ts [v0.3 | reel | short]
 import { inTheWay, type Shot } from '../src/replaycam.ts';
 import { chromium, type Page } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
-interface Scene { query: string; /** What an earlier visit saved. */ store?: object; /** Label at the top, when the bottom of the picture matters. */ top?: boolean; skip: number; dur: number; js?: string; speed?: number }
+interface Scene { query: string; /** What an earlier visit saved. */ store?: object; /** Label at the top, when the bottom of the picture matters. */ top?: boolean; skip: number; dur: number; js?: string; speed?: number; /** Its best moment, in seconds. */ pic?: number }
 interface Ver { v: string; title: string; at: string; loc: number; notes: string[] }
 const FPS = 30, W = 1280, H = 720, C = '.cache/timelapse'; mkdirSync(C, { recursive: true }); mkdirSync('timelapse', { recursive: true });
 const list: Ver[] = JSON.parse(readFileSync('versions/versions.json', 'utf8')), only = process.argv[2]?.replace('only=', '');
@@ -17,6 +17,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 const color = (l: string): string => esc(l).replace(/(\/\/.*$|\/\*.*?\*\/)|('(?:[^'\\]|\\.)*'|`[^`]*`)|\b(const|let|function|return|if|else|for|while|class|export|import|from|new|this|private|interface|type|switch|case|break|of|in|void|number|string|boolean)\b|\b(\d+(?:\.\d+)?)\b/g, (m, c, s, k, n) => (c ? `<i style="color:#7f93b8">${m}</i>` : s ? `<i style="color:#ffd58a">${m}</i>` : k ? `<i style="color:#7fd6ff">${m}</i>` : n ? `<i style="color:#ff9fb0">${m}</i>` : m));
 
 // Versions with an empty scene list, such as small fixes, are left out of the film.
+const total = list.length;
 list.splice(0, list.length, ...list.filter((r) => !SCENES[r.v] || SCENES[r.v].length));
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 class Clip {
@@ -87,20 +88,38 @@ async function reel(): Promise<void> {
   }
   await clip.end(); console.log('reel', clip.n, 'frames');
 }
+/** Soundtrack from the game's own synthesiser, then everything into one file. */
+async function sound(secs: number, fx: { t: number; k: string; p: number }[], parts: string, out: string): Promise<void> {
+  const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve(`versions/${list[list.length - 1].v}/index.html`)).href + '?capture=1'); await pg.waitForFunction('window.__cap');
+  const b64: string = await pg.evaluate(async ([secs, f]) => { const a = new (window as any).__cap.Audio(), b: AudioBuffer = await a.film(secs, f), n = b.length, o = new Int16Array(n * 2), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32000; o[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32000; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, [secs, fx] as const);
+  await pg.close(); writeFileSync(`${C}/sound.raw`, Buffer.from(b64, 'base64'));
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', parts, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${C}/film.mp4`]); copyFileSync(`${C}/film.mp4`, `timelapse/${out}`);
+}
+/** Every version in about a minute: a flash of its code and its best moment, cut on the beat of the music. */
+async function short(): Promise<void> {
+  const beat = 60 / 112, read = (p: string): { n: number; fx: { t: number; k: string; p: number }[] } => JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')), files: string[] = [], fx: { t: number; k: string; p: number }[] = []; let beats = 0, done = 0; mkdirSync(`${C}/short`, { recursive: true });
+  // The first note sounds 0.05 s in.
+  const cut = (seg: string, from: number, n: number): void => { const f = `short/${files.length}.mp4`; execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', from.toFixed(3), '-i', `${C}/${seg}.mp4`, '-frames:v', '' + n, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', '' + FPS, `${C}/${f}`]); for (const e of read(seg).fx) if (e.k !== 'whoosh' && e.k !== 'ok' && e.t >= from && e.t < from + n / FPS - 0.05) fx.push({ ...e, t: +(done / FPS + e.t - from).toFixed(3) }); files.push(f); done += n; };
+  const until = (b: number): number => { beats += b; return Math.round((beats * beat + 0.05) * FPS) - done; };
+  cut('intro', 0.2, until(4));
+  for (const r of list) {
+    const j = read(r.v), code = j.fx.find((e) => e.k === 'ok')?.t ?? 0, S = SCENES[r.v] ?? [match()], best = S.findIndex((q) => q.pic !== undefined), k = best < 0 ? S.length - 1 : best, s = S[k], n = until(2), flash = 7, len = (n - flash) / FPS, before = S.slice(0, k).reduce((a, q) => a + q.dur, 0);
+    cut(r.v, Math.max(0, code * 0.45), flash); cut(r.v, code + before + Math.max(0, Math.min((s.pic ?? s.dur * 0.5) - len * 0.6, s.dur - len - 0.05)), n - flash);
+  }
+  const reelLen = read('reel').n / FPS, shots = Math.round(reelLen / 2.3); for (const k of [0, 3, 6, shots - 1]) cut('reel', k * 2.3 + 0.75, until(2)); cut('outro', 0.1, until(8));
+  writeFileSync(`${C}/short.txt`, files.map((f) => `file '${f}'`).join('\n')); fx.push({ t: (done / FPS) - 4.2, k: 'cheer', p: 1 }); await sound(done / FPS, fx, `${C}/short.txt`, 'beach-beasts-in-a-minute.mp4'); console.log('short film:', (done / FPS).toFixed(1), 's');
+}
 if (only === 'reel') await reel();
 for (const [i, r] of list.entries()) if (!only || only === r.v) await record(r, i);
 if (!only) {
   const a = list[0], z = list[list.length - 1], span = Math.round((+new Date(z.at) - +new Date(a.at)) / 6e4), big = 'position:absolute;left:0;right:0;text-align:center;color:#fff;-webkit-text-stroke:.09em #17305c;paint-order:stroke fill';
   await card('intro', `<div class="scr ttl"><div class="logo big">Beach<b>Beasts</b></div><div class="tag go" style="font-size:2em">The making of, version by version</div></div>`, 2.6);
-  await card('outro', `<div class="scr ttl"><div class="logo big">Beach<b>Beasts</b></div><div class="tag go" style="font-size:1.9em">${list.length} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
+  await card('outro', `<div class="scr ttl"><div class="logo big">Beach<b>Beasts</b></div><div class="tag go" style="font-size:1.9em">${total} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
   await reel(); const parts = ['intro', ...list.map((r) => r.v), 'reel', 'outro'], fx: { t: number; k: string; p: number }[] = []; let t = 0;
   for (const p of parts) { const j = JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')); for (const e of j.fx) fx.push({ ...e, t: +(t + e.t).toFixed(3) }); t += j.n / FPS; } fx.push({ t: t - 4.4, k: 'cheer', p: 1 });
   writeFileSync(`${C}/list.txt`, parts.map((p) => `file '${p}.mp4'`).join('\n'));
-  // Soundtrack from the game's own synthesiser
-  const pg = await br.newPage(); await pg.goto(pathToFileURL(resolve(`versions/${z.v}/index.html`)).href + '?capture=1'); await pg.waitForFunction('window.__cap');
-  const b64: string = await pg.evaluate(async ([secs, f]) => { const a = new (window as any).__cap.Audio(), b: AudioBuffer = await a.film(secs, f), n = b.length, o = new Int16Array(n * 2), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32000; o[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32000; } const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, [t, fx] as const);
-  writeFileSync(`${C}/sound.raw`, Buffer.from(b64, 'base64'));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${C}/list.txt`, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', `${C}/sound.raw`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${C}/film.mp4`]); copyFileSync(`${C}/film.mp4`, 'timelapse/beach-beasts-timelapse.mp4');
+  await sound(t, fx, `${C}/list.txt`, 'beach-beasts-timelapse.mp4');
   console.log('film:', t.toFixed(1), 's');
 }
+if (!only || only === 'short') await short();
 await br.close();
