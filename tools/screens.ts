@@ -8,7 +8,7 @@ const SCREENS: Record<string, string> = {
 };
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await br.newPage(), errs: string[] = []; let bad = 0; pg.on('pageerror', (e) => errs.push('' + e));
 for (const [name, js] of Object.entries(SCREENS)) {
-  await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap');
+  await pg.addInitScript(() => localStorage.setItem('beach-beasts', JSON.stringify({ life: { played: 128, won: 84, points: 1204, kills: 1021, aces: 203, blocks: 164, digs: 377, rally: 34, with: { platypus: 9 } } }))); await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap');
   await pg.evaluate((code) => { const c = (window as any).__cap; (window as any).nav = (n: string) => { c.input.queue.push({ nav: n, dev: { kind: 'kb', set: 0 } }); c.advance(1 / 60); }; c.advance(1 / 60); (0, eval)(code); for (let i = 0; i < 3; i++) c.advance(1 / 30); }, js);
   for (const [w, h] of SIZES) {
     await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

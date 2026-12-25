@@ -98,8 +98,8 @@ export class UI {
   /** A medal slides in at the side; several wait their turn. */
   medal(m: Medal, note: string): void { this.queue.push(`<i>★</i><div><b class="big">${m.name}</b><small>${note}</small></div>`); if (this.queue.length === 1) this.nextMedal(); }
   private nextMedal(): void { const e = el('medal', this.queue[0]); this.root.append(e); setTimeout(() => { e.remove(); this.queue.shift(); if (this.queue.length) this.nextMedal(); }, 3400); }
-  medals(all: Medal[], have: Set<string>, star: number, back: () => void): void {
-    const n = have.size; this.menu('dim', `<div class="h big">Medals</div><div class="tag" style="margin-top:-.5em">${n} of ${all.length}${n < star ? ` &nbsp;·&nbsp; ${star - n} more for the Superstar outfit` : ''}</div><div class="panel medals">${all.map((m) => `<div class="${have.has(m.id) ? 'got' : ''}"><i>★</i><p><b>${m.name}</b><small>${m.how}</small></p></div>`).join('')}</div>`, [{ label: 'Back', act: back }]);
+  medals(all: Medal[], have: Set<string>, star: number, life: [string, string][], back: () => void): void {
+    const n = have.size; this.menu('dim', `<div class="h big">Medals</div><div class="tag" style="margin-top:-.5em">${n} of ${all.length}${n < star ? ` &nbsp;·&nbsp; ${star - n} more for the Superstar outfit` : ''}</div>${life.length ? `<div class="life">${life.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>` : ''}<div class="panel medals">${all.map((m) => `<div class="${have.has(m.id) ? 'got' : ''}"><i>★</i><p><b>${m.name}</b><small>${m.how}</small></p></div>`).join('')}</div>`, [{ label: 'Back', act: back }]);
   }
 
   /** The tour map: four stops on a string, the next one lit. */

@@ -3,6 +3,7 @@ import '@fontsource/nunito/latin-800.css';
 import './ui/style.css';
 import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
 import type { Difficulty } from './sim/ai.ts';
+import { addMatch, favourite, newCareer } from './career.ts';
 import { CHARS, CHAR_IDS } from './sim/characters.ts';
 import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
@@ -17,7 +18,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, forts: 0, beast: 0, speed: 1, snowy: false, seen: false, change: true, close: true, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, forts: 0, beast: 0, life: newCareer(), speed: 1, snowy: false, seen: false, change: true, close: true, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 // Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
@@ -56,7 +57,7 @@ function title(): void { venue(opt.court); mode = 'title'; view.mode = 'title'; 
 function mainMenu(sel = 0): void {
   replay.reset(); ui.replay(false);
   mode = 'menu'; view.mode = 'title'; tour = false; king = 0; ui.endHud(); if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo(); venue(opt.court);
-  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Sandcastles', value: () => (opt.forts ? `Best ${opt.forts}` : 'New'), act: () => { audio.play('ok'); castles(); } }, { label: 'Training', value: () => (opt.seen || medals.have.size ? '' : 'Start here'), act: () => { audio.play('ok'); if (!opt.seen) { opt.seen = true; save(); } training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, () => { audio.play('back'); mainMenu(5); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(6)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(7)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
+  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Sandcastles', value: () => (opt.forts ? `Best ${opt.forts}` : 'New'), act: () => { audio.play('ok'); castles(); } }, { label: 'Training', value: () => (opt.seen || medals.have.size ? '' : 'Start here'), act: () => { audio.play('ok'); if (!opt.seen) { opt.seen = true; save(); } training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, career(), () => { audio.play('back'); mainMenu(5); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(6)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(7)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
 }
 function controls(back: () => void): void {
   const out = (): void => { audio.play('back'); back(); }, keep = (): void => { opt.binds = { pad: MAP.pad, keys: MAP.keys }; save(); audio.play('ok'); };
@@ -138,6 +139,11 @@ function castles(): void {
   venue(opt.court === 'gym' ? 'beach' : opt.court); replay.reset(); ui.replay(false); devs = [input.last]; audio.ball = 'match'; cfg = { chars: [[id, mate], [foes[1], foes[0]]], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: 'castles', styles: [id, mate, foes[1], foes[0]].map(st), snow: opt.court === 'snow', seed: seedNow() };
   world = new World(cfg); mode = 'match'; view.mode = 'match'; view.trophy = 0; slow = 1; overAt = 0; ui.clear(); ui.startHud(world); ui.siege(world); audio.play('whistle2'); view.flyIn(); ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
 }
+/** Career totals for the top of the medals page. */
+function career(): [string, string][] {
+  const c = { ...newCareer(), ...opt.life }, f = CHARS[favourite(c) as keyof typeof CHARS]; if (!c.played) return [];
+  return [['Matches', '' + c.played], ['Won', `${Math.round((c.won / c.played) * 100)}%`], ['Kills', '' + c.kills], ['Aces', '' + c.aces], ['Blocks', '' + c.blocks], ['Digs', '' + c.digs], ['Longest rally', '' + c.rally], ...(f ? [['Favourite', f.name] as [string, string]] : [])];
+}
 function castlesOver(sel = 0): void {
   const s = world.siege!, best = s.score > opt.forts; if (best) { opt.forts = s.score; save(); } if (s.score >= 40) medals.give('forts'); if (s.wave > 3) medals.give('beaches'); mode = 'results'; ui.endHud(); audio.play(best || s.score >= 40 ? 'cheer' : 'whistle2'); castleMenu(best, sel);
 }
@@ -169,7 +175,7 @@ const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSp
 function endReplay(): void { replay.playing = false; replay.ghost = null; ui.replay(false); view.mode = 'match'; view.cutNext = true; view.fx.resetTrail(); want = 0; const f = replay.after; replay.after = null; if (f) return f(); if (world.phase === 'point') world.pt = Math.max(world.pt, 2.3); }
 function onEvent(e: GameEvent): void {
   if (capture) log.push(e.t === 'contact' ? e.kind + (e.special ? '*' : '') : e.t === 'point' ? 'point ' + e.why : e.t);
-  if (mode === 'match') { medals.see(e, world); if (e.t === 'match') { opt.wonWith = [...medals.wonWith]; save(); } } view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
+  if (mode === 'match') { medals.see(e, world); if (e.t === 'match') { opt.wonWith = [...medals.wonWith]; opt.life = addMatch(opt.life, world); save(); } } view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
   const buzz = (id: number, s: number, w: number, ms: number): void => { const p = world.players[id]; if (live && p && p.human >= 0) input.shake(devs[p.human], s, w, ms); };
   switch (e.t) {
     case 'contact': { lastSpecial = e.special; const hard = e.kind === 'spike' || (e.kind === 'serve' && e.serve !== 'under'); if (hard) { audio.play('spike', vol * Math.min(1.1, e.speed / 19)); if (live) stop = Math.max(stop, e.special ? 0.13 : e.grade === 'perfect' ? 0.055 : 0.025); buzz(e.player, 0.9, 0.7, 150); } else { audio.play(e.kind === 'set' || e.kind === 'jumpset' ? 'set' : e.kind === 'tip' ? 'tip' : e.kind === 'roll' || e.kind === 'stand' ? 'spike' : 'bump', vol * 0.6); buzz(e.player, 0.25, 0.4, 80); } if (live && e.grade === 'perfect' && world.players[e.player].human >= 0) audio.play('perfect'); if (live && hard && (e.special || e.note === 'chain')) ui.rush(view, e.p, e.special ? '#d9b8ff' : '#ffe08a'); if (e.special) audio.play('special', vol); if (e.note === 'chain' && live) { audio.play('special', 0.7); stop = Math.max(stop, 0.09); } if (live) incoming(e.player, e.kind); break; }
