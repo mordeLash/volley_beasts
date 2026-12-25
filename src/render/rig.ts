@@ -53,9 +53,11 @@ export class Rig {
   grip(): THREE.Vector3 { this.root.updateMatrixWorld(); return this.root.localToWorld(this.hl.clone().add(this.hr).multiplyScalar(0.5)); }
 
   constructor(id: Player['c']['id'], H: number, reach: number, fit: Outfit = {}) {
-    this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), kit = fit.indoor ? jerseyFor(id, fit.team ?? 0, fit.name ?? '') : null, pat = toon({ map: kit ? kit.shorts : shortsFor(id, fit.style ?? 0) }), hat = hatFor(id, fit.style ?? 0); this.mats = [m, pat];
+    this.H = H; this.reach = reach; const L = (this.look = lookOf(id)), m = toon(), line = ink(L.ink), kit = fit.indoor ? jerseyFor(id, fit.team ?? 0, fit.name ?? '') : null, pat = toon({ map: kit ? kit.shorts : shortsFor(id, fit.style ?? 0) }), hat = hatFor(id, fit.style ?? 0); this.mats = [m, pat]; pat.side = THREE.DoubleSide; // trouser legs and sleeves are open, so the cloth needs an inside
+   
     const add = (g: THREE.BufferGeometry, to: THREE.Object3D, mat: THREE.Material = m, out = true): THREE.Mesh => { const q = new THREE.Mesh(g, mat); q.castShadow = out; to.add(q); if (out) { const o = new THREE.Mesh(g, line); o.frustumCulled = false; q.frustumCulled = false; to.add(o); } return q; };
-    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) { add(hat, this.head); this.own.push(hat); } if (fit.scarf) { const s = scarfFor(id, fit.team ?? 0); this.own.push(s); add(s, this.body); } if (kit) { this.own.push(kit.geo); add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); add(this.sleeves.geo, this.root); }
+    this.root.add(this.body); this.body.add(this.head); add(L.torso, this.body); add(L.shorts, this.body, pat); add(L.head, this.head); if (hat) { add(hat, this.head); this.own.push(hat); } if (fit.scarf) { const s = scarfFor(id, fit.team ?? 0); this.own.push(s); add(s, this.body); } if (kit) { this.own.push(kit.geo); add(kit.geo, this.body, toon({ map: kit.tex })); const k = KIT[fit.team ?? 0]; this.sleeves = new Tubes(2, [[k.body, k.trim], [k.body, k.trim]]); const cloth = toon(); cloth.side = THREE.DoubleSide; this.mats.push(cloth); add(this.sleeves.geo, this.root, cloth); }
+    { const p = L.head.getAttribute('position'), k = this.skull; k.w = k.t = k.d = 0.12; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = Math.abs(p.getZ(i)); if (Math.abs(x) < 0.14 && Math.abs(y) < 0.08) k.w = Math.max(k.w, z); if (Math.abs(x) < 0.12 && z < 0.08) { k.t = Math.max(k.t, y); k.d = Math.max(k.d, -y); } } }
     this.eyes = add(L.eyes, this.head, m, false); this.shut = add(L.shut, this.head, m, false); this.mouth = add(L.mouth, this.head, m, false); this.mouth.position.set(...L.mouthAt); this.fierce = add(L.fierce, this.head, m, false); this.worry = add(L.worry, this.head, m, false);
     for (let i = 0; i < 2; i++) { const h = new THREE.Group(), f = new THREE.Group(); if (L.hand) add(L.hand, h); add(L.foot, f); this.root.add(h, f); this.hands.push(h); this.feet.push(f); }
     const tail: [string, string][] = L.tail ? [[L.tail.color, L.tail.color]] : [];
@@ -172,6 +174,17 @@ export class Rig {
     this.apply({ y: Math.sin(t * 2.4) * 0.012 + k * 0.1, pitch: 0.02, roll: Math.sin(t * 1.2) * 0.03 + mood * Math.sin(t * 4) * 0.1, twist: 0, hl: mood ? V(0.1, this.reach * 0.92, -0.3 * H * 0.8) : V(0.1, 0.36 * H, -0.24 * H), hr: mood ? V(0.1, this.reach * 0.92, 0.3 * H * 0.8) : V(0.13, 0.52 * H + Math.sin(t * 5) * 0.0, 0.2 * H), fl: V(0.02, k * 0.08, -L.hipZ * 1.2), fr: V(0.02, k * 0.08, L.hipZ * 1.2), hy: Math.sin(t * 0.7) * 0.18, hp: 0, mouth: mood ? 1 : 0.55, shut: mood, rate: 14, hand: 0 }, dt, null, null);
   }
 
+  /** Bends an arm outwards where it would otherwise cut through the head. */
+  private around(a: THREE.Vector3, mid: THREE.Vector3, h: THREE.Vector3, sd: number, r: number, m: THREE.Matrix4): void {
+    const c = this.head.position.clone().applyMatrix4(m), { w, t, d } = this.skull; let push = 0;
+    for (const u of [0.3, 0.45, 0.6, 0.75]) {
+      const v = 1 - u, y = a.y * v * v + mid.y * 2 * u * v + h.y * u * u - c.y, k = 1 - (y / (y > 0 ? t : d)) ** 2; if (k <= 0) continue;
+      const x = a.x * v * v + mid.x * 2 * u * v + h.x * u * u - c.x, z = (a.z * v * v + mid.z * 2 * u * v + h.z * u * u - c.z) * sd, need = Math.sqrt(Math.max(0, (w * w * k) - x * x)); if (need > 0) push = Math.max(push, (need + r * 0.8 - z) / (2 * u * v));
+    }
+    mid.z += sd * Math.min(push, 0.7);
+  }
+  private skull = { w: 0.25, t: 0.25, d: 0.2 };
+
   private apply(q: Pose, dt: number, p: Player | null, ball: THREE.Vector3 | null): void {
     const s = this.s, L = this.look, k = damp(q.rate, dt), ks = damp(13, dt);
     for (const n of ['y', 'pitch', 'roll', 'twist'] as const) s[n] += (q[n] - s[n]) * k; s.hy += (q.hy - s.hy) * ks; s.hp += (q.hp - s.hp) * ks; s.mouth += (q.mouth - s.mouth) * ks;
@@ -185,13 +198,13 @@ export class Rig {
     const T = this.limbs, U = this.legs, m = this.body.matrix; T.begin(); U.begin(); const Q = this.sleeves; Q?.begin();
     for (const [i, h] of [this.hl, this.hr].entries()) {
       const sd = i ? 1 : -1, a = V(L.shoulder[0], L.shoulder[1], sd * L.shoulder[2]).applyMatrix4(m), d = a.distanceTo(h), len = this.H * 0.46, mid = a.clone().add(h).multiplyScalar(0.5), bend = Math.sqrt(Math.max(0, len * len - d * d)) * 0.62;
-      const dir = V(-0.55, -0.6, sd * 0.75); if (h.y > a.y + 0.1) dir.set(-0.2, 0, sd * 1.1); const ax = h.clone().sub(a).normalize(); dir.addScaledVector(ax, -dir.dot(ax)).normalize(); mid.addScaledVector(dir, bend + 0.02);
+      const dir = V(-0.55, -0.6, sd * 0.75); if (h.y > a.y + 0.1) dir.set(-0.2, 0, sd * 1.1); const ax = h.clone().sub(a).normalize(); dir.addScaledVector(ax, -dir.dot(ax)).normalize(); mid.addScaledVector(dir, bend + 0.02); this.around(a, mid, h, sd, L.arm.r[2], m);
       T.add(a, mid, h, L.arm.r, L.arm.flat, L.arm.flat < 1 ? V(1, 0, 0) : V(0, 0, 1));
       if (Q) { const r = L.arm.r[1] * 1.22; Q.add(a, mid, h, [r * 1.05, r * 1.08, r * 1.14], L.arm.flat < 1 ? 0.5 : 1, L.arm.flat < 1 ? V(1, 0, 0) : V(0, 0, 1), 0.4, true); }
       const hd = this.hands[i]; hd.position.copy(h); const f = h.clone().sub(mid).normalize(); if (q.hand > 0.4) f.lerp(V(0.25, 1, 0), 0.7).normalize(); hd.quaternion.setFromUnitVectors(V(1, 0, 0), f);
     }
     for (const [i, f] of [this.fl, this.fr].entries()) {
-      const sd = i ? 1 : -1, a = V(0, 0.02, sd * L.hipZ).applyMatrix4(m), b = V(f.x, f.y + 0.09, f.z), d = a.distanceTo(b), len = L.hip * 1.06, mid = a.clone().add(b).multiplyScalar(0.5); mid.x += Math.sqrt(Math.max(0, len * len - d * d)) * 0.7 + 0.015;
+      const sd = i ? 1 : -1, a = V(0, 0.02, sd * L.hipZ).applyMatrix4(m), b = V(f.x, f.y + 0.09, f.z), d = a.distanceTo(b), len = L.hip * 1.06, mid = a.clone().add(b).multiplyScalar(0.5); { const k = Math.sqrt(Math.max(0, len * len - d * d)) * 0.7 + 0.015; mid.x += k * Math.cos(s.pitch); mid.y = Math.max(0.1, mid.y - k * 0.5 * Math.sin(s.pitch)); }
       T.add(a, mid, b, L.leg.r, 1); U.add(a, mid, b, [L.shortsR * 0.96, L.shortsR, L.shortsR * 1.04], 1, V(0, 0, 1), 0.5, true);
       const g = this.feet[i]; g.position.copy(f); const tilt = clamp(f.y * 2.2, 0, 1.1) + (p?.state === 'dive' ? 1.2 : 0); g.rotation.set(0, -sd * 0.22, -tilt, 'YZX');
     }
