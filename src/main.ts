@@ -137,7 +137,7 @@ function training(n = 0): void {
 function castles(): void {
   tour = false; king = 0; const id = CHAR_IDS[opt.beast % 4], rest = CHAR_IDS.filter((c) => c !== id), mate = id === 'platypus' ? 'capybara' : 'platypus', st = (c: string): number => opt.styles[CHAR_IDS.indexOf(c as typeof id)] ?? 0, foes = rest.filter((c) => c !== mate);
   venue(opt.court === 'gym' ? 'beach' : opt.court); replay.reset(); ui.replay(false); devs = [input.last]; audio.ball = 'match'; cfg = { chars: [[id, mate], [foes[1], foes[0]]], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: 'castles', styles: [id, mate, foes[1], foes[0]].map(st), snow: opt.court === 'snow', seed: seedNow() };
-  world = new World(cfg); mode = 'match'; view.mode = 'match'; view.trophy = 0; slow = 1; overAt = 0; ui.clear(); ui.startHud(world); ui.siege(world); audio.play('whistle2'); view.flyIn(); ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
+  world = new World(cfg); mode = 'match'; view.mode = 'match'; view.trophy = 0; slow = 1; overAt = 0; ui.clear(); ui.startHud(world); ui.siege(world, opt.forts); audio.play('whistle2'); view.flyIn(); ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
 }
 /** Career totals for the top of the medals page. */
 function career(): [string, string][] {
@@ -253,7 +253,7 @@ function advance(dt: number, draw = true): void {
   if (keepIn > 0 && (keepIn -= sim) <= 0 && mode === 'match') replay.keep(world, keepWhy, keepSp, 0.45);
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
   view.cine = mode === 'title'; view.close = opt.close && !q.has('wide'); view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
-  if (mode === 'match' && world.siege) ui.siege(world); else if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
+  if (mode === 'match' && world.siege) ui.siege(world, opt.forts); else if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
   if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; finish(); } } }
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);
 }

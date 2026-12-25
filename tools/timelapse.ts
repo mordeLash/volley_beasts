@@ -5,7 +5,7 @@ import { chromium, type Page } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
-interface Scene { query: string; /** Label at the top, when the bottom of the picture matters. */ top?: boolean; skip: number; dur: number; js?: string; speed?: number }
+interface Scene { query: string; /** What an earlier visit saved. */ store?: object; /** Label at the top, when the bottom of the picture matters. */ top?: boolean; skip: number; dur: number; js?: string; speed?: number }
 interface Ver { v: string; title: string; at: string; loc: number; notes: string[] }
 const FPS = 30, W = 1280, H = 720, C = '.cache/timelapse'; mkdirSync(C, { recursive: true }); mkdirSync('timelapse', { recursive: true });
 const list: Ver[] = JSON.parse(readFileSync('versions/versions.json', 'utf8')), only = process.argv[2]?.replace('only=', '');
@@ -54,7 +54,7 @@ async function record(r: Ver, i: number): Promise<void> {
   // 2. The game at that version
   clip.fx.push({ t: clip.n / FPS, k: 'ok', p: 1 });
   for (const s of SCENES[r.v] ?? [match()]) {
-    const pg = await stage(); await pg.goto(pathToFileURL(resolve(`versions/${r.v}/index.html`)).href + '?capture=1&' + s.query); await pg.waitForFunction('window.__cap'); if (s.js) await pg.evaluate(s.js);
+    const pg = await stage(); if (s.store) await pg.addInitScript((o) => localStorage.setItem('beach-beasts', o), JSON.stringify(s.store)); await pg.goto(pathToFileURL(resolve(`versions/${r.v}/index.html`)).href + '?capture=1&' + s.query); await pg.waitForFunction('window.__cap'); if (s.js) await pg.evaluate(s.js);
     await pg.evaluate((n) => { const c = (window as any).__cap; for (let k = 0; k < n; k++) { c.advance(1 / 30); (window as any).__film(1000 / 30); } }, Math.round(s.skip * 30)); await pg.evaluate((h) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); }, s.query.includes('lesson') || s.top ? label(r, i).replace(/bottom:\s*\d+px/, 'top:26px') : label(r, i));
     let seen: number = await pg.evaluate('__cap.log?.length ?? 0');
     for (let k = 0; k < s.dur * FPS; k++) { const ev: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); (window as any).__film(dt * 1000); return c.log?.slice(n) ?? []; }, [(s.speed ?? 1) / FPS, seen]); seen += ev.length; for (const e of ev) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); }

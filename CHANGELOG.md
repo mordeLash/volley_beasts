@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.2: Career
+_2026-12-25 05:26_
+
+- The medals page keeps your career: matches, wins, kills, aces, blocks, digs, longest rally and favourite beast
+- Sandcastles shows the score to beat, and cheers when you pass it
+- The version gallery plays the timelapse film
+
 ## v4.1: Five songs
 _2026-12-25 05:13_
 

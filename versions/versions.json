@@ -507,5 +507,16 @@
    "Setters stay low and close behind their hitter to dig a blocked ball",
    "Plato hits and blocks a little harder"
   ]
+ },
+ {
+  "v": "v4.2",
+  "title": "Career",
+  "at": "2026-12-25 05:26",
+  "loc": 4962,
+  "notes": [
+   "The medals page keeps your career: matches, wins, kills, aces, blocks, digs, longest rally and favourite beast",
+   "Sandcastles shows the score to beat, and cheers when you pass it",
+   "The version gallery plays the timelapse film"
+  ]
  }
 ]

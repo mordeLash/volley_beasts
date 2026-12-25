@@ -78,9 +78,9 @@ export class UI {
     this.coach(`${T[id][0]} ${sp(w.drillOk)}`, T[id][1]);
   }
   /** Sandcastles: the clock, the score and the multiplier, where a match has its scoreboard. */
-  siege(w: World): void {
-    const s = w.siege!, H = this.hud; if (!H) return; let e = H.querySelector<HTMLElement>('.sgb'); if (!e) { e = el('sgb big', '<span class="c"></span><b></b><i></i>'); H.append(e); this.boxT = 0; }
-    const c = Math.ceil(s.clock), [a, b, m] = [...e.children] as HTMLElement[]; a.textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; e.classList.toggle('last', c <= 10 && c > 0); if (b.textContent !== '' + s.score) { b.textContent = '' + s.score; b.className = ''; void b.offsetWidth; b.className = 'bump'; } m.textContent = s.mult > 1 ? '×' + s.mult : ''; m.className = 'm' + s.mult; e.classList.toggle('one', s.mult === 1);
+  siege(w: World, best = 0): void {
+    const s = w.siege!, H = this.hud; if (!H) return; let e = H.querySelector<HTMLElement>('.sgb'); if (!e) { e = el('sgb big', '<span class="c"></span><b></b><i></i><u></u>'); H.append(e); this.passed = false; this.boxT = 0; }
+    const c = Math.ceil(s.clock), [a, b, m, u] = [...e.children] as HTMLElement[]; u.textContent = best > s.score ? `best ${best}` : ''; if (best && s.score > best && !this.passed) { this.passed = true; this.announce('New best!', '', 'gold low'); } a.textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; e.classList.toggle('last', c <= 10 && c > 0); if (b.textContent !== '' + s.score) { b.textContent = '' + s.score; b.className = ''; void b.offsetWidth; b.className = 'bump'; } m.textContent = s.mult > 1 ? '×' + s.mult : ''; m.className = 'm' + s.mult; e.classList.toggle('one', s.mult === 1);
   }
   /** Lets a player choose their own buttons, one action at a time. */
   buttons(dev: Device, back: () => void, saved: () => void, reset: () => void): void {
@@ -148,7 +148,7 @@ export class UI {
     const n = !w.drill && (w.phase === 'rally' || (w.phase === 'point' && w.pt < 1.4)) && w.rally >= 8 ? w.rally : 0; if (n === this.counted) return; this.counted = n; if (!n) { this.countE?.remove(); this.countE = null; return; }
     if (!this.countE?.isConnected) { this.countE = el('rly big'); H.append(this.countE); } const e = this.countE; e.innerHTML = `<b>${n}</b> touches`; e.style.fontSize = Math.min(2.6, 1.5 + (n - 8) * 0.09) + 'em'; e.classList.toggle('hot', n >= 15); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump');
   }
-  private boxes: { e: HTMLElement; r: DOMRect }[] = []; private boxT = 0; private counted = 0; private countE: HTMLElement | null = null;
+  private passed = false; private boxes: { e: HTMLElement; r: DOMRect }[] = []; private boxT = 0; private counted = 0; private countE: HTMLElement | null = null;
   private hintFor(w: World, devs: Device[]): void {
     const h = this.hint; if (!h) return; const hs = w.players.filter((p) => p.human >= 0); let k = '', p: Player | undefined = hs[0];
     if (this.hints && hs.length === 1 && p && (!w.drill || w.siege)) {
