@@ -28,4 +28,4 @@ table{border-collapse:collapse;font-size:1.05em}td,th{padding:.2em .8em;text-ali
 .inph>:not(.ph):not(.flash):not(.phs){display:none!important}.ph{position:absolute;left:50%;bottom:1em;transform:translateX(-50%);white-space:nowrap}.flash{position:absolute;inset:0;background:#fff;animation:fl .4s forwards}@keyframes fl{to{opacity:0}}.phs{position:absolute;left:50%;top:1em;transform:translateX(-50%);font-size:1.6em;color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
 @media (min-aspect-ratio:7/5){.ttl{align-items:flex-start!important;padding-left:6vw}.ttl .tag,.ttl .foot{margin-left:1em}}
 .rly{position:absolute;left:1.2em;top:.8em;color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;transform-origin:0 50%}.rly b{font-weight:400;font-size:1.5em;color:var(--sun)}.rly.hot b{color:#ff7a4d}.rly.bump{animation:rb .35s}@keyframes rb{30%{transform:scale(1.25) rotate(-3deg)}}.inrp .rly{visibility:hidden}
-.sb{transition:opacity .15s}.sb.dim{opacity:.28}
+.sb,.hype{transition:opacity .15s}.sb.dim,.hype.dim{opacity:.28}
