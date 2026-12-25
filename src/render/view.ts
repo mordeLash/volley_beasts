@@ -108,7 +108,7 @@ export class View {
     else if (this.mode === 'replay') { const s = this.replaySide; at.set(b.x * 0.75, 1.1 + b.y * 0.42, b.z * 0.5); pos.set(b.x * 0.55 + s * 4.6, 1.25 + b.y * 0.12, b.z * 0.3 + 8.4 * wide); k = damp(5, dt); }
     else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
-    else if (this.mode === 'select') { at.set(0, 0.42, 0); pos.set(0, 1.75, 12.6 * wide); }
+    else if (this.mode === 'select') { at.set(0, 0.98, 1.2); pos.set(0, 1.7, 1.2 + 9.3 * wide); }
     else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; const side = A >= 1.4; at.set((p.x + q.x) / 2 + (side ? 1.55 : 0), (side ? 1.02 : 1.25) + (this.trophy ? 0.42 : 0), (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 1.8, 1.8, at.z + ((side ? 7.4 : 8) + (this.trophy ? 1.5 : 0)) * wide); k = damp(2.4, dt); }
     if (this.cutNext) { k = 1; this.cutNext = false; } this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.still ? 0 : this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
   }

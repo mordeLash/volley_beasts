@@ -333,5 +333,16 @@
    "Its own music-box tune",
    "The Wild Cup's storm round is now a blizzard in the snow"
   ]
+ },
+ {
+  "v": "v2.8",
+  "title": "Meet the beasts",
+  "at": "2026-12-25 02:07",
+  "loc": 4206,
+  "notes": [
+   "The character select shows the animals up close and in full, where they used to be small and hidden behind their cards",
+   "Compact cards",
+   "Pictures in the version gallery show what was new"
+  ]
  }
 ]

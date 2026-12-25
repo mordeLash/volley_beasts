@@ -229,5 +229,14 @@
    "skip": 9,
    "dur": 2.4
   }
+ ],
+ "v2.8": [
+  {
+   "query": "seed=5",
+   "js": "(()=>{const c=__cap,n=(v)=>{c.input.queue.push({nav:v,dev:{kind:'kb',set:0}});c.advance(1/60)};n('ok');n('ok');n('right');n('right');n('down');n('down');for(let i=0;i<20;i++)c.advance(1/30)})()",
+   "skip": 0.8,
+   "dur": 2.8,
+   "pic": 2.4
+  }
  ]
 }

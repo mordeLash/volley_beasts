@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.8: Meet the beasts
+_2026-12-25 02:07_
+
+- The character select shows the animals up close and in full, where they used to be small and hidden behind their cards
+- Compact cards
+- Pictures in the version gallery show what was new
+
 ## v2.7: Frosty Bay
 _2026-12-25 01:52_
 
