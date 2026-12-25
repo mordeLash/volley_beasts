@@ -10,7 +10,8 @@ export class Clip {
   get rolling(): boolean { return performance.now() > this.from; }
   /** Starts filming. `done` gets the finished video, or null if it was abandoned or the browser gave up. */
   start(canvas: HTMLCanvasElement, sound: MediaStream | null, done: Done): boolean {
-    const mimeType = Clip.kind(); if (!mimeType || this.on) return false; this.keep = false; this.from = Infinity;
+    // Firefox waits for ever when the format promises sound and there is none.
+    const mimeType = sound ? Clip.kind() : Clip.kind().replace(/,(opus|mp4a[.\d]*)$/, ''); if (!mimeType || this.on) return false; this.keep = false; this.from = Infinity;
     try {
       const film = (this.film = canvas.captureStream(60)), all = new MediaStream([...film.getVideoTracks(), ...(sound?.getAudioTracks() ?? [])]), o = { mimeType, videoBitsPerSecond: 8e6, audioBitsPerSecond: 160e3 };
       // Waking the video encoder takes seconds the first time, and the picture stands still meanwhile: do that in a take nobody sees.
@@ -22,6 +23,7 @@ export class Clip {
       this.done = done; test.start(100); this.limit = window.setTimeout(() => { if (this.on && this.from === Infinity) this.stop(false); }, 9000); return true;
     } catch { this.film?.getTracks().forEach((t) => t.stop()); this.rec = this.done = null; return false; }
   }
-  stop(keep: boolean): void { const r = this.rec, live = this.from < Infinity; this.rec = null; this.keep = keep; if (r && r.state !== 'inactive') r.stop(); if (!live) this.finish(null, ''); }
+  /** The first call decides; the file itself may take a moment longer to be ready. */
+  stop(keep: boolean): void { if (!this.rec) return; const r = this.rec, live = this.from < Infinity; this.rec = null; this.keep = keep; if (r.state !== 'inactive') r.stop(); if (!live) this.finish(null, ''); }
   private finish(b: Blob | null, kind: string): void { const d = this.done; this.done = null; clearTimeout(this.limit); this.film?.getTracks().forEach((t) => t.stop()); d?.(b, kind.includes('mp4') ? 'mp4' : 'webm'); }
 }

@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.5.1: Clips in every browser
+_2026-12-25 06:04_
+
+- Fixed: Firefox filmed the play of the match and then threw the video away
+- Tests for saving clips
+
 ## v4.5: Shot chart
 _2026-12-25 05:51_
 
