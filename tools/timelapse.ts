@@ -1,5 +1,6 @@
 // Builds the "making of" film: for every saved version, the code that changed and then that version being played.
 // Clips are cached in .cache/timelapse, so only new versions are recorded. Usage: node tools/timelapse.ts [only=v0.3]
+import { inTheWay, type Shot } from '../src/replaycam.ts';
 import { chromium, type Page } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -72,12 +73,16 @@ async function reel(): Promise<void> {
   for (const [cut, [query, ev, nth]] of CUTS.entries()) {
     const open = async (query: string): Promise<Page> => { const pg = await stage(); await pg.goto(url + query); await pg.waitForFunction('window.__cap'); if (!ev.startsWith('joust')) await pg.evaluate('__cap.world.players.forEach((p)=>{p.hype=100})'); return pg; };
     // Balance changes between versions move the good moments about, so look through a few matches for this one.
-    let at = -1, found = query;
+    let at = -1, found = query, side = 1;
     for (let more = 0; more < 14 && at < 0; more++) {
-      found = query.replace(/seed=(\d+)/, (_m, n) => 'seed=' + (+n + more)); const look = await open(found); at = await look.evaluate(([ev, nth]) => { const c = (window as any).__cap; let seen = 0, n = 0; for (let i = 0; i < 5400; i++) { c.skip(1 / 60); for (; seen < c.log.length; seen++) if (c.log[seen] === ev && n++ === nth) return c.world.time; } return -1; }, [ev, nth] as const); await look.close();
+      found = query.replace(/seed=(\d+)/, (_m, n) => 'seed=' + (+n + more)); const look = await open(found), got: { at: number; shots: Shot[] } = await look.evaluate(([ev, nth]) => {
+        // Remembers where everyone was around the moment, to pick the side nobody blocks.
+        const c = (window as any).__cap, shots: Shot[] = []; let seen = 0, n = 0, at = -1, left = 0;
+        for (let i = 0; i < 5400; i++) { c.skip(1 / 60); const w = c.world; shots.push({ ball: { ...w.ball.p }, far: 0, bodies: w.players.map((p: any) => ({ p: { ...p.p }, h: p.c.height, r: p.c.radius })) }); if (at < 0 && shots.length > 87) shots.shift(); for (; at < 0 && seen < c.log.length; seen++) if (c.log[seen] === ev && n++ === nth) { at = w.time; left = 50; } if (at >= 0 && --left <= 0) break; } return { at, shots };
+      }, [ev, nth] as const); at = got.at; side = inTheWay(got.shots, 1) <= inTheWay(got.shots, -1) ? 1 : -1; await look.close();
     }
     if (at < 0) { console.log('reel: no', ev, 'near', query); continue; }
-    const pg = await open(found); await pg.evaluate(([t, close]) => { const c = (window as any).__cap; while (c.world.time < t) c.skip(1 / 60); c.ui.endHud(); if (close) c.view.mode = 'replay'; for (let i = 0; i < 20; i++) c.advance(1 / 60); document.querySelectorAll('.vsc,.ann,.pop,.rush').forEach((e) => e.remove()); }, [at - 1.45, cut % 4 !== 0] as const); let seen: number = await pg.evaluate('__cap.log.length');
+    const pg = await open(found); await pg.evaluate(([t, close, side]) => { const c = (window as any).__cap; while (c.world.time < t) c.skip(1 / 60); c.ui.endHud(); if (close) { c.view.mode = 'replay'; c.view.replaySide = side; } for (let i = 0; i < 20; i++) c.advance(1 / 60); document.querySelectorAll('.vsc,.ann,.pop,.rush').forEach((e) => e.remove()); }, [at - 1.45, cut % 4 !== 0, side] as const); let seen: number = await pg.evaluate('__cap.log.length');
     for (let k = 0; k < 2.3 * FPS; k++) { const evs: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); (window as any).__film(dt * 1000); return c.log.slice(n); }, [1 / FPS, seen] as const); seen += evs.length; for (const e of evs) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); } await pg.close();
   }
   await clip.end(); console.log('reel', clip.n, 'frames');
@@ -86,8 +91,8 @@ if (only === 'reel') await reel();
 for (const [i, r] of list.entries()) if (!only || only === r.v) await record(r, i);
 if (!only) {
   const a = list[0], z = list[list.length - 1], span = Math.round((+new Date(z.at) - +new Date(a.at)) / 6e4), big = 'position:absolute;left:0;right:0;text-align:center;color:#fff;-webkit-text-stroke:.09em #17305c;paint-order:stroke fill';
-  await card('intro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:2em">The making of, version by version</div></div>`, 2.6);
-  await card('outro', `<div class="scr"><div class="logo big">Beach<b>Beasts</b></div><div class="tag" style="font-size:1.9em;text-align:center">${list.length} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
+  await card('intro', `<div class="scr ttl"><div class="logo big">Beach<b>Beasts</b></div><div class="tag go" style="font-size:2em">The making of, version by version</div></div>`, 2.6);
+  await card('outro', `<div class="scr ttl"><div class="logo big">Beach<b>Beasts</b></div><div class="tag go" style="font-size:1.9em">${list.length} versions, ${z.loc.toLocaleString('en')} lines, ${Math.floor(span / 60)} h ${span % 60} min<br>Every animal, sound and wave is code</div></div>`, 4.5); void big;
   await reel(); const parts = ['intro', ...list.map((r) => r.v), 'reel', 'outro'], fx: { t: number; k: string; p: number }[] = []; let t = 0;
   for (const p of parts) { const j = JSON.parse(readFileSync(`${C}/${p}.json`, 'utf8')); for (const e of j.fx) fx.push({ ...e, t: +(t + e.t).toFixed(3) }); t += j.n / FPS; } fx.push({ t: t - 4.4, k: 'cheer', p: 1 });
   writeFileSync(`${C}/list.txt`, parts.map((p) => `file '${p}.mp4'`).join('\n'));
