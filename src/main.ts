@@ -179,9 +179,10 @@ const demo = (seed = seedNow()): World => {
 world = demo(+(q.get('seed') ?? seedNow()));
 
 // ---------------------------------------------------------------- screens
-const venue = (v: VenueId): void => {
+/** Go to a court. It plays its own song unless another is asked for. */
+const venue = (v: VenueId, song: string = v): void => {
   if (view.venue !== v) view.setVenue(v);
-  audio.place(v);
+  audio.place(v, song);
 };
 function title(): void {
   venue(opt.court);
@@ -520,7 +521,7 @@ function board(): void {
   const n = stage(),
     r = cup()[n],
     W = cup() === WILD;
-  venue(r.venue);
+  venue(r.venue, king || n === cup().length - 1 ? 'showdown' : r.venue);
   if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo();
   audio.unlock();
   if (king) {
@@ -833,7 +834,7 @@ function lessons(sel = 0): void {
 function training(n = 0, one = false): void {
   solo = one;
   tour = false;
-  venue('beach');
+  venue('beach', 'training');
   replay.reset();
   ui.replay(false);
   lesson = n;
@@ -867,7 +868,7 @@ function castles(who: Device[] = [input.last]): void {
     mate = id === 'platypus' ? 'capybara' : 'platypus',
     st = (c: string): number => opt.styles[CHAR_IDS.indexOf(c as typeof id)] ?? 0,
     foes = rest.filter((c) => c !== mate);
-  venue(opt.court === 'gym' ? 'beach' : opt.court);
+  venue(opt.court === 'gym' ? 'beach' : opt.court, 'castles');
   replay.reset();
   ui.replay(false);
   devs = who;
@@ -1701,6 +1702,9 @@ Object.assign(window, {
   __cap: {
     replay,
     castles: () => castles(),
+    training: (n: number) => training(n, true),
+    menu: () => mainMenu(),
+    song: () => audio.playing,
     king: (n: number) => {
       tour = true;
       king = n;

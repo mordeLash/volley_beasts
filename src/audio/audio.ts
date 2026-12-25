@@ -108,13 +108,13 @@ export class Audio {
     m.start();
     this.next = c.currentTime + 0.15;
     this.setVol();
-    this.place(this.hall ? 'gym' : this.night ? 'night' : '');
+    this.place(this.hall ? 'gym' : this.night ? 'night' : '', '');
   }
   /** Indoors: no surf, shoes squeak, and everything rings a little. */
-  place(v: string): void {
+  place(v: string, song = v): void {
     this.hall = v === 'gym';
     this.night = v === 'night';
-    const S = SONGS[v];
+    const S = SONGS[song];
     if (S && S !== this.song) {
       this.song = S;
       this.beat = 0;
@@ -178,6 +178,10 @@ export class Audio {
   }
   ball = 'match';
   private song = SONGS.beach;
+  /** Which song is on. */
+  get playing(): string {
+    return this.song.id;
+  }
   /** Two short syllables, higher or lower by animal. Rising to claim a ball or call a shot, falling to leave it. */
   voice(id: CharId, up = true, v = 1): void {
     if (!this.ctx) return;
@@ -423,7 +427,7 @@ export class Audio {
   private f(m: number): number {
     return 440 * 2 ** ((m - 69) / 12);
   }
-  /** Schedules one sixteenth note of the band. Every venue has its own tune, and long rallies add percussion. */
+  /** Schedules one sixteenth note of the band. Every place has its own tune, and long rallies add percussion. */
   private band(): void {
     const S = this.song,
       spb = 60 / S.bpm / 4,
@@ -513,6 +517,61 @@ export class Audio {
         M,
       );
       lead(24, [0.35, 0.3, 0.06], 'triangle', 0.075);
+    } else if (S.id === 'castles') {
+      // Steel pans over a quick calypso, with a shaker that never sits down
+      const pan = (m: number, v: number, d = 0.42): void => {
+        this.o(t, d, 'sine', f(m) * 1.012, f(m), v, 0.003, M);
+        this.o(t, d * 0.6, 'sine', f(m) * 2.005, f(m) * 2, v * 0.45, 0.003, M);
+        this.o(t, 0.09, 'triangle', f(m) * 3.02, f(m) * 3, v * 0.22, 0.002, M);
+      };
+      if ([0, 3, 6, 8, 11, 14].includes(s)) pan(ch[[0, 2, 1, 3, 2, 1][[0, 3, 6, 8, 11, 14].indexOf(s)] % ch.length] + 12, 0.065, 0.24);
+      if (s === 2 || s === 6 || s === 10 || s === 14) ch.slice(1).forEach((m, k) => this.pluck(m, t + k * 0.008, 0.1, 0.55));
+      if (s === 0 || s === 6 || s === 8 || s === 14) bass(root + (s === 8 ? 7 : s === 14 ? 12 : 0), 0.22, 0.34);
+      if (s === 0 || s === 8) kick(0.42);
+      if (s === 6 || s === 12) this.n(t, 0.07, 'bandpass', 1900, 1500, 1.6, 0.15, 0.002, M);
+      if ([3, 6, 11].includes(s)) this.o(t, 0.05, 'triangle', 860, 820, 0.07, 0.001, M);
+      hat(s % 4 === 2 ? 0.085 : 0.035);
+      if (line) pan(line, 0.15);
+      if (sec === 1 && this.r.chance(s % 4 === 0 ? 0.75 : s % 2 === 0 ? 0.5 : 0.12))
+        pan(this.r.chance(0.6) ? ch[(this.r.next() * ch.length) | 0] + 24 : S.scale[(this.r.next() * S.scale.length) | 0], 0.12);
+    } else if (S.id === 'training') {
+      // Lazy drums and an electric piano: something to practise to
+      const keys = (m: number, v: number, d: number): void => {
+        this.o(t, d, 'sine', f(m), f(m), v, 0.006, M);
+        this.o(t, d * 0.8, 'triangle', f(m) * 1.003, f(m) * 1.003, v * 0.4, 0.006, M);
+        this.o(t, 0.12, 'sine', f(m) * 4, f(m) * 4, v * 0.16, 0.002, M);
+      };
+      if (s === 0) ch.forEach((m) => keys(m, 0.058, 1.5));
+      if (s === 7 || s === 10) ch.slice(1).forEach((m) => keys(m, 0.038, 0.4));
+      if (s === 0 || s === 10) bass(root, s === 0 ? 0.6 : 0.3, 0.27);
+      if (s === 7) bass(root + 7, 0.26, 0.2);
+      if (s === 0 || s === 7 || s === 10) kick(s === 7 ? 0.24 : 0.4);
+      if (s === 4 || s === 12) snare(0.15);
+      if (s % 2 === 0) hat(s % 4 === 2 ? 0.055 : 0.033);
+      if (bar % 2 === 1 && s === 15) hat(0.035);
+      if (line) keys(line, 0.105, 0.75);
+      if (sec === 1 && this.r.chance(s % 4 === 0 ? 0.5 : s % 2 === 0 ? 0.28 : 0.04))
+        keys(this.r.chance(0.6) ? ch[(this.r.next() * ch.length) | 0] + 12 : S.scale[(this.r.next() * S.scale.length) | 0], 0.09, 0.6);
+    } else if (S.id === 'showdown') {
+      // Surf guitar at high noon: galloping bass, tom rolls and a twangy lead picked twice
+      const twang = (m: number, v: number, at = 0, d = 0.32): void => {
+        this.o(t + at, d, 'sawtooth', f(m) * 1.015, f(m), v * 0.5, 0.002, M);
+        this.o(t + at, d, 'triangle', f(m) * 1.015, f(m), v, 0.002, M);
+      };
+      if (s % 4 !== 1) bass(root + (s === 14 ? 7 : 0), 0.1, s % 4 === 0 ? 0.32 : 0.21);
+      if (s === 0 || s === 6 || s === 8) kick(0.46);
+      if (s === 4 || s === 12) snare(0.24);
+      if (s % 2 === 0) hat(s % 4 === 2 ? 0.09 : 0.05);
+      if (s === 4 || s === 12) ch.forEach((m, k) => this.pluck(m + 12, t + k * 0.01, 0.12, 0.65));
+      if (bar % 4 === 3 && s > 7) this.o(t, 0.12, 'sine', 230 - (s - 8) * 14, 90, 0.2, 0.002, M);
+      if (bar % 4 === 0 && s === 0) this.n(t, 0.9, 'highpass', 5200, 7000, 0.6, 0.085, 0.004, M);
+      if (line) {
+        twang(line - 12, 0.13);
+        twang(line - 12, 0.08, spb, 0.24);
+        this.o(t, 0.3, 'triangle', f(line), f(line), 0.045, 0.004, M);
+      }
+      if (sec === 1 && this.r.chance(s % 4 === 0 ? 0.7 : s % 2 === 0 ? 0.5 : 0.1))
+        twang(this.r.chance(0.6) ? ch[(this.r.next() * ch.length) | 0] + 12 : S.scale[(this.r.next() * S.scale.length) | 0] - 12, 0.12);
     } else {
       // Stomp, stomp, clap: the school band is here
       if (s === 0 || s === 4 || s === 8 || s === 10) kick(0.6);

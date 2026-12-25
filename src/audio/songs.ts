@@ -1,5 +1,5 @@
 /**
- * One song for each court. Each is 32 bars long: the tune, a loose solo, a middle part over other chords, and the tune again.
+ * One song for each court, and one each for Sandcastles, training and the showdowns (cup finals and King of the Court). Each is 32 bars long: the tune, a loose solo, a middle part over other chords, and the tune again.
  * Melodies are written in eighth notes, a bar at a time: c to b is the octave above middle C's, C to B the next one up, - is a rest.
  */
 export interface Song {
@@ -134,6 +134,79 @@ export const SONGS: Record<string, Song> = {
     scale: [74, 76, 78, 81, 83, 86],
     tune: 'd-fa-a-f e--a--e- d-fb-b-a g--b-ag- D-af-a-D C--a--e- b-Db-a-f g-a-b---',
     middle: 'g-g-b-g- a-a-C-a- b-b-D-b- C---E--- g-g-b-g- a-a-C-a- b-D-b-g- a-------',
+  },
+  castles: {
+    id: 'castles',
+    bpm: 132,
+    swing: 0.1,
+    sharp: 'f',
+    ch: [
+      [55, 59, 62, 67],
+      [55, 60, 64, 67],
+      [57, 62, 66, 69],
+      [55, 59, 62, 67],
+    ],
+    root: [43, 36, 38, 43],
+    ch2: [
+      [55, 59, 64, 67],
+      [55, 60, 64, 67],
+      [57, 60, 64, 69],
+      [57, 62, 66, 69],
+    ],
+    root2: [40, 36, 45, 38],
+    scale: [79, 81, 83, 86, 88, 91],
+    tune: 'g-b-D-b- C-bagae- f-a-D-a- bag-d--- g-b-D-bD E-DCg-e- a-gfd-f- g-------',
+    middle: 'e-g-b-g- C-g-e-g- a-C-E-C- D-a-f-a- b-bag-e- g-C-E--- E-DCa--- d-f-a---',
+  },
+  training: {
+    id: 'training',
+    bpm: 84,
+    swing: 0.28,
+    sharp: 'fcg',
+    ch: [
+      [57, 61, 64, 68],
+      [54, 57, 61, 64],
+      [59, 62, 66, 69],
+      [56, 59, 62, 64],
+    ],
+    root: [45, 42, 47, 40],
+    ch2: [
+      [62, 66, 69, 73],
+      [56, 59, 64, 68],
+      [56, 59, 61, 64],
+      [54, 57, 61, 64],
+    ],
+    root2: [38, 40, 37, 42],
+    scale: [76, 78, 81, 83, 85, 88],
+    tune: 'e---a-b- C-a-f--- d-f-a-f- g---e--- e-a-C-b- a-f-e--- f-a-b-a- g-b-----',
+    middle: 'f-a-C-a- b-g-e--- e-g-b-g- a-f-C-a- D-C-a-f- b---g-b- C-b-g-e- f-------',
+  },
+  showdown: {
+    id: 'showdown',
+    bpm: 144,
+    swing: 0,
+    sharp: 'f',
+    ch: [
+      [52, 59, 64, 67],
+      [55, 60, 64, 67],
+      [57, 62, 66, 69],
+      [54, 59, 63, 66],
+    ],
+    root: [40, 36, 38, 35],
+    ch2: [
+      [57, 60, 64, 69],
+      [52, 59, 64, 67],
+      [57, 62, 66, 69],
+      [55, 59, 62, 67],
+      [57, 60, 64, 69],
+      [52, 59, 64, 67],
+      [55, 60, 64, 67],
+      [54, 59, 63, 66],
+    ],
+    root2: [45, 40, 38, 43, 45, 40, 36, 35],
+    scale: [76, 79, 81, 83, 86, 88],
+    tune: 'e-eeg-b- C-b-g-e- f-ffa-D- b-a-f--- E-EDb-g- C-g-e-g- D-C-a-f- b-------',
+    middle: 'a-C-E--- b-g-e--- a-f-a-D- b---g-b- E-C-a-C- b-E-g-b- C-E-G--- F---b---',
   },
 };
 const STEP: Record<string, number> = { c: 72, d: 74, e: 76, f: 77, g: 79, a: 81, b: 83 };

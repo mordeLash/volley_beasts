@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.2: Three new songs
+_2026-12-25 10:21_
+
+- Sandcastles has its own song, on steel pans
+- Training has a lazy electric piano to practise to
+- Cup finals and King of the Court play a surf guitar showdown
+
 ## v5.1.2: Neater list, really
 _2026-12-25 09:41_
 

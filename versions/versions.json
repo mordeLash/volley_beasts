@@ -649,5 +649,16 @@
   "notes": [
    "Fix: the label in the training list now fits (v5.1.1 did not fix it)"
   ]
+ },
+ {
+  "v": "v5.2",
+  "title": "Three new songs",
+  "at": "2026-12-25 10:21",
+  "loc": 19243,
+  "notes": [
+   "Sandcastles has its own song, on steel pans",
+   "Training has a lazy electric piano to practise to",
+   "Cup finals and King of the Court play a surf guitar showdown"
+  ]
  }
 ]

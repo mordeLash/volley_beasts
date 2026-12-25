@@ -56,7 +56,7 @@ const loud = (b: Buffer): { lufs: number; max: number; peak: number } => {
   };
 };
 console.log('songs (loudness, loudest moment, peak), calm then in a long rally');
-for (const s of ['beach', 'sunset', 'night', 'snow', 'gym']) {
+for (const s of ['beach', 'sunset', 'night', 'snow', 'gym', 'castles', 'training', 'showdown']) {
   const a = await render(s, [], 18),
     b = await render(s, [], 18, 0.9),
     A = loud(a),

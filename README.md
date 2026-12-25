@@ -61,6 +61,9 @@ Thirty medals, one for each classic play (jump-serve ace, tip, dump on two, roll
 ### The courts
 Sunny Cove, Sunset Bay, Moonlight, the School Gym (a hard floor, so the ball bounces) and **Frosty Bay**: snow volleyball under the northern lights, with scarves. Snow is slippery, so everyone takes longer to start and stop. Except the penguin.
 
+### The music
+Every court has its own song. So do Sandcastles (steel pans), Training (a lazy electric piano) and the big matches, the cup finals and King of the Court (surf guitar).
+
 ### Changing ends
 As in the real game, the teams swap sides every seven points, so nobody is stuck with the bad wind. The scoreboard and the camera turn with you. Sets shorter than 11 skip it, and Match setup can switch it off.
 
