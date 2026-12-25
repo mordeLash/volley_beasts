@@ -17,7 +17,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, change: true, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, change: true, close: true, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 // Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
@@ -66,7 +66,7 @@ function options(back: () => void): void {
   const num = (k: 'music' | 'sfx') => (d: number): void => { opt[k] = Math.max(0, Math.min(10, opt[k] + d)); save(); audio.play('move'); }, tog = (k: 'rumble' | 'hints' | 'assist' | 'shadows' | 'shake' | 'follow' | 'replays') => (): void => { opt[k] = !opt[k]; save(); }, on = (b: boolean): string => (b ? 'On' : 'Off');
   ui.menu('dim', '<div class="h big">Options</div>', [
     { label: 'Music', value: () => '' + opt.music, change: num('music') }, { label: 'Sound effects', value: () => '' + opt.sfx, change: num('sfx') }, { label: 'Controller rumble', value: () => on(opt.rumble), change: tog('rumble') },
-    { label: 'Button hints', value: () => on(opt.hints), change: tog('hints') }, { label: 'Timing assist', value: () => on(opt.assist), change: tog('assist') }, { label: 'Game speed', value: () => ['Relaxed', 'Normal', 'Fast'][opt.speed], change: (d) => { opt.speed = (opt.speed + d + 3) % 3; save(); } }, { label: 'Instant replays', value: () => on(opt.replays), change: tog('replays') }, { label: 'Screen shake', value: () => on(opt.shake), change: tog('shake') },
+    { label: 'Button hints', value: () => on(opt.hints), change: tog('hints') }, { label: 'Timing assist', value: () => on(opt.assist), change: tog('assist') }, { label: 'Game speed', value: () => ['Relaxed', 'Normal', 'Fast'][opt.speed], change: (d) => { opt.speed = (opt.speed + d + 3) % 3; save(); } }, { label: 'Camera', value: () => (opt.close ? 'Close' : 'Wide'), change: () => { opt.close = !opt.close; save(); } }, { label: 'Instant replays', value: () => on(opt.replays), change: tog('replays') }, { label: 'Screen shake', value: () => on(opt.shake), change: tog('shake') },
     { label: 'Resolution', value: () => (opt.res ? opt.res + '%' : 'Auto'), change: (d) => { const R = [0, 50, 60, 70, 80, 90, 100], i = R.indexOf(opt.res); opt.res = R[(i + d + R.length) % R.length]; save(); setRes(); } }, { label: 'Shadows', value: () => on(opt.shadows), change: () => { tog('shadows')(); view.setShadows(opt.shadows); } },
     { label: 'Full screen', value: () => on(!!document.fullscreenElement), change: () => { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, { label: 'Back', act: () => { audio.play('back'); back(); } }]);
 }
@@ -231,7 +231,7 @@ function advance(dt: number, draw = true): void {
   if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
   if (keepIn > 0 && (keepIn -= sim) <= 0 && mode === 'match') replay.keep(world, keepWhy, keepSp, 0.45);
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
-  view.cine = mode === 'title'; view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
+  view.cine = mode === 'title'; view.close = opt.close && !q.has('wide'); view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
   if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
   if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; finish(); } } }
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);

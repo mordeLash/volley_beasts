@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.7: Closer
+_2026-12-25 03:54_
+
+- The playing camera now moves in as close as it can with all four beasts, the ball and its landing spot in the picture
+- Wide is still there under Options
+
 ## v3.6: Opening shots
 _2026-12-25 03:46_
 

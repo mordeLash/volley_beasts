@@ -319,5 +319,14 @@
    "skip": 0.05,
    "dur": 2.6
   }
+ ],
+ "v3.7": [
+  {
+   "query": "demo=1&seed=9&noreplay=1&venue=sunset",
+   "js": "(()=>{const c=__cap;for(let i=0;i<4000;i++){const L=c.log.length;c.skip(1/60);if(c.world.time>16&&c.log.slice(L).includes('set'))break}for(let i=0;i<10;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 4.6,
+   "pic": 1.2
+  }
  ]
 }

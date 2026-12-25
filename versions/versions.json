@@ -434,5 +434,15 @@
    "Matches open at sand level by the net and rise to the playing camera while everyone takes their places",
    "Photo mode checked with controllers"
   ]
+ },
+ {
+  "v": "v3.7",
+  "title": "Closer",
+  "at": "2026-12-25 03:54",
+  "loc": 4608,
+  "notes": [
+   "The playing camera now moves in as close as it can with all four beasts, the ball and its landing spot in the picture",
+   "Wide is still there under Options"
+  ]
  }
 ]
