@@ -697,6 +697,8 @@ export class World {
     if (this.lastTeam === p.team || p.state !== 'ground' || Math.hypot(b.v.x, b.v.z) < 8) return -1;
     if (hd > reach || b.p.y < top * 0.82 || b.p.y > top + 0.42) return -1;
     if (dx * b.v.x + dz * b.v.z < 0) return -1; // still coming
+    // It is there to save a point, so it never reaches up for a ball that is sailing out.
+    if (this.land && (Math.abs(this.land.x) > COURT.halfL + BALL.r || Math.abs(this.land.z) > COURT.halfW + BALL.r)) return -1;
     const low = this.zone(p, 'bump'),
       e = this.time - this.pathT,
       later = this.path.find((q) => q.t >= e && q.p.y < low.y + low.ys * 0.7);

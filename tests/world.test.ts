@@ -661,3 +661,33 @@ test('a hard ball at head height is stopped overhand only when the arms cannot h
   assert.ok(near.overhand >= 5 && near.clean === 0, JSON.stringify(near));
   assert.ok(back.arms >= 5 && back.overhand === 0, JSON.stringify(back));
 });
+
+test('nobody reaches up for a ball that is going out', () => {
+  let digs = 0;
+  for (let seed = 0; seed < 24; seed++) {
+    const w = new World({
+        chars: [
+          ['capybara', 'platypus'],
+          ['panda', 'penguin'],
+        ],
+        humans: [0, -1, -1, -1],
+        seed,
+      }),
+      p = w.players[0];
+    let land = w.land;
+    while (w.phase !== 'over' && w.time < 900) {
+      // Holds pass from the middle of the court whenever the ball comes over.
+      const theirs = w.lastTeam === 1 && w.phase === 'rally' && w.ball.v.x * p.side > 0 && Math.abs(p.p.x) < 6,
+        i = w.ai.think(p, 1 / 120);
+      if (w.land) land = v3(w.land.x, 0, w.land.z);
+      w.step([theirs ? { ...noInput(), mz: i.mz, touch: true } : i]);
+      for (const e of w.events) {
+        if (e.t !== 'contact' || e.note !== 'overhand') continue;
+        digs++;
+        assert.ok(land && Math.abs(land.x) < COURT.halfL + 0.2 && Math.abs(land.z) < COURT.halfW + 0.2, `${land?.x} ${land?.z}`);
+      }
+      w.events.length = 0;
+    }
+  }
+  assert.ok(digs > 0);
+});

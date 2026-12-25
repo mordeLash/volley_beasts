@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.0.1: Let it go
+_2026-12-25 07:32_
+
+- Fix: the overhand dig leaves balls alone that are going out
+
 ## v5.0: Overhand dig
 _2026-12-25 07:12_
 

@@ -612,5 +612,14 @@
   "notes": [
    "Caught too far forward, you can now stop a hard ball at head height with your fists: rough, but it saves the point"
   ]
+ },
+ {
+  "v": "v5.0.1",
+  "title": "Let it go",
+  "at": "2026-12-25 07:32",
+  "loc": 18406,
+  "notes": [
+   "Fix: the overhand dig leaves balls alone that are going out"
+  ]
  }
 ]
