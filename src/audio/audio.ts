@@ -425,8 +425,7 @@ export class Audio {
   }
   /** Schedules one sixteenth note of the band. Every venue has its own tune, and long rallies add percussion. */
   private band(): void {
-    const c = this.ctx!,
-      S = this.song,
+    const S = this.song,
       spb = 60 / S.bpm / 4,
       i = this.beat++,
       s = i % 16,

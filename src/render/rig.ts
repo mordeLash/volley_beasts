@@ -334,7 +334,6 @@ export class Rig {
       q.y += Math.abs(Math.sin(this.phase)) * 0.045 * run;
     }
     const R = this.reach,
-      S = L.hip + L.shoulder[1],
       it = p.intent,
       sw = p.swingT,
       ready = w.phase === 'rally' && w.toPlay === p.team && w.chaser[p.team] === p.id;

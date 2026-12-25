@@ -1,5 +1,5 @@
 import { type V3, v3, copy, clamp } from '../core/math.ts';
-import { COURT, G, BALL } from './constants.ts';
+import { G, BALL } from './constants.ts';
 import { AIR, READ, flight, stepBall, makeBall, type Ball, type BallHit } from './ball.ts';
 
 export interface Landing {

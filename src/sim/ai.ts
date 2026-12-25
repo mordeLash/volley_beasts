@@ -332,7 +332,6 @@ export class AI {
 
   private attack(p: Player, i: PInput, b: Brain, L: Level, dump = false): void {
     const c = p.c,
-      w = this.w,
       yc = spikeY(c),
       q = this.when(p, yc);
     if (p.state === 'air') {

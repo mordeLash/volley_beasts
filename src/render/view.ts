@@ -134,7 +134,7 @@ export class View {
     });
     this.skins = {
       match: tex,
-      beach: skin((x, y, _z, lo) =>
+      beach: skin((_x, y, _z, lo) =>
         Math.abs(y) > 0.93
           ? [255, 255, 255]
           : (

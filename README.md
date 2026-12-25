@@ -91,6 +91,7 @@ npm run dev        # play while editing
 npm run check      # types
 npm test           # physics, rules and input tests
 npm run build      # one self-contained file: dist/index.html
+npm run format     # lay the code out (prettier)
 ```
 
 Needs Node 24. The tools need Chrome, and the film needs ffmpeg.
