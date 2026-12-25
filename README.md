@@ -22,6 +22,7 @@ The right stick also aims. The camera moves in as close as it can with everyone 
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch.
+- **Shape the set** with the stick: towards the net is low and quick, before the block is ready; away from it is high and off the net; up and down picks the spot along it.
 - **Jump when the rings meet.** They show where and when to take off for a spike.
 - After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
