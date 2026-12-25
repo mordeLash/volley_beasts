@@ -250,20 +250,20 @@
  ],
  "v3.0": [
   {
-   "query": "noreplay=1&seed=6",
+   "query": "noreplay=1&seed=10",
    "js": "(()=>{const c=__cap,D={},K=(k,on)=>{if(!!D[k]===!!on)return;D[k]=on;dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:k,key:k,bubbles:true}))};for(let i=0;i<9&&c.mode!=='match';i++){c.input.queue.push({nav:'ok',dev:{kind:'kb',set:0}});c.advance(1/60);c.advance(1/30)}const go=(f)=>(dt)=>{const w=c.world,p=w.players[0],h=p.human;p.human=0;const a=w.ai.think(p,dt);p.human=h;K('KeyD',a.mx>.3);K('KeyA',a.mx<-.3);K('KeyS',a.mz>.3);K('KeyW',a.mz<-.3);K('Space',a.jump);K('KeyJ',a.hit);K('KeyK',a.touch);K('KeyL',a.set);return f(dt)};document.querySelector('.vsc')?.remove();c.advance=go(c.advance.bind(c));c.skip=go(c.skip.bind(c))})()",
-   "skip": 4.0,
-   "dur": 4.2,
-   "pic": 2.35
+   "skip": 4.8,
+   "dur": 3.2,
+   "pic": 1.8
   }
  ],
  "v3.1": [
   {
    "query": "noreplay=1&seed=5",
    "js": "(()=>{const c=__cap,D={},K=(k,on)=>{if(!!D[k]===!!on)return;D[k]=on;dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:k,key:k,bubbles:true}))};for(let i=0;i<9&&c.mode!=='match';i++){c.input.queue.push({nav:'ok',dev:{kind:'kb',set:0}});c.advance(1/60);c.advance(1/30)}const go=(f)=>(dt)=>{const w=c.world,p=w.players[0],h=p.human;p.human=0;const a=w.ai.think(p,dt);p.human=h;K('KeyD',a.mx>.3);K('KeyA',a.mx<-.3);K('KeyS',a.mz>.3);K('KeyW',a.mz<-.3);K('Space',a.jump);K('KeyJ',a.hit);K('KeyK',a.touch);K('KeyL',a.set);return f(dt)};document.querySelector('.vsc')?.remove();c.advance=go(c.advance.bind(c));c.skip=go(c.skip.bind(c))})()",
-   "skip": 3.4,
+   "skip": 5.4,
    "dur": 3.6,
-   "pic": 2.4
+   "pic": 1.8
   }
  ]
 }
