@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.6: How fast was that?
+_2026-12-25 06:12_
+
+- Kills and aces show the speed of the hit
+- The hardest hit of the match is on the results screen, and your own best on the medals page
+
 ## v4.5.1: Clips in every browser
 _2026-12-25 06:04_
 

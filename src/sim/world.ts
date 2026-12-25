@@ -490,6 +490,7 @@ export class World {
     if (p.state === 'dive') p.arm('dig', special);
     // Perfect is a word to earn: the press has to come right before the ball does.
     const g = this.grade(q) === 'perfect' && !special && (held > (k === 'dig' ? 0.35 : 0.115) || q < 0.9) ? 'good' : this.grade(q); this.chain = g === 'perfect' ? this.chain + 1 : 0; this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
+    if (kind === 'spike') p.stats.top = Math.max(p.stats.top, Math.hypot(v.x, v.y, v.z));
     this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note });
     this.repath(); if (kind === 'spike' || kind === 'tip' || kind === 'roll') this.ai.learn(p, b.p.z, this.land);
   }
@@ -561,7 +562,7 @@ export class World {
     this.phase = 'rally'; this.pt = 0; p.serve!.done = true;
     this.registerTouch(p, 'serve'); this.touches = 3; this.attacker = p.id;
     b.v = v; b.w = w; b.age = 0; b.phase = r.range(0, 6.28); b.side = s; p.cool = 0.4; p.swing = 'serve'; p.swingT = 0;
-    this.emit({ t: 'contact', player: p.id, kind: 'serve', grade: this.grade(q), speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, serve: kind });
+    p.stats.top = Math.max(p.stats.top, Math.hypot(v.x, v.y, v.z)); this.emit({ t: 'contact', player: p.id, kind: 'serve', grade: this.grade(q), speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, serve: kind });
     this.repath();
   }
 

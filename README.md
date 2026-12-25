@@ -55,7 +55,7 @@ One minute, a partner who never stops setting, and a beach full of castles acros
 The **jump serve** is the gamble: the hardest to pass, and the one most likely to miss. The **jump float** wobbles and wins the most free points. The **standing float** is steady, and the **sky ball** hardly ever misses. A well-timed pass takes most of the sting out of any of them.
 
 ### Medals
-Thirty medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit. The same page keeps your career: matches, wins, kills, aces, blocks, digs, longest rally and favourite beast.
+Thirty medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit. The same page keeps your career: matches, wins, kills, aces, blocks, digs, longest rally, hardest hit and favourite beast.
 
 ### The courts
 Sunny Cove, Sunset Bay, Moonlight, the School Gym (a hard floor, so the ball bounces) and **Frosty Bay**: snow volleyball under the northern lights, with scarves. Snow is slippery, so everyone takes longer to start and stop. Except the penguin.

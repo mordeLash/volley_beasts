@@ -43,7 +43,7 @@ export class Player {
   /** Showing off after a point: 1 flex, 2 dance, 3 bow, 4 spin. */
   emote = 0; emoteT = 9;
   mood = 0;                        // after a point: 1 happy, -1 sad
-  stats = { kills: 0, aces: 0, blocks: 0, digs: 0, errors: 0, touches: 0 };
+  stats = { kills: 0, aces: 0, blocks: 0, digs: 0, errors: 0, touches: 0, /** Hardest spike or serve, in metres a second. */ top: 0 };
 
   constructor(id: number, team: 0 | 1, slot: 0 | 1, c: CharDef) {
     this.id = id; this.team = team; this.slot = slot; this.c = c; this.side = team === 0 ? -1 : 1;

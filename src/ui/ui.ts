@@ -28,6 +28,8 @@ export interface Seat { dev: Device; team: 0 | 1; pick: number; locked: boolean 
 
 const el = (cls: string, html = ''): HTMLElement => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
 const CALLS = { line: 'Line!', angle: 'Angle!', cut: 'Cut!', tip: 'Tip!', free: 'No block!', myline: 'I take the line!', myangle: 'I take the angle!' };
+/** Metres a second, as people say it. */
+export const kmh = (v: number): string => `${Math.round(v * 3.6)} km/h`;
 const WHY: Record<string, [string, string]> = { kill: ['KILL!', ''], ace: ['ACE!', 'untouched serve'], block: ['BLOCKED!', 'stuffed straight back'], joust: ['JOUST!', 'won the battle at the net'], out: ['OUT!', 'landed past the line'], net: ['NET!', 'did not make it over'], tool: ['TOOL!', 'off the block and out'], tip: ['TIP!', 'just over the hands'], dump: ['DUMP!', 'sneaky second touch'], fault: ['FAULT!', 'service error'], antenna: ['ANTENNA!', 'touched the antenna'], floor: ['DROPPED!', 'nobody got there'] };
 
 export class UI {
@@ -150,7 +152,7 @@ export class UI {
     const n = !w.drill && (w.phase === 'rally' || (w.phase === 'point' && w.pt < 1.4)) && w.rally >= 8 ? w.rally : 0; if (n === this.counted) return; this.counted = n; if (!n) { this.countE?.remove(); this.countE = null; return; }
     if (!this.countE?.isConnected) { this.countE = el('rly big'); H.append(this.countE); } const e = this.countE; e.innerHTML = `<b>${n}</b> touches`; e.style.fontSize = Math.min(2.6, 1.5 + (n - 8) * 0.09) + 'em'; e.classList.toggle('hot', n >= 15); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump');
   }
-  private passed = false; private boxes: { e: HTMLElement; r: DOMRect }[] = []; private boxT = 0; private counted = 0; private countE: HTMLElement | null = null;
+  private speed = 0; private passed = false; private boxes: { e: HTMLElement; r: DOMRect }[] = []; private boxT = 0; private counted = 0; private countE: HTMLElement | null = null;
   private hintFor(w: World, devs: Device[]): void {
     const h = this.hint; if (!h) return; const hs = w.players.filter((p) => p.human >= 0); let k = '', p: Player | undefined = hs[0];
     if (this.hints && hs.length === 1 && p && (!w.drill || w.siege)) {
@@ -180,6 +182,7 @@ export class UI {
 
   onEvent(e: GameEvent, w: World, view: View): void {
     if (e.t === 'contact') {
+      this.speed = e.kind === 'spike' || e.kind === 'serve' ? e.speed : 0;
       const p = w.players[e.player], up = { x: e.p.x, y: e.p.y + 0.3, z: e.p.z };
       if (e.special) this.pop(view, up, (p.c.id !== 'penguin' || e.kind === 'dig' ? p.c.special : e.kind === 'spike' ? 'Icy Spike' : e.kind === 'serve' ? 'Icy Serve' : 'Ice Cold') + '!', 'sp');
       else if (p.human >= 0) { const late = e.kind === 'serve'; this.pop(view, up, e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank', e.grade); }
@@ -190,7 +193,7 @@ export class UI {
     else if (e.t === 'read') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, 'Saw that coming!', 'poor'); }
     else if (e.t === 'call') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.5, z: p.p.z }, CALLS[e.shot] + ` <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`, 'call'); }
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
-    else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
+    else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; const fast = this.speed && (e.why === 'kill' || e.why === 'ace') ? kmh(this.speed) : b; this.announce(a, mine ? `${who.c.name}${fast ? ': ' + fast : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
   /** A little court with a dot for every point, in the colour of the side that won it. */
   private shots(w: World): string {
@@ -200,8 +203,9 @@ export class UI {
   results(w: World, items: MenuItem[], title = '', note = '', sel = 0): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
     const val = (p: Player): number => p.stats.kills + p.stats.aces * 1.3 + p.stats.blocks * 1.4 + p.stats.digs * 0.4 - p.stats.errors * 0.7 + (p.team === t ? 0.5 : 0), mvp = w.players.reduce((a, b) => (val(b) > val(a) ? b : a));
+    const hard = w.players.reduce((a, b) => (b.stats.top > a.stats.top ? b : a));
     const rows = w.players.map((p) => `<tr class="${p.id === 2 ? 'sep' : ''}"><td>${p.c.name}${p.human >= 0 ? ` <b style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</b>` : ''}${p === mvp ? ' <span class="mvp">★ MVP</span>' : ''}</td><td>${p.stats.kills}</td><td>${p.stats.aces}</td><td>${p.stats.blocks}</td><td>${p.stats.digs}</td><td>${p.stats.errors}</td></tr>`).join('');
-    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div class="gap"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches</small></div>`, items, '', sel);
+    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div class="gap"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches${hard.stats.top ? ` &nbsp;·&nbsp; Hardest hit: ${hard.c.name}, ${kmh(hard.stats.top)}` : ''}</small></div>`, items, '', sel);
     this.screen!.classList.add('res'); if (w.marks.length > 2) this.screen!.append(el('shots', this.shots(w)));
   }
 }

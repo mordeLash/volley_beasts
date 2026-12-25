@@ -10,7 +10,7 @@ import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
 import { View , type CamMode } from './render/view.ts';
-import { UI, type MenuItem, type Seat } from './ui/ui.ts';
+import { UI, type MenuItem, type Seat, kmh } from './ui/ui.ts';
 import { Audio } from './audio/audio.ts';
 import { Replay } from './replay.ts';
 import { VENUES, type VenueId } from './render/stage.ts';
@@ -143,7 +143,7 @@ function castles(): void {
 /** Career totals for the top of the medals page. */
 function career(): [string, string][] {
   const c = { ...newCareer(), ...opt.life }, f = CHARS[favourite(c) as keyof typeof CHARS]; if (!c.played) return [];
-  return [['Matches', '' + c.played], ['Won', `${Math.round((c.won / c.played) * 100)}%`], ['Kills', '' + c.kills], ['Aces', '' + c.aces], ['Blocks', '' + c.blocks], ['Digs', '' + c.digs], ['Longest rally', '' + c.rally], ...(f ? [['Favourite', f.name] as [string, string]] : [])];
+  return [['Matches', '' + c.played], ['Won', `${Math.round((c.won / c.played) * 100)}%`], ['Kills', '' + c.kills], ['Aces', '' + c.aces], ['Blocks', '' + c.blocks], ['Digs', '' + c.digs], ['Longest rally', '' + c.rally], ...(c.top ? [['Hardest hit', kmh(c.top)] as [string, string]] : []), ...(f ? [['Favourite', f.name] as [string, string]] : [])];
 }
 function castlesOver(sel = 0): void {
   const s = world.siege!, best = s.score > opt.forts; if (best) { opt.forts = s.score; save(); } if (s.score >= 40) medals.give('forts'); if (s.wave > 3) medals.give('beaches'); mode = 'results'; ui.endHud(); audio.play(best || s.score >= 40 ? 'cheer' : 'whistle2'); castleMenu(best, sel);

@@ -565,5 +565,15 @@
    "Fixed: Firefox filmed the play of the match and then threw the video away",
    "Tests for saving clips"
   ]
+ },
+ {
+  "v": "v4.6",
+  "title": "How fast was that?",
+  "at": "2026-12-25 06:12",
+  "loc": 5150,
+  "notes": [
+   "Kills and aces show the speed of the hit",
+   "The hardest hit of the match is on the results screen, and your own best on the medals page"
+  ]
  }
 ]
