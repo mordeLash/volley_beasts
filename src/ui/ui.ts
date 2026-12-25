@@ -2,6 +2,8 @@ import type { Medal } from '../medals.ts';
 import type { World, GameEvent } from '../sim/world.ts';
 import type { DrillId } from '../sim/drills.ts';
 import type { Player } from '../sim/player.ts';
+import { clamp } from '../core/math.ts';
+import { COURT } from '../sim/constants.ts';
 import { CHARS, CHAR_IDS, statBars } from '../sim/characters.ts';
 import { ACTIONS, MAP, type Action, type Device, type Family, type Input } from '../input/input.ts';
 import type { View } from '../render/view.ts';
@@ -190,11 +192,16 @@ export class UI {
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
     else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
+  /** A little court with a dot for every point, in the colour of the side that won it. */
+  private shots(w: World): string {
+    const L = COURT.halfL, W = COURT.halfW, dot = w.marks.map((m) => `<circle cx="${clamp(m.x, -L - 1.7, L + 1.7).toFixed(2)}" cy="${clamp(m.z, -W - 1.2, W + 1.2).toFixed(2)}" r=".34" fill="${m.team ? '#ff6b2c' : '#2f7bff'}"/>`).join('');
+    return `<svg viewBox="${-L - 2.2} ${-W - 1.7} ${L * 2 + 4.4} ${W * 2 + 3.4}"><rect x="${-L}" y="${-W}" width="${L * 2}" height="${W * 2}" rx=".1"/><path d="M0 ${-W - 0.5}V${W + 0.5}"/>${dot}</svg><small>Where the points landed</small>`;
+  }
   results(w: World, items: MenuItem[], title = '', note = '', sel = 0): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
     const val = (p: Player): number => p.stats.kills + p.stats.aces * 1.3 + p.stats.blocks * 1.4 + p.stats.digs * 0.4 - p.stats.errors * 0.7 + (p.team === t ? 0.5 : 0), mvp = w.players.reduce((a, b) => (val(b) > val(a) ? b : a));
     const rows = w.players.map((p) => `<tr class="${p.id === 2 ? 'sep' : ''}"><td>${p.c.name}${p.human >= 0 ? ` <b style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</b>` : ''}${p === mvp ? ' <span class="mvp">★ MVP</span>' : ''}</td><td>${p.stats.kills}</td><td>${p.stats.aces}</td><td>${p.stats.blocks}</td><td>${p.stats.digs}</td><td>${p.stats.errors}</td></tr>`).join('');
     this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div class="gap"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches</small></div>`, items, '', sel);
-    this.screen!.classList.add('res');
+    this.screen!.classList.add('res'); if (w.marks.length > 2) this.screen!.append(el('shots', this.shots(w)));
   }
 }

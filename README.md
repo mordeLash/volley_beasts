@@ -28,7 +28,7 @@ The right stick also aims. The camera moves in as close as it can with everyone 
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
 - From the eighth touch of a rally a **counter** appears and grows with every one.
 - Watch the beasts: they sit low in defence, hop as the other side hits, and hold their hands up at the net when they mean to block.
-- Close balls get a **line call** in slow motion, and after a match you can watch the **play of the match** and, with the special button, save it as a video. Between points, press any hit button to show off; the special button does your beast's own celebration.
+- Close balls get a **line call** in slow motion, and after a match you can watch the **play of the match** and, with the special button, save it as a video. A **shot chart** shows where every point landed. Between points, press any hit button to show off; the special button does your beast's own celebration.
 
 ### In the air
 - **Spike**, **tip** over the hands (stick forward pokes it deep), or **roll** a looping shot behind the block.

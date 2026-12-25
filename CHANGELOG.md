@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.5: Shot chart
+_2026-12-25 05:51_
+
+- The results screen shows where every point landed, and which side won it
+
 ## v4.4: Head start
 _2026-12-25 05:47_
 

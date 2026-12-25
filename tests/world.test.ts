@@ -128,3 +128,9 @@ test('a head start counts from the first point of every set, and never wins by i
   assert.equal(w.phase, 'over'); assert.ok(at.length > 0 && at.every((n) => n % 7 === 0), 'ends change every seven points played'); assert.ok(sets.length > 0 && sets.every((s) => s[0] === 0 && s[1] === 3));
   assert.deepEqual(new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 5, lead: 7 }).score, [2, 0]);
 });
+
+test('the shot chart has one mark for every point, on the right side of the net after changing ends', () => {
+  const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 21, change: true, seed: 9 }); let n = 0, kills = 0, right = 0;
+  while (w.phase !== 'over' && w.time < 3000) { w.step(); for (const e of w.events) if (e.t === 'point') { n++; const m = w.marks[w.marks.length - 1]; assert.equal(m.team, e.team); if (e.why === 'kill' || e.why === 'ace') { kills++; if (m.x < 0 === (e.team === 1)) right++; } } w.events.length = 0; }
+  assert.equal(w.marks.length, n); assert.equal(n, w.setScores[0][0] + w.setScores[0][1]); assert.ok(kills > 10); assert.equal(right, kills, 'team 0 scores on the right, team 1 on the left');
+});

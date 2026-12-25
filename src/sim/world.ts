@@ -51,6 +51,8 @@ export class World {
   players: Player[] = [];
   phase: Phase = 'ready'; pt = 0; time = 0;
   score: [number, number] = [0, 0]; sets: [number, number] = [0, 0]; setScores: [number, number][] = [];
+  /** Where every point of the match came down, seen with team 0 on the left, and who won it. */
+  marks: { x: number; z: number; team: 0 | 1 }[] = [];
   serving: 0 | 1 = 0; order: [number, number] = [0, 0];
   /** Seconds of doubt for the computer's defenders: after a Zen Drop they braced for a full swing, after a Banana Curve they set off the wrong way. */ feint = 0; /** Set by a curving or icy spike: hard to dig cleanly. */ sting = 0;
   touches = 0; lastTeam: 0 | 1 | -1 = -1; lastPlayer = -1; lastKind: Intent | 'serve' | 'none' = 'none'; lastBlock = false;
@@ -634,7 +636,7 @@ export class World {
     }
     for (const q of this.players) { q.mood = q.team === team ? 1 : -1; if (q.intent !== 'block') q.disarm(); if (q.team !== team) this.gain(q, 5); }
     if (team !== this.serving && !this.drill) { this.serving = team; this.order[team] ^= 1; }
-    this.emit({ t: 'whistle' }); this.emit({ t: 'point', team, why, player, p: copy(p), inside });
+    if (!this.drill) this.marks.push({ x: p.x * -this.players[0].side, z: p.z * -this.players[0].side, team }); this.emit({ t: 'whistle' }); this.emit({ t: 'point', team, why, player, p: copy(p), inside });
   }
   private nextPoint(): void {
     if (this.drill) return this.beginServe();

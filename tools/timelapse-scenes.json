@@ -446,5 +446,19 @@
    "dur": 3.2,
    "pic": 0.9
   }
+ ],
+ "v4.5": [
+  {
+   "query": "seed=7&noreplay=1",
+   "store": {
+    "points": 21,
+    "court": "gym"
+   },
+   "js": "(()=>{const c=__cap,n=(k)=>{c.input.queue.push({nav:k,dev:{kind:'kb',set:0}});c.advance(1/60);c.advance(1/60)};for(let i=0;i<9&&c.mode!=='match';i++)n('ok');const w=c.world;w.players[0].human=-1;for(let i=0;i<200000&&w.phase!=='over';i++)c.skip(1/60);w.players[0].human=0;for(let i=0;i<200&&c.mode!=='results';i++)c.advance(1/30)})()",
+   "skip": 0.4,
+   "dur": 4,
+   "top": true,
+   "pic": 2
+  }
  ]
 }

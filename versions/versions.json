@@ -546,5 +546,14 @@
    "A head start for either side, so that people of any skill can have a close match",
    "Instructions on the beast screen are easier to read"
   ]
+ },
+ {
+  "v": "v4.5",
+  "title": "Shot chart",
+  "at": "2026-12-25 05:51",
+  "loc": 5089,
+  "notes": [
+   "The results screen shows where every point landed, and which side won it"
+  ]
  }
 ]
