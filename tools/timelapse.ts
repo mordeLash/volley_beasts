@@ -27,6 +27,19 @@ class Clip {
 const FX: Record<string, [string, number]> = { spike: ['spike', 1], serve: ['spike', 0.7], bump: ['bump', 0.7], joust: ['strain', 0.8], jousted: ['spike', 1], dig: ['bump', 0.9], set: ['set', 0.8], jumpset: ['set', 0.8], tip: ['tip', 0.8], roll: ['bump', 0.8], stand: ['spike', 0.5], block: ['block', 1], point: ['cheer', 0.8], dive: ['dive', 0.8] };
 const label = (r: Ver, i: number): string => `<div style="position:fixed;left:28px;bottom:26px;z-index:99;font:800 19px 'Segoe UI',sans-serif;color:#fff;background:#13284fe8;border-radius:16px;padding:13px 22px 14px;box-shadow:0 5px 0 #0b1a38"><div style="font:900 34px/1.1 'Segoe UI Black','Segoe UI',sans-serif;color:#ffcf33">${r.v}<span style="color:#fff;margin-left:13px">${esc(r.title)}</span></div><div style="opacity:.85;margin-top:3px">${r.at.slice(11)} &nbsp;·&nbsp; ${r.loc.toLocaleString('en')} lines of code</div><div style="display:flex;gap:6px;margin-top:9px">${list.map((_, k) => `<span style="height:6px;flex:1;min-width:12px;border-radius:9px;background:${k <= i ? '#ffcf33' : '#ffffff40'}"></span>`).join('')}</div></div>`;
 
+/** A page whose timers and animations run on the film's clock. Drawing a frame takes longer than the frame lasts, so on the real clock every word on screen would be gone in a blink. */
+async function stage(): Promise<Page> {
+  const pg = await br.newPage({ viewport: { width: W, height: H } });
+  await pg.addInitScript(() => {
+    let now = 0, id = 1e6, due: { at: number; id: number; f: () => void }[] = []; const at = new WeakMap<Animation, number>(), w = window as any;
+    w.setTimeout = (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) => { due.push({ at: now + ms, id: ++id, f: () => f(...a) }); return id; }; w.clearTimeout = (n: number) => { due = due.filter((d) => d.id !== n); };
+    w.__film = (ms: number) => {
+      now += ms; const go = due.filter((d) => d.at <= now); due = due.filter((d) => d.at > now); go.forEach((d) => d.f());
+      for (const a of document.getAnimations()) { const t = (at.get(a) ?? 0) + ms, end = Number(a.effect?.getComputedTiming().endTime ?? 0); at.set(a, t); try { if (t >= end && end !== Infinity) a.finish(); else { a.pause(); a.currentTime = t; } } catch { /* already gone */ } }
+    };
+  });
+  return pg;
+}
 async function record(r: Ver, i: number): Promise<void> {
   const file = `${C}/${r.v}.mp4`; if (existsSync(file) && existsSync(file.replace('.mp4', '.json')) && only !== r.v) return; const t0 = Date.now(), clip = new Clip(file), prev = i ? list[i - 1].v : '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
   // 1. The code
@@ -40,27 +53,32 @@ async function record(r: Ver, i: number): Promise<void> {
   // 2. The game at that version
   clip.fx.push({ t: clip.n / FPS, k: 'ok', p: 1 });
   for (const s of SCENES[r.v] ?? [match()]) {
-    const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(pathToFileURL(resolve(`versions/${r.v}/index.html`)).href + '?capture=1&' + s.query); await pg.waitForFunction('window.__cap'); if (s.js) await pg.evaluate(s.js);
-    await pg.evaluate((n) => { const c = (window as any).__cap; for (let k = 0; k < n; k++) c.advance(1 / 30); }, Math.round(s.skip * 30)); await pg.evaluate((h) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); }, label(r, i));
+    const pg = await stage(); await pg.goto(pathToFileURL(resolve(`versions/${r.v}/index.html`)).href + '?capture=1&' + s.query); await pg.waitForFunction('window.__cap'); if (s.js) await pg.evaluate(s.js);
+    await pg.evaluate((n) => { const c = (window as any).__cap; for (let k = 0; k < n; k++) { c.advance(1 / 30); (window as any).__film(1000 / 30); } }, Math.round(s.skip * 30)); await pg.evaluate((h) => { const d = document.createElement('div'); d.innerHTML = h; document.body.append(d); }, label(r, i));
     let seen: number = await pg.evaluate('__cap.log?.length ?? 0');
-    for (let k = 0; k < s.dur * FPS; k++) { const ev: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); return c.log?.slice(n) ?? []; }, [(s.speed ?? 1) / FPS, seen]); seen += ev.length; for (const e of ev) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); }
+    for (let k = 0; k < s.dur * FPS; k++) { const ev: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); (window as any).__film(dt * 1000); return c.log?.slice(n) ?? []; }, [(s.speed ?? 1) / FPS, seen]); seen += ev.length; for (const e of ev) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); }
     await pg.close();
   }
   await clip.end(); console.log(r.v, clip.n, 'frames', ((Date.now() - t0) / 1000).toFixed(0) + 's');
 }
 async function card(name: string, html: string, secs: number): Promise<void> {
-  const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(pathToFileURL(resolve(`versions/${list[list.length - 1].v}/index.html`)).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap'); await pg.evaluate('for(let i=0;i<40;i++)__cap.advance(1/30)');
-  await pg.evaluate((h) => { document.querySelector('#ui')!.innerHTML = h; }, html); const c = new Clip(`${C}/${name}.mp4`); for (let k = 0; k < secs * FPS; k++) { await pg.evaluate('__cap.advance(1/30)'); await c.frame(pg); } await c.end(); await pg.close();
+  const pg = await stage(); await pg.goto(pathToFileURL(resolve(`versions/${list[list.length - 1].v}/index.html`)).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap'); await pg.evaluate('for(let i=0;i<40;i++)__cap.advance(1/30)');
+  await pg.evaluate((h) => { document.querySelector('#ui')!.innerHTML = h; }, html); const c = new Clip(`${C}/${name}.mp4`); for (let k = 0; k < secs * FPS; k++) { await pg.evaluate('__cap.advance(1/30);__film(1000/30)'); await c.frame(pg); } await c.end(); await pg.close();
 }
 /** The best of the finished game: plays seeded matches until something worth seeing happens, then films the moments around it. */
 async function reel(): Promise<void> {
   const z = list[list.length - 1], clip = new Clip(`${C}/reel.mp4`), url = pathToFileURL(resolve(`versions/${z.v}/index.html`)).href + '?capture=1&noreplay=1&demo=1&';
   const CUTS: [string, string, number][] = [['seed=33&venue=sunset&styles=1,0,4,0', 'spike*', 0], ['seed=12&venue=gym', 'block', 0], ['seed=21&venue=night&styles=6,6,7,7', 'spike*', 1], ['seed=5&styles=2,4,3,1', 'dig', 1], ['seed=8&venue=gym', 'spike*', 0], ['seed=40&venue=sunset&wind=4', 'jumpset', 0], ['seed=17&venue=snow', 'jousted', 0], ['seed=9&venue=snow&styles=5,5,5,5', 'spike*', 1], ['seed=3&styles=8,8,8,8', 'spike*', 2]];
   for (const [cut, [query, ev, nth]] of CUTS.entries()) {
-    const open = async (): Promise<Page> => { const pg = await br.newPage({ viewport: { width: W, height: H } }); await pg.goto(url + query); await pg.waitForFunction('window.__cap'); if (!ev.startsWith('joust')) await pg.evaluate('__cap.world.players.forEach((p)=>{p.hype=100})'); return pg; };
-    const look = await open(), at = await look.evaluate(([ev, nth]) => { const c = (window as any).__cap; let seen = 0, n = 0; for (let i = 0; i < 9000; i++) { c.skip(1 / 60); for (; seen < c.log.length; seen++) if (c.log[seen] === ev && n++ === nth) return c.world.time; } return -1; }, [ev, nth] as const); await look.close(); if (at < 0) { console.log('reel: no', ev, 'in', query); continue; }
-    const pg = await open(); await pg.evaluate(([t, close]) => { const c = (window as any).__cap; while (c.world.time < t) c.skip(1 / 60); c.ui.endHud(); if (close) c.view.mode = 'replay'; for (let i = 0; i < 20; i++) c.advance(1 / 60); document.querySelectorAll('.vsc,.ann').forEach((e) => e.remove()); }, [at - 1.45, cut % 4 !== 0] as const); let seen: number = await pg.evaluate('__cap.log.length');
-    for (let k = 0; k < 2.3 * FPS; k++) { const evs: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); return c.log.slice(n); }, [1 / FPS, seen] as const); seen += evs.length; for (const e of evs) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); } await pg.close();
+    const open = async (query: string): Promise<Page> => { const pg = await stage(); await pg.goto(url + query); await pg.waitForFunction('window.__cap'); if (!ev.startsWith('joust')) await pg.evaluate('__cap.world.players.forEach((p)=>{p.hype=100})'); return pg; };
+    // Balance changes between versions move the good moments about, so look through a few matches for this one.
+    let at = -1, found = query;
+    for (let more = 0; more < 14 && at < 0; more++) {
+      found = query.replace(/seed=(\d+)/, (_m, n) => 'seed=' + (+n + more)); const look = await open(found); at = await look.evaluate(([ev, nth]) => { const c = (window as any).__cap; let seen = 0, n = 0; for (let i = 0; i < 5400; i++) { c.skip(1 / 60); for (; seen < c.log.length; seen++) if (c.log[seen] === ev && n++ === nth) return c.world.time; } return -1; }, [ev, nth] as const); await look.close();
+    }
+    if (at < 0) { console.log('reel: no', ev, 'near', query); continue; }
+    const pg = await open(found); await pg.evaluate(([t, close]) => { const c = (window as any).__cap; while (c.world.time < t) c.skip(1 / 60); c.ui.endHud(); if (close) c.view.mode = 'replay'; for (let i = 0; i < 20; i++) c.advance(1 / 60); document.querySelectorAll('.vsc,.ann,.pop').forEach((e) => e.remove()); }, [at - 1.45, cut % 4 !== 0] as const); let seen: number = await pg.evaluate('__cap.log.length');
+    for (let k = 0; k < 2.3 * FPS; k++) { const evs: string[] = await pg.evaluate(([dt, n]) => { const c = (window as any).__cap; c.advance(dt / 2); c.advance(dt / 2); (window as any).__film(dt * 1000); return c.log.slice(n); }, [1 / FPS, seen] as const); seen += evs.length; for (const e of evs) { const f = FX[e.replace('*', '').split(' ')[0]]; if (f) clip.fx.push({ t: clip.n / FPS, k: f[0], p: f[1] }); } await clip.frame(pg); } await pg.close();
   }
   await clip.end(); console.log('reel', clip.n, 'frames');
 }
