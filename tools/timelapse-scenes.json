@@ -499,7 +499,7 @@
    "store": {
     "court": "night"
    },
-   "js": "(()=>{const c=__cap,n=(k)=>{c.input.queue.push({nav:k,dev:{kind:'kb',set:0}});c.advance(1/60);c.advance(1/60)};for(let i=0;i<9&&c.mode!=='match';i++)n('ok');const w=c.world,st=w.step.bind(w);let k=0;w.step=()=>{st([w.ai.think(w.players[0],1/120)]);for(const e of w.events)if(e.t==='contact'&&e.why&&e.player===0&&e.kind!=='serve')k++};while(k<3)c.skip(1/60);document.querySelectorAll('.pop').forEach((e)=>e.remove());const was=k;while(k<=was)c.advance(1/60);for(let i=0;i<9;i++)c.advance(1/60);document.querySelectorAll('.vsc,.ann').forEach((e)=>e.remove())})()",
+   "js": "(()=>{const c=__cap,n=(k)=>{c.input.queue.push({nav:k,dev:{kind:'kb',set:0}});c.advance(1/60);c.advance(1/60)};for(let i=0;i<9&&c.mode!=='match';i++)n('ok');const w=c.world,st=w.step.bind(w);let k=0;w.step=()=>{st([w.ai.think(w.players[0],1/120)]);for(const e of w.events)if(e.t==='contact'&&e.why&&e.player===0&&e.kind!=='serve')k++};while(k<3)c.skip(1/60);document.querySelectorAll('.pop').forEach((e)=>e.remove());const was=k;while(k<=was)c.advance(1/60);[...document.querySelectorAll('.pop')].slice(0,-1).forEach((e)=>e.remove());document.querySelectorAll('.medal').forEach((e)=>e.remove());for(let i=0;i<9;i++)c.advance(1/60);document.querySelectorAll('.vsc,.ann').forEach((e)=>e.remove())})()",
    "skip": 0.0,
    "dur": 6,
    "pic": 0.1
