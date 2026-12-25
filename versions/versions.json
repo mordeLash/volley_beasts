@@ -444,5 +444,15 @@
    "The playing camera now moves in as close as it can with all four beasts, the ball and its landing spot in the picture",
    "Wide is still there under Options"
   ]
+ },
+ {
+  "v": "v3.8",
+  "title": "Long rallies",
+  "at": "2026-12-25 04:16",
+  "loc": 4630,
+  "notes": [
+   "A counter appears from the eighth touch of a rally and grows with every one",
+   "The server is never cut off at the edge of the picture any more"
+  ]
  }
 ]

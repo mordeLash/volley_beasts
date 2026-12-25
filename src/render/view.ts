@@ -109,7 +109,7 @@ export class View {
   }
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
-    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 + 0.05 * w.players[0].side, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); if (w.crossing?.some((q) => q)) k = damp(1.3, dt); if (this.fly > 0) { this.fly -= dt; k = damp(1.1 + (1 - this.fly / 2.2) * 2.9, dt); } pos.set(2.9 * w.players[0].side + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide);
+    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.8 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 + 0.05 * w.players[0].side, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); if (w.crossing?.some((q) => q)) k = damp(1.3, dt); if (this.fly > 0) { this.fly -= dt; k = damp(1.1 + (1 - this.fly / 2.2) * 2.9, dt); } pos.set(2.9 * w.players[0].side + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide);
       if (this.close) this.frameAll(w, b, wide, at, pos, dt);
       if (this.zoom > 0) { this.zoom -= dt; const near = w.joust ? 0.58 : 0.32; at.lerp(new THREE.Vector3(b.x, b.y, b.z), near + 0.08); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), near); k = damp(w.joust ? 6 : 9, dt); } }
     else if (this.mode === 'replay') { const e = replayEye(b, this.replaySide, this.far, wide); at.copy(e.at as THREE.Vector3); pos.copy(e.pos as THREE.Vector3); k = damp(5, dt); }
@@ -133,8 +133,8 @@ export class View {
   /** The close camera: as near as it can be with all four players, the ball and its landing spot in the picture. */
   close = false; private near = 15.6; private mid = 0;
   private frameAll(w: World, b: V3, wide: number, at: THREE.Vector3, pos: THREE.Vector3, dt: number): void {
-    const T = Math.tan((31 / 2) * Math.PI / 180) * this.cam.aspect, rally = w.phase === 'rally', pts = w.players.map((p) => [p.p.x + p.v.x * 0.25, p.p.z, 0.75]); pts.push([b.x, b.z, 0.5]); if (rally) pts.push([clamp(w.land.x, -8.6, 8.6), clamp(w.land.z, -4.6, 4.6), 0.4]);
-    const far = 15.6 * wide; let z = far, x = at.x; for (let d = 11.6 * wide; d < far && !w.crossing?.some((q) => q); d += 0.35) { let lo = -99, hi = 99; for (const [px, pz, m] of pts) { const h = (d - pz) * T * 0.97 - m; lo = Math.max(lo, px - h); hi = Math.min(hi, px + h); } if (lo <= hi) { z = d; x = clamp(b.x * 0.4, lo, hi); break; } }
+    const T = Math.tan((31 / 2) * Math.PI / 180) * this.cam.aspect, rally = w.phase === 'rally', pts = w.players.map((p) => [p.p.x + p.v.x * 0.25, p.p.z, p.state === 'serve' ? 1.15 : 0.75]); pts.push([b.x, b.z, 0.5]); if (rally) pts.push([clamp(w.land.x, -8.6, 8.6), clamp(w.land.z, -4.6, 4.6), 0.4]);
+    const far = 15.6 * wide; let z = far, x = at.x; for (let d = w.crossing?.some((q) => q) ? far : 11.6 * wide; d < far * 1.14; d += 0.35) { let lo = -99, hi = 99; for (const [px, pz, m] of pts) { const h = (d - pz) * T * 0.97 - m; lo = Math.max(lo, px - h); hi = Math.min(hi, px + h); } z = d; x = lo <= hi ? clamp(b.x * 0.4, lo, hi) : (lo + hi) / 2; if (lo <= hi) break; }
     this.near += (z - this.near) * damp(z > this.near ? 3.6 : 1.3, dt); this.mid += (x - this.mid) * damp(3, dt); const c = clamp((far - this.near) / (4 * wide), 0, 1);
     at.x = this.mid; at.y -= 0.15 * c; pos.set(this.mid * 0.9 + (2.9 - 1.1 * c) * w.players[0].side, pos.y - 1.1 * c, this.near);
   }

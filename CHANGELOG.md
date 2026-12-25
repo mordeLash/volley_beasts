@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.8: Long rallies
+_2026-12-25 04:16_
+
+- A counter appears from the eighth touch of a rally and grows with every one
+- The server is never cut off at the edge of the picture any more
+
 ## v3.7: Closer
 _2026-12-25 03:54_
 
