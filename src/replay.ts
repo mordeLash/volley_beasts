@@ -5,7 +5,7 @@ import type { Ball } from './sim/ball.ts';
 import { BALL, COURT } from './sim/constants.ts';
 import { inTheWay, type Shot } from './replaycam.ts';
 
-interface Snap { t: number; ball: Ball; pl: Player[]; w: Pick<World, 'phase' | 'pt' | 'toPlay' | 'chaser' | 'lastTeam' | 'touches' | 'winner' | 'land' | 'landT' | 'time'> }
+interface Snap { t: number; ball: Ball; pl: Player[]; w: Pick<World, 'phase' | 'pt' | 'toPlay' | 'chaser' | 'lastTeam' | 'touches' | 'winner' | 'land' | 'landT' | 'time' | 'contactT' | 'serving'> }
 const KEYS = ['state', 'st', 'intent', 'it', 'yaw', 'swing', 'swingT', 'lean', 'push', 'handsDown', 'mood', 'armedSpecial', 'joust'] as const;
 
 /** Keeps the last few seconds of play and shows them again as a "ghost" world the normal view can draw. */
@@ -18,7 +18,7 @@ export class Replay {
     for (const e of events) if (e.t === 'contact' || e.t === 'block' || e.t === 'joust' || e.t === 'jousted' || e.t === 'ball' || e.t === 'land' || e.t === 'jump' || e.t === 'dive') this.events.push({ t: w.time, e });
     if (this.n++ % 2) return; const b = w.ball;
     const pl = w.players.map((p) => { const q = Object.create(Player.prototype) as Player; q.id = p.id; q.team = p.team; q.slot = p.slot; q.c = p.c; q.side = p.side; q.human = -1; q.p = copy(p.p); q.v = copy(p.v); q.prev = q.p; for (const k of KEYS) (q as unknown as Record<string, unknown>)[k] = p[k]; q.serve = p.serve ? { ...p.serve } : null; q.hype = 0; return q; });
-    this.buf.push({ t: w.time, ball: { ...b, p: copy(b.p), v: copy(b.v), w: copy(b.w) }, pl, w: { phase: w.phase, pt: w.pt, toPlay: w.toPlay, chaser: [...w.chaser], lastTeam: w.lastTeam, touches: w.touches, winner: w.winner, land: w.land, landT: w.landT, time: w.time } });
+    this.buf.push({ t: w.time, ball: { ...b, p: copy(b.p), v: copy(b.v), w: copy(b.w) }, pl, w: { phase: w.phase, pt: w.pt, toPlay: w.toPlay, chaser: [...w.chaser], lastTeam: w.lastTeam, touches: w.touches, winner: w.winner, land: w.land, landT: w.landT, time: w.time, contactT: w.contactT, serving: w.serving } });
     if (this.buf.length > 60 * 5) { this.buf.shift(); while (this.events.length && this.events[0].t < this.buf[0].t) this.events.shift(); }
   }
   /** Called a moment after each point: long rallies, digs, blocks, jousts and special moves make a play worth keeping. */

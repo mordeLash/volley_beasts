@@ -348,5 +348,14 @@
    "pic": 1.0
   }
  ],
- "v3.9.1": []
+ "v3.9.1": [],
+ "v3.10": [
+  {
+   "query": "demo=1&seed=8&noreplay=1",
+   "js": "(()=>{const c=__cap,w=c.world;for(let i=0;i<20000&&!(w.phase==='rally'&&w.lastKind==='set'&&w.lastTeam===1&&Math.abs(w.players[0].p.x)>3);i++)c.skip(1/60);c.view.mode='replay';for(let i=0;i<20;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 4.5,
+   "pic": 0.4
+  }
+ ]
 }

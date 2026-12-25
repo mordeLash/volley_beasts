@@ -25,6 +25,8 @@ The right stick also aims. The camera moves in as close as it can with everyone 
 - **Jump when the rings meet.** They show where and when to take off for a spike.
 - After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
+- From the eighth touch of a rally a **counter** appears and grows with every one.
+- Watch the beasts: they sit low in defence, hop as the other side hits, and hold their hands up at the net when they mean to block.
 - Close balls get a **line call** in slow motion, and after a match you can watch the **play of the match**. Between points, press any hit button to show off; the special button does your beast's own celebration.
 
 ### In the air

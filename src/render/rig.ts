@@ -148,10 +148,24 @@ export class Rig {
       }
       else { const k = clamp(u / 0.75, 0, 1); this.root.position.y = y + Math.sin(k * Math.PI) * 0.85; this.root.rotation.y = -p.yaw + smooth(k) * Math.PI * 4; q.hl.set(0.05, R * 0.95, -0.12); q.hr.set(0.05, R * 0.95, 0.12); q.fl.y = q.fr.y = Math.sin(k * Math.PI) * 0.16; q.mouth = 1; q.shut = 1; }
     }
-    if (ready && p.state === 'ground' && !it) { q.y -= 0.03 * H; }
+    this.stance(q, p, w, sp, ready, dt);
     q.brow = p.state === 'stun' || p.state === 'dive' || (p.mood < 0 && w.phase !== 'rally') ? -1 : (air && w.phase === 'rally') || p.state === 'crouch' || (w.touches === 2 && ready) || (p.state === 'serve' && p.serve) ? 1 : 0;
     this.apply(q, dt, p, ball);
   }
+  /** How a beach player waits: low and wide in defence, hands up at the net, a signal behind the back for the server. */
+  private stance(q: Pose, p: Player, w: World, sp: number, ready: boolean, dt: number): void {
+    const on = (w.phase === 'rally' || w.phase === 'serve') && p.state === 'ground' && !p.intent && p.swingT > 0.4 && p.emoteT > 1.9, H = this.H, L = this.look, t = this.t;
+    const theirs = w.phase === 'serve' ? w.serving !== p.team : w.toPlay !== p.team, net = Math.abs(p.p.x) < 1.7, still = 1 - clamp((sp - 0.4) / 1.6, 0, 1);
+    this.low += ((on ? 1 : 0) - this.low) * damp(7, dt); if (!on) return;
+    const k = this.low * still, sway = Math.sin(t * 4.4 + p.id * 1.9);
+    if (w.phase === 'serve' && !theirs) { q.y -= 0.12 * L.hip * k; q.hr.lerp(V(-0.24 * H, (0.44 + 0.012 * Math.sin(t * 6)) * H, 0.05 * H), k); q.fl.z = lerp(q.fl.z, -L.hipZ * 1.5, k); q.fr.z = lerp(q.fr.z, L.hipZ * 1.5, k); return; }
+    const deep = theirs ? 1 : ready ? 0.75 : 0.45; q.y -= (0.35 + 0.04 * sway) * deep * L.hip * k; q.fl.z = lerp(q.fl.z, -L.hipZ * 1.75, k * deep); q.fr.z = lerp(q.fr.z, L.hipZ * 1.75, k * deep); q.roll += 0.045 * sway * k * deep;
+    if (net && theirs && w.phase === 'rally') { q.pitch = lerp(q.pitch, 0.08, k); q.hl.lerp(V(0.2 * H, 0.86 * H, -0.24 * H), k); q.hr.lerp(V(0.2 * H, 0.86 * H, 0.24 * H), k); }
+    else { q.pitch += 0.22 * k * deep; const y = (0.36 + 0.015 * sway) * H; q.hl.lerp(V(0.3 * H, y, -0.27 * H), k * deep); q.hr.lerp(V(0.3 * H, y, 0.27 * H), k * deep); }
+    // The split step: a small hop as the other side hits, so the feet are free to go either way.
+    const u = (w.time - w.contactT) / 0.24; if (w.phase === 'rally' && !net && w.lastTeam !== p.team && u >= 0 && u < 1) { const j = Math.sin(u * Math.PI) * k; this.root.position.y += 0.11 * j; q.y += 0.12 * L.hip * j; }
+  }
+  private low = 0;
   /** Relaxed standing pose for menus. */
   idle(dt: number, mood: number, yaw: number): void {
     this.t += dt; const H = this.H, t = this.t, L = this.look, k = Math.max(0, Math.sin(t * 8)) * mood; this.root.rotation.y = -yaw;

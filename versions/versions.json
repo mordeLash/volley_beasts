@@ -474,5 +474,16 @@
    "Training: the instructions no longer cover the landing ring or your feet",
    "In a match the special meters fade while somebody stands behind them"
   ]
+ },
+ {
+  "v": "v3.10",
+  "title": "Ready position",
+  "at": "2026-12-25 04:36",
+  "loc": 4672,
+  "notes": [
+   "Beasts wait like beach players: low and wide in defence, a split step as the other side hits, hands up at the net",
+   "The server's partner signals behind the back",
+   "Replays show all of it too"
+  ]
  }
 ]

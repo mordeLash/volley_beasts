@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.10: Ready position
+_2026-12-25 04:36_
+
+- Beasts wait like beach players: low and wide in defence, a split step as the other side hits, hands up at the net
+- The server's partner signals behind the back
+- Replays show all of it too
+
 ## v3.9.1: Clear view
 _2026-12-25 04:32_
 
