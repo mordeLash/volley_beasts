@@ -124,5 +124,36 @@ ok(
   'controller 2 works again',
   z1.some((z: number, i: number) => Math.abs(z - z0[i]) > 0.3),
 );
+// Sandcastles for two: the second pad joins, then both are worked by the computer's judgement, but only through sticks and buttons.
+await pg.reload();
+await pg.waitForFunction('window.__cap');
+await adv(0.5);
+await btn(0);
+await adv(0.4);
+{
+  const row = await run("__cap.ui.items.findIndex(q=>q.label==='Sandcastles')");
+  for (let k = 0; k < row; k++) await btn(13);
+  await btn(0);
+  await adv(1);
+  await btn(0, 1);
+  await adv(0.3);
+  ok('a second controller joins Sandcastles', (await run('__cap.world.players.filter(p=>p.human>=0).length')) === 2);
+  await run(`(()=>{const c=__cap,map={jump:0,touch:1,hit:2,set:3,dive:5,special:6};
+    for(let f=0;f<9000&&c.mode==='match';f++){
+      for(const d of [0,1]){
+        const q=c.world.players.find(x=>x.human===d),i=c.world.ai.think(q,1/60),g=__pads[d];
+        g.axes=[i.mx,i.mz,i.ax,i.az];
+        for(const k in map)g.buttons[map[k]]={pressed:!!i[k],value:+!!i[k]};
+      }
+      c.advance(1/60);
+    }
+    for(const g of __pads){g.axes=[0,0,0,0];g.buttons=g.buttons.map(()=>({pressed:false,value:0}))}})()`);
+  await adv(1);
+  await shot('castles');
+  const [best, mine, theirs] = await run(
+    "[JSON.parse(localStorage.getItem('beach-beasts')).pairForts,...__cap.world.players.map(p=>p.stats.touches)]",
+  );
+  ok('the two of them knock castles down together', best > 0 && mine > 3 && theirs > 3);
+}
 console.log('errors', errs);
 await br.close();
