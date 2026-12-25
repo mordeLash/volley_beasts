@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { World } from '../src/sim/world.ts';
 import { CHAR_IDS } from '../src/sim/characters.ts';
-const [out = 'moves.jpg', seed = '7', extra = ''] = process.argv.slice(2), OFF = [-0.2, -0.1, -0.03, 0.03, 0.1, 0.22], want = ['jump serve', 'jumpfloat serve', 'bump', 'dig', 'set', 'spike', 'roll', 'tip', 'jumpset', 'block'];
+const [out = '.cache/moves.jpg', seed = '7', extra = ''] = process.argv.slice(2), OFF = [-0.2, -0.1, -0.03, 0.03, 0.1, 0.22], want = ['jump serve', 'jumpfloat serve', 'bump', 'dig', 'set', 'spike', 'roll', 'tip', 'jumpset', 'block'];
 // The same seed plays the same match without graphics, so the moments can be looked up first.
 const o = [...CHAR_IDS], w = new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed: +seed }), at: Record<string, { step: number; player: number }> = {}; let step = 0;
 while (w.phase !== 'over' && Object.keys(at).length < want.length && w.time < 240) { w.step(); step++; for (const e of w.events) { const k = e.t === 'contact' ? (e.kind === 'serve' ? `${e.serve} serve` : e.kind) : e.t === 'block' ? 'block' : ''; if (want.includes(k) && !at[k]) at[k] = { step, player: (e as { player: number }).player }; } w.events.length = 0; }
