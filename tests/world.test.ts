@@ -617,3 +617,47 @@ test('a touch says why it fell short', () => {
   assert.match(serve(-0.14), / early$/);
   assert.match(serve(0.12), / late$/);
 });
+
+test('a hard ball at head height is stopped overhand only when the arms cannot have it', () => {
+  // Real spikes that land seven to eight metres back, with somebody standing on their line and holding pass.
+  const meet = (x: number): { arms: number; overhand: number; clean: number } => {
+    const n = { arms: 0, overhand: 0, clean: 0 };
+    for (let seed = 0; seed < 16; seed++) {
+      const w = new World({
+          chars: [
+            ['capybara', 'platypus'],
+            ['panda', 'penguin'],
+          ],
+          humans: [0, -1, -1, -1],
+          seed,
+        }),
+        p = w.players[0];
+      let left = -1;
+      for (let k = 0; k < 40000 && left !== 0 && w.phase !== 'over'; k++) {
+        w.events.length = 0;
+        w.step([left > 0 ? { ...noInput(), touch: true } : w.ai.think(p, 1 / 120)]);
+        if (left > 0) left--;
+        for (const e of w.events) {
+          if (e.t !== 'contact') continue;
+          if (left > 0) {
+            if (e.player === 0) n[e.note === 'overhand' ? 'overhand' : 'arms']++;
+            if (e.note === 'overhand') assert.equal(e.why, 'deep');
+            if (e.note === 'overhand' && (e.grade === 'perfect' || e.grade === 'good')) n.clean++;
+            left = 0;
+          } else if (e.player >= 2 && e.kind === 'spike' && w.land && Math.abs(w.land.x * p.side - 7.5) < 0.5) {
+            const b = w.ball.p;
+            p.go('ground');
+            p.p = v3(x * p.side, 0, b.z + ((w.land.z - b.z) * (x * p.side - b.x)) / (w.land.x - b.x));
+            p.v = v3();
+            left = 200;
+          }
+        }
+      }
+    }
+    return n;
+  };
+  const near = meet(4),
+    back = meet(6.5);
+  assert.ok(near.overhand >= 5 && near.clean === 0, JSON.stringify(near));
+  assert.ok(back.arms >= 5 && back.overhand === 0, JSON.stringify(back));
+});

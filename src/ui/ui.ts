@@ -798,12 +798,19 @@ export class UI {
           view,
           up,
           (e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank') +
-            (e.why && this.hints ? `<small>${{ early: 'a little early', late: 'a little late', far: 'get closer' }[e.why]}</small>` : ''),
+            (e.why && this.hints
+              ? `<small>${{ early: 'a little early', late: 'a little late', far: 'get closer', deep: 'step back' }[e.why]}</small>`
+              : ''),
           e.grade,
         );
       }
       if (e.note)
-        this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, e.note === 'pancake' ? 'Pancake!' : 'Perfect play!', 'sp');
+        this.pop(
+          view,
+          { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z },
+          e.note === 'pancake' ? 'Pancake!' : e.note === 'overhand' ? 'Overhand dig!' : 'Perfect play!',
+          'sp',
+        );
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');
     } else if (e.t === 'crash') this.pop(view, { x: e.p.x, y: e.p.y + 1, z: e.p.z }, '+' + e.pts, e.pts > 5 ? 'perfect' : 'good');
     else if (e.t === 'wave') this.announce('All flat!', 'a new beach, 8 more seconds', 'gold');

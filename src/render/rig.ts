@@ -472,6 +472,15 @@ export class Rig {
         q.y = 0.02;
         q.pitch = 0.1;
         q.rate = 30;
+      } else if (sws === 'overhand') {
+        // Fists together above the forehead, leaning back under the ball.
+        q.hl.set(0.16 * H, (0.98 + 0.12 * k) * H, -0.05);
+        q.hr.set(0.16 * H, (0.98 + 0.12 * k) * H, 0.05);
+        q.y = -0.03 * H;
+        q.pitch = -0.16;
+        q.rate = 40;
+        q.hp = 0.4;
+        q.mouth = 0.5;
       } else if (sws === 'set' || sws === 'jumpset') {
         q.hl.set(0.22 * H * 0.8, R * 1.02, -0.17);
         q.hr.set(0.22 * H * 0.8, R * 1.02, 0.17);

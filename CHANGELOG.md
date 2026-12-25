@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.0: Overhand dig
+_2026-12-25 07:12_
+
+- Caught too far forward, you can now stop a hard ball at head height with your fists: rough, but it saves the point
+
 ## v4.9: Here is why
 _2026-12-25 06:47_
 

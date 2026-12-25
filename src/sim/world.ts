@@ -11,8 +11,8 @@ import { Siege } from './castles.ts';
 export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
 export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor' | 'joust';
-/** Why a touch fell short: pressed too soon, too late, or too far from the ball. */
-export type Fault = 'early' | 'late' | 'far';
+/** Why a touch fell short: pressed too soon, too late, too far from the ball, or standing too far forward for it. */
+export type Fault = 'early' | 'late' | 'far' | 'deep';
 export type GameEvent =
   | {
       t: 'contact';
@@ -23,7 +23,7 @@ export type GameEvent =
       p: V3;
       special: boolean;
       serve?: ServeKind;
-      note?: 'pancake' | 'chain';
+      note?: 'pancake' | 'chain' | 'overhand';
       /** What cost the most, when a touch was not perfect. */
       why?: Fault;
     }
@@ -683,9 +683,32 @@ export class World {
     p.hype = 0;
   }
 
+  /**
+   * A hard ball about to fly past at head height, too high for the forearms: fists together over the forehead.
+   * Returns how well it is met, from 0 to 1, or -1 if this is not such a ball or not yet the moment.
+   */
+  private overhead(p: Player): number {
+    const b = this.ball,
+      top = p.c.height,
+      dx = b.p.x - p.p.x,
+      dz = b.p.z - p.p.z,
+      hd = Math.hypot(dx, dz),
+      reach = p.human >= 0 && this.cfg.assist ? 0.62 : 0.52;
+    if (this.lastTeam === p.team || p.state !== 'ground' || Math.hypot(b.v.x, b.v.z) < 8) return -1;
+    if (hd > reach || b.p.y < top * 0.82 || b.p.y > top + 0.42) return -1;
+    if (dx * b.v.x + dz * b.v.z < 0) return -1; // still coming
+    const low = this.zone(p, 'bump'),
+      e = this.time - this.pathT,
+      later = this.path.find((q) => q.t >= e && q.p.y < low.y + low.ys * 0.7);
+    if (later && Math.hypot(later.p.x - p.p.x, later.p.z - p.p.z) < low.hd + low.hs) return -1; // the arms will get it
+    return 1 - 0.55 * (hd / reach) - 0.3 * clamp(Math.abs(b.p.y - top) / 0.42, 0, 1);
+  }
+
   private tryContact(p: Player): void {
     const k = p.intent;
     if (!k || k === 'block' || !this.canTouch(p)) return;
+    const high = k === 'bump' ? this.overhead(p) : -1;
+    if (high >= 0) return this.contact(p, k, high, true);
     const c = this.cost(p, this.zone(p, k)),
       was = p.lastCost;
     p.lastCost = c;
@@ -880,7 +903,7 @@ export class World {
     p.stats.touches++;
   }
 
-  private contact(p: Player, k: Intent, pos: number): void {
+  private contact(p: Player, k: Intent, pos: number, overhand = false): void {
     const b = this.ball,
       c = p.c,
       r = this.rng,
@@ -903,7 +926,11 @@ export class World {
       sting = this.sting;
     this.heavy = this.feint = this.sting = 0;
     if (fresh) this.chain = 0;
-    let note: 'pancake' | 'chain' | undefined = k === 'dig' && b.p.y < 0.21 && !special ? 'pancake' : undefined;
+    let note: 'pancake' | 'chain' | 'overhand' | undefined = overhand
+      ? 'overhand'
+      : k === 'dig' && b.p.y < 0.21 && !special
+        ? 'pancake'
+        : undefined;
     const tx = (depth: number, z: number, y = BALL.r): V3 => v3(-s * depth, y, z);
     let v: V3,
       w = v3();
@@ -928,6 +955,7 @@ export class World {
         this.emit({ t: 'timeSlow' });
       }
       if (special && k === 'dig') q = Math.max(q, 0.9);
+      if (overhand) q = Math.min(q, 0.6); // a save, never a perfect pass
       let err = (1 - q) * (2.5 - 1.1 * skill) + 0.12,
         shank = false;
       // A hard serve met badly comes off the arms at any angle.
@@ -1069,7 +1097,7 @@ export class World {
     b.phase = r.range(0, 6.28);
     b.side = s;
     p.cool = 0.3;
-    p.swing = k;
+    p.swing = overhand ? 'overhand' : k;
     p.swingT = 0;
     p.disarm();
     if (p.state === 'dive') p.arm('dig', special);
@@ -1078,8 +1106,13 @@ export class World {
     this.chain = g === 'perfect' ? this.chain + 1 : 0;
     const far = 0.62 * (1 - pos),
       soon = held > 0.2 ? 0.05 + 0.28 * (1 - tq) : held > 0.115 ? 0.045 : 0;
-    const fault: Fault | undefined =
-      g === 'perfect' || k === 'dig' || Math.max(far, soon) < 0.04 ? undefined : far > soon ? 'far' : 'early';
+    const fault: Fault | undefined = overhand
+      ? 'deep'
+      : g === 'perfect' || k === 'dig' || Math.max(far, soon) < 0.04
+        ? undefined
+        : far > soon
+          ? 'far'
+          : 'early';
     this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
     if (kind === 'spike') p.stats.top = Math.max(p.stats.top, Math.hypot(v.x, v.y, v.z));
     this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note, why: fault });

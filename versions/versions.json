@@ -603,5 +603,14 @@
   "notes": [
    "When a touch falls short the game says why: a little early, a little late, or get closer"
   ]
+ },
+ {
+  "v": "v5.0",
+  "title": "Overhand dig",
+  "at": "2026-12-25 07:12",
+  "loc": 18373,
+  "notes": [
+   "Caught too far forward, you can now stop a hard ball at head height with your fists: rough, but it saves the point"
+  ]
  }
 ]

@@ -58,7 +58,7 @@ export class Player {
   lastCost = 9;
   armedSpecial = false;
   /** Last completed arm action, for animation. */
-  swing: Intent | 'serve' | 'toss' | null = null;
+  swing: Intent | 'serve' | 'toss' | 'overhand' | null = null;
   swingT = 9;
   lean = 0;
   push = 0; // block: hands sideways / over the net
