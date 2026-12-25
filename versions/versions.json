@@ -640,5 +640,14 @@
   "notes": [
    "Fix: a label in the new training list ran over its edge"
   ]
+ },
+ {
+  "v": "v5.1.2",
+  "title": "Neater list, really",
+  "at": "2026-12-25 09:41",
+  "loc": 18595,
+  "notes": [
+   "Fix: the label in the training list now fits (v5.1.1 did not fix it)"
+  ]
  }
 ]

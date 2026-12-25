@@ -1356,3 +1356,6 @@ tr.sep td {
 .two .it .v::after {
   content: none !important;
 }
+.two .it .v {
+  min-width: 0;
+}

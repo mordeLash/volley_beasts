@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.1.2: Neater list, really
+_2026-12-25 09:41_
+
+- Fix: the label in the training list now fits (v5.1.1 did not fix it)
+
 ## v5.1.1: Neater list
 _2026-12-25 09:39_
 
