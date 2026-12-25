@@ -11,7 +11,7 @@ for (const [name, js] of Object.entries(SCREENS)) {
   await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '?capture=1&seed=5'); await pg.waitForFunction('window.__cap');
   await pg.evaluate((code) => { const c = (window as any).__cap; (window as any).nav = (n: string) => { c.input.queue.push({ nav: n, dev: { kind: 'kb', set: 0 } }); c.advance(1 / 60); }; c.advance(1 / 60); (0, eval)(code); for (let i = 0; i < 3; i++) c.advance(1 / 30); }, js);
   for (const [w, h] of SIZES) {
-    await pg.setViewportSize({ width: w, height: h });
+    await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const res = await pg.evaluate(([W, H]) => {
       (window as any).__cap.advance(1 / 60); document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless */ } });
       const o: string[] = []; document.querySelectorAll('#ui *').forEach((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!r.width || !r.height || s.visibility === 'hidden' || e.closest('.tagp,.pop,.vsc,.rush')) return; if (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2) o.push(`${e.className || e.tagName} [${[r.left, r.top, r.right, r.bottom].map(Math.round)}]`); }); return o;
