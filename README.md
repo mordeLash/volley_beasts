@@ -31,7 +31,7 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Spike**, **tip** over the hands (stick forward pokes it deep), or **roll** a looping shot behind the block.
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Mix it up.** Computer defenders remember where each hitter keeps putting the ball. After two or three to the same corner they will be standing there ("Saw that coming!"), sooner at higher levels.
-- **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. Part of **Timing assist** under Options.
+- **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. When your partner is the one blocking, they tell you which side they are taking: you cover the other. Part of **Timing assist** under Options.
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
 - **Joust.** Spike a tight ball straight into a blocker's hands and the two of you hang there pushing. Hammer any hit button (or lean the stick towards the net) to shove it down on their side. Or avoid it: tip or roll over the hands.

@@ -20,7 +20,7 @@ export type GameEvent =
   | { t: 'joust' | 'jousted'; player: number; rival: number; p: V3; even: boolean }
   | { t: 'five'; p: V3 }
   | { t: 'emote'; player: number; kind: number }
-  | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free'; x: number; z: number }
+  | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free' | 'myline' | 'myangle'; x: number; z: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
@@ -314,9 +314,15 @@ export class World {
   /** Just before a person goes up to hit, the computer partner who set them calls the open shot, as beach players do. */
   private shout(): void {
     if (this.phase !== 'rally' || this.touches !== 2 || this.called === this.contactId || this.lastTeam !== this.toPlay || this.lastPlayer < 0) return;
+    // The other way round: a computer blocker tells the person behind which side the block takes.
+    const d = (1 - this.toPlay) as 0 | 1, bl = this.players[this.ai.blocker[d]];
+    if (bl.human < 0 && this.mate(bl).human >= 0) {
+      const f = this.players[this.lastPlayer ^ 1], g = this.ai.when(f, spikeY(f.c)); if (!g || g.t > 1.05 || Math.abs(g.p.x) > 3) return;
+      this.called = this.contactId; if (Math.abs(bl.p.x) < 2.2 && this.ai.goesUp(bl, g.t)) this.emit({ t: 'call', player: bl.id, shot: this.ai.signal() ? 'myangle' : 'myline', x: 0, z: Math.sign(g.p.z || 1) * (this.ai.signal() ? -1 : 1) }); return;
+    }
     const m = this.players[this.lastPlayer], h = this.mate(m); if (m.human >= 0 || h.human < 0) return;
     const q = this.ai.when(h, spikeY(h.c)); if (!q || q.t > 0.62 || q.t < 0.2 || Math.abs(q.p.x) > 3.4 || Math.hypot(q.p.x - h.p.x, q.p.z - h.p.z) > 3) return;
-    this.called = this.contactId; const c = this.ai.read(h, q.p), fwd = c.x * -h.side;
+    this.called = this.contactId; const c = this.ai.read(h, q.p, q.t), fwd = c.x * -h.side;
     this.emit({ t: 'call', player: m.id, shot: c.b === 'touch' ? 'tip' : c.free ? 'free' : fwd < 0 ? 'cut' : Math.abs(q.p.z) > 0.5 && q.p.z * c.z > 0 ? 'line' : 'angle', x: c.b === 'touch' ? -h.side * 0.35 : c.x, z: c.z });
   }
 

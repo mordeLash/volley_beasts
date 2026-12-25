@@ -99,6 +99,6 @@ test('defenders learn a hitter who keeps going to the same spot but not a varied
 });
 
 test('a computer partner calls the open shot in time, and only for a person with assist on', () => {
-  const run = (assist: boolean, human: boolean): number => { const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: [human ? 0 : -1, -1, -1, -1], assist, points: 5, seed: 4 }); let n = 0; while (w.phase !== 'over' && w.time < 400) { w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []); for (const e of w.events) if (e.t === 'call') { n++; assert.equal(e.player, 1); assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1); } w.events.length = 0; } return n; };
+  const run = (assist: boolean, human: boolean): number => { const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: [human ? 0 : -1, -1, -1, -1], assist, points: 5, seed: 4 }); let n = 0, mine = 0; while (w.phase !== 'over' && w.time < 400) { w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []); for (const e of w.events) if (e.t === 'call') { if (e.shot.startsWith('my')) { mine++; continue; } n++; assert.equal(e.player, 1); assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1); } w.events.length = 0; } assert.ok(assist && human ? mine > 0 : mine === 0, `${mine} block calls`); return n; };
   assert.ok(run(true, true) > 0); assert.equal(run(false, true), 0); assert.equal(run(true, false), 0);
 });

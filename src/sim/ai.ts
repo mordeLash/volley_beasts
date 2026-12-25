@@ -50,8 +50,12 @@ export class AI {
   /** How sure the defence is of what is coming: nothing after one ball, a lot after three to the same spot. */
   sure(h: Player): number { const m = this.habits[h.id]; return m.n < 2 ? 0 : (1 - 0.7 / m.n) * clamp(1.5 - Math.sqrt(m.v) / 1.5, 0, 1); }
 
+  /** Whether this blocker means to jump. A quick set leaves little time to read it: the block is often still on the sand. */
+  goesUp(p: Player, t: number): boolean {
+    if (p.human >= 0) return true; const w = this.w, rushed = clamp((1.35 - (t + w.time - w.contactT)) / 0.35, 0, 1); return this.brains[p.id].r2 < (0.35 + 0.65 * this.lv(p).block) * (1 - 0.6 * rushed);
+  }
   /** The fingers behind the blocker's back: usually the block takes the line and the defender the angle, but on some plays they swap. */
-  private signal(): boolean { const k = Math.sin(this.w.contactId * 12.9898 + this.w.players[0].c.height * 7) * 43758.5453; return k - Math.floor(k) < 0.4; }
+  signal(): boolean { const k = Math.sin(this.w.contactId * 12.9898 + this.w.players[0].c.height * 7) * 43758.5453; return k - Math.floor(k) < 0.4; }
   private trust(h: Player, L: Level): number { return this.sure(h) * (0.1 + 0.86 * Math.sqrt(L.iq)); }
 
   /** How hard the computer pushes in a joust. */
@@ -211,8 +215,8 @@ export class AI {
   }
 
   /** What a partner sees from below while the hitter goes up: the shot with the most room, or none that stands out. */
-  read(h: Player, hit: V3): { b: Shot; x: number; z: number; free: boolean } {
-    const w = this.w, f = -h.side, foes = w.players.filter((q) => q.team !== h.team), up = foes.find((q) => Math.abs(q.p.x) < 1.7 && Math.abs(q.p.z - hit.z) < 1.5) ?? null; let best = { b: 'hit' as Shot, x: 0.4 * f, z: 0, free: !up }, top = -1e9;
+  read(h: Player, hit: V3, t = 0.5): { b: Shot; x: number; z: number; free: boolean } {
+    const w = this.w, f = -h.side, foes = w.players.filter((q) => q.team !== h.team), up = foes.find((q) => Math.abs(q.p.x) < 2.4 && Math.abs(q.p.z - hit.z) < 2.9 && this.goesUp(q, t)) ?? null; let best = { b: 'hit' as Shot, x: 0.4 * f, z: 0, free: !up }, top = -1e9;
     for (const [b, x, z] of [['hit', 0.55, -0.85], ['hit', 0.55, 0.85], ['hit', -0.6, -0.9], ['hit', -0.6, 0.9], ['touch', 0, -0.6], ['touch', 0, 0.6]] as [Shot, number, number][]) {
       const tx = f * (b === 'touch' ? 2.1 : 5.4 + (x > 0 ? x * 2.05 : x * 2.9)), tz = z * 3.65; let room = 9;
       for (const q of foes) if (q !== up) room = Math.min(room, Math.hypot(tx - q.p.x - q.v.x * 0.2, tz - q.p.z - q.v.z * 0.2));
@@ -252,9 +256,7 @@ export class AI {
       if (threat && d < 1.2) {
         const lead = tUp(p.c) * 0.9 + CROUCH - 0.03 + b.jit;
         const going = h.state === 'air' || h.state === 'crouch' || b.r < 0.3 * (1 - L.iq);
-        // A quick set leaves little time to read it: the block is often still on the sand.
-        const rushed = clamp((1.35 - (q!.t + w.time - w.contactT)) / 0.35, 0, 1);
-        if (q!.t < lead && q!.t > 0.08 && going && b.r2 < (0.35 + 0.65 * L.block) * (1 - 0.6 * rushed)) i.jump = true;
+        if (q!.t < lead && q!.t > 0.08 && going && this.goesUp(p, q!.t)) i.jump = true;
       }
       return;
     }

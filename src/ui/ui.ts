@@ -25,7 +25,7 @@ export interface MenuItem { label: string; value?: () => string; act?: () => voi
 export interface Seat { dev: Device; team: 0 | 1; pick: number; locked: boolean }
 
 const el = (cls: string, html = ''): HTMLElement => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
-const CALLS = { line: 'Line!', angle: 'Angle!', cut: 'Cut!', tip: 'Tip!', free: 'No block!' };
+const CALLS = { line: 'Line!', angle: 'Angle!', cut: 'Cut!', tip: 'Tip!', free: 'No block!', myline: 'I take the line!', myangle: 'I take the angle!' };
 const WHY: Record<string, [string, string]> = { kill: ['KILL!', ''], ace: ['ACE!', 'untouched serve'], block: ['BLOCKED!', 'stuffed straight back'], joust: ['JOUST!', 'won the battle at the net'], out: ['OUT!', 'landed past the line'], net: ['NET!', 'did not make it over'], tool: ['TOOL!', 'off the block and out'], tip: ['TIP!', 'just over the hands'], dump: ['DUMP!', 'sneaky second touch'], fault: ['FAULT!', 'service error'], antenna: ['ANTENNA!', 'touched the antenna'], floor: ['DROPPED!', 'nobody got there'] };
 
 export class UI {
@@ -162,7 +162,7 @@ export class UI {
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');
     } else if (e.t === 'drill') this.announce(['Nice!', 'Great!', 'Lovely!', 'Yes!'][(Math.random() * 4) | 0], '', 'gold');
     else if (e.t === 'read') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, 'Saw that coming!', 'poor'); }
-    else if (e.t === 'call') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.5, z: p.p.z }, `${CALLS[e.shot]} <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`, 'call'); }
+    else if (e.t === 'call') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.5, z: p.p.z }, CALLS[e.shot] + ` <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`, 'call'); }
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
     else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }

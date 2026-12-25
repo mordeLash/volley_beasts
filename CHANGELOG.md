@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.1: Signals
+_2026-12-25 02:44_
+
+- A partner who blocks tells you which side they are taking, so you know where to stand
+- Calls are right: a partner no longer shouts No block when somebody is on their way up
+
 ## v3.0: Mind games
 _2026-12-25 02:40_
 

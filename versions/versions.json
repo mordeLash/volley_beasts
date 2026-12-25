@@ -369,5 +369,15 @@
    "On serves the hitting hand really meets the ball",
    "The animals have voices"
   ]
+ },
+ {
+  "v": "v3.1",
+  "title": "Signals",
+  "at": "2026-12-25 02:44",
+  "loc": 4316,
+  "notes": [
+   "A partner who blocks tells you which side they are taking, so you know where to stand",
+   "Calls are right: a partner no longer shouts No block when somebody is on their way up"
+  ]
  }
 ]
