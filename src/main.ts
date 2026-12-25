@@ -8,7 +8,7 @@ import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
 import { View } from './render/view.ts';
-import { UI, type Seat } from './ui/ui.ts';
+import { UI, type MenuItem, type Seat } from './ui/ui.ts';
 import { Audio } from './audio/audio.ts';
 import { Replay } from './replay.ts';
 import { VENUES, type VenueId } from './render/stage.ts';
@@ -142,8 +142,8 @@ function resume(): void {
   lostN = lost().length; mode = 'match'; ui.clear(); held = true; audio.play('ok'); }
 
 // ---------------------------------------------------------------- game events: sound, rumble, slow motion
-const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSpecial = false;
-function endReplay(): void { replay.playing = false; replay.ghost = null; ui.replay(false); view.mode = 'match'; view.cutNext = true; view.fx.resetTrail(); want = 0; if (world.phase === 'point') world.pt = Math.max(world.pt, 2.3); }
+const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSpecial = false, keepIn = 0, keepWhy = '', keepSp = false;
+function endReplay(): void { replay.playing = false; replay.ghost = null; ui.replay(false); view.mode = 'match'; view.cutNext = true; view.fx.resetTrail(); want = 0; const f = replay.after; replay.after = null; if (f) return f(); if (world.phase === 'point') world.pt = Math.max(world.pt, 2.3); }
 function onEvent(e: GameEvent): void {
   if (capture) log.push(e.t === 'contact' ? e.kind + (e.special ? '*' : '') : e.t === 'point' ? 'point ' + e.why : e.t);
   if (mode === 'match') { medals.see(e, world); if (e.t === 'match') { opt.wonWith = [...medals.wonWith]; save(); } } view.onEvent(e, world); const live = mode === 'match', vol = live ? 1 : 0.35; if (live) ui.onEvent(e, world, view);
@@ -155,7 +155,7 @@ function onEvent(e: GameEvent): void {
     case 'block': audio.play('block', vol); if (live) stop = Math.max(stop, 0.06); buzz(e.player, 1, 1, 200); break;
     case 'body': audio.play('bump', vol); buzz(e.player, 0.8, 0.5, 160); break;
     case 'ball': if (e.kind === 'ground') audio.play('sand', vol * Math.min(1, 0.25 + e.speed / 14)); else audio.play(e.kind === 'net' ? 'net' : e.kind === 'tape' ? 'tape' : 'post', vol * Math.min(1, e.speed / 8)); break;
-    case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
+    case 'point': if (live && !world.drill) { keepIn = 0.45; keepWhy = e.why; keepSp = lastSpecial; } if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
     case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
     case 'emote': audio.play('perfect', 0.6); break;
     case 'call': if (live) audio.voice(world.players[e.player].c.id); break;
@@ -173,17 +173,26 @@ function incoming(from: number, kind: string): void {
   if (h.length === 1) { const m = us.find((p) => p.human < 0)!, mine = world.chaser[t] === m.id; ui.pop(view, { x: m.p.x, y: m.p.y + m.c.height + 0.45, z: m.p.z }, mine ? 'Mine!' : 'Yours!', mine ? 'good' : ''); audio.voice(m.c.id, mine, 0.7); }
 }
 /** After the last point: rematch options, or the next stop on the tour. */
+let shown: [World, MenuItem[], string, string] | null = null;
+function results(items: MenuItem[], title = '', note = ''): void {
+  const list = replay.best ? [items[0], { label: 'Play of the match', act: playBest }, ...items.slice(1)] : items; shown = [world, list, title, note]; ui.results(...shown);
+}
+/** Shows the kept rally from the side, slowing down for the finish, then comes back to the results. */
+function playBest(): void {
+  if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); ui.replay(true, 'Play of the match'); mode = 'match'; held = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail();
+  replay.after = () => { mode = 'results'; view.mode = 'win'; ui.results(...shown!, 1); };
+}
 function finish(): void {
-  if (!tour) { ui.results(world, [{ label: 'Rematch', act: startMatch }, { label: 'Change beasts', act: () => select(devs[0]) }, { label: 'Main menu', act: () => mainMenu() }]); return; }
+  if (!tour) { results([{ label: 'Rematch', act: startMatch }, { label: 'Change beasts', act: () => select(devs[0]) }, { label: 'Main menu', act: () => mainMenu() }]); return; }
   if (king) {
-    const n = king; if (world.winner === 0) { const record = n > opt.king; if (record) { opt.king = n; save(); } king++; if (n >= 5) medals.give('king'); if (n >= 10) medals.give('king10'); ui.results(world, [{ label: 'Next challengers', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'The court is yours!' : `${n} in a row!`, record && n > 1 ? 'Your best yet' : ''); return; }
-    king = 1; run++; ui.results(world, [{ label: 'New run', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'Dethroned!' : `Dethroned after ${n - 1}`, `Best run: ${opt.king}`); return;
+    const n = king; if (world.winner === 0) { const record = n > opt.king; if (record) { opt.king = n; save(); } king++; if (n >= 5) medals.give('king'); if (n >= 10) medals.give('king10'); results([{ label: 'Next challengers', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'The court is yours!' : `${n} in a row!`, record && n > 1 ? 'Your best yet' : ''); return; }
+    king = 1; run++; results([{ label: 'New run', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'Dethroned!' : `Dethroned after ${n - 1}`, `Best run: ${opt.king}`); return;
   }
-  const won = world.winner === 0, last = stage() >= cup().length - 1; if (!won) { ui.results(world, [{ label: 'Try again', act: startMatch }, { label: 'Tour map', act: board }, { label: 'Main menu', act: () => mainMenu() }]); return; }
-  if (!last) { setStage(stage() + 1); ui.results(world, [{ label: 'Next round', act: board }, { label: 'Main menu', act: () => mainMenu() }]); return; }
+  const won = world.winner === 0, last = stage() >= cup().length - 1; if (!won) { results([{ label: 'Try again', act: startMatch }, { label: 'Tour map', act: board }, { label: 'Main menu', act: () => mainMenu() }]); return; }
+  if (!last) { setStage(stage() + 1); results([{ label: 'Next round', act: board }, { label: 'Main menu', act: () => mainMenu() }]); return; }
   const wild = cup() === WILD, n = wild ? ++opt.wildWins : ++opt.wins; setStage(0); if (!wild && n === 1) { opt.cup = 1; save(); }
   medals.give(wild ? 'wild' : 'tour'); view.trophy = wild ? 2 : 1; audio.play('special'); audio.play('cheer', 1.2); view.party = 24; view.onRocket = () => audio.play('rocket');
-  ui.results(world, [{ label: n === 1 && !wild ? 'See the Wild Cup' : 'Tour map', act: board }, { label: 'Main menu', act: () => mainMenu() }], wild ? 'Wild Cup winners!' : 'Tour champions!', n > 1 ? `Wins: ${n}` : wild ? 'New outfit for every beast: Captain' : 'New outfit for every beast: Champion. The Wild Cup is open!');
+  results([{ label: n === 1 && !wild ? 'See the Wild Cup' : 'Tour map', act: board }, { label: 'Main menu', act: () => mainMenu() }], wild ? 'Wild Cup winners!' : 'Tour champions!', n > 1 ? `Wins: ${n}` : wild ? 'New outfit for every beast: Captain' : 'New outfit for every beast: Champion. The Wild Cup is open!');
 }
 let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
@@ -194,7 +203,7 @@ function advance(dt: number, draw = true): void {
   if (!replay.playing) held = true; else if (!devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; })) held = false;
   if (replay.playing && draw) {
     if (mode === 'pause') { view.frame(replay.ghost!, 1, 0); return; }
-    const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block' || e.t === 'joust') audio.play('block', 0.7); else if (e.t === 'jousted') audio.play('spike', 0.6); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
+    view.far = replay.leading ? 1 : 0; const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block' || e.t === 'joust') audio.play('block', 0.7); else if (e.t === 'jousted') audio.play('spike', 0.6); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
     if (!setCall && replay.hold < 1.45) { setCall = true; ui.announce(call, '', call.startsWith('IN') ? 'gold low' : 'c1 low'); audio.play(call.startsWith('IN') ? 'cheer' : 'aww', 0.6); }
     view.shake *= 0.5; view.zoom = 0; view.frame(replay.ghost!, r.a, dt * replay.rate); audio.update(dt); if (!replay.playing || devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; }) && replaySkip()) endReplay(); return;
   }
@@ -202,6 +211,7 @@ function advance(dt: number, draw = true): void {
   while (acc >= DT && n++ < 14) { world.step(mode === 'match' ? devs.map((d) => input.read(d)) : []); input.endFrame(); acc -= DT; replay.record(world, world.events); for (const e of world.events) onEvent(e); world.events.length = 0; }
   if (acc > 0.1) acc = 0;
   if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
+  if (keepIn > 0 && (keepIn -= sim) <= 0 && mode === 'match') replay.keep(world, keepWhy, keepSp, 0.45);
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
   view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
   if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
@@ -231,4 +241,4 @@ if (!capture) { let last = performance.now(); let faults = 0; requestAnimationFr
   try { input.poll(t / 1000); handleNav(); watch(dt); advance(Math.min(0.05, dt)); } catch (e) { if (faults++ < 5) console.error(e); if (replay.playing) endReplay(); }
 }); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
-Object.assign(window, { __cap: { king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });
+Object.assign(window, { __cap: { replay, king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });

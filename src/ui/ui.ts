@@ -166,11 +166,11 @@ export class UI {
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');
     else if (e.t === 'point' && !w.drill) { const [a, b] = WHY[e.why], who = w.players[e.player]; const mine = who && who.team === e.team; this.announce(a, mine ? `${who.c.name}${b ? ': ' + b : ''}` : b, (['ace', 'block', 'tool', 'dump', 'joust'].includes(e.why) ? 'gold ' : '') + 'c' + e.team); }
   }
-  results(w: World, items: MenuItem[], title = '', note = ''): void {
+  results(w: World, items: MenuItem[], title = '', note = '', sel = 0): void {
     const t = w.winner as 0 | 1, nm = w.players.filter((p) => p.team === t).map((p) => p.c.name).join(' & ');
     const val = (p: Player): number => p.stats.kills + p.stats.aces * 1.3 + p.stats.blocks * 1.4 + p.stats.digs * 0.4 - p.stats.errors * 0.7 + (p.team === t ? 0.5 : 0), mvp = w.players.reduce((a, b) => (val(b) > val(a) ? b : a));
     const rows = w.players.map((p) => `<tr class="${p.id === 2 ? 'sep' : ''}"><td>${p.c.name}${p.human >= 0 ? ` <b style="color:${SLOT_COLORS[p.human]}">P${p.human + 1}</b>` : ''}${p === mvp ? ' <span class="mvp">★ MVP</span>' : ''}</td><td>${p.stats.kills}</td><td>${p.stats.aces}</td><td>${p.stats.blocks}</td><td>${p.stats.digs}</td><td>${p.stats.errors}</td></tr>`).join('');
-    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div class="gap"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches</small></div>`, items);
+    this.menu('', `<div class="h big" style="font-size:4.2em;margin-top:.35em">${title || nm + ' win!'}</div>${note ? `<div class="tag" style="margin-top:-.4em">${note}</div>` : ''}<div class="gap"></div><div class="panel" style="padding:.7em 1.2em"><table><tr><th>${w.setScores.map((s) => s.join('-')).join('  ')}</th><th>Kills</th><th>Aces</th><th>Blocks</th><th>Digs</th><th>Errors</th></tr>${rows}</table><small style="display:block;text-align:center;opacity:.75;margin-top:.3em">Longest rally: ${w.longest} touches</small></div>`, items, '', sel);
     this.screen!.classList.add('res');
   }
 }

@@ -25,7 +25,7 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Jump when the rings meet.** They show where and when to take off for a spike.
 - After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
-- Close balls get a **line call** in slow motion. Between points, press any hit button to show off; the special button does your beast's own celebration.
+- Close balls get a **line call** in slow motion, and after a match you can watch the **play of the match**. Between points, press any hit button to show off; the special button does your beast's own celebration.
 
 ### In the air
 - **Spike**, **tip** over the hands (stick forward pokes it deep), or **roll** a looping shot behind the block.

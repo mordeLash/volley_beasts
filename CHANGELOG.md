@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.2: Play of the match
+_2026-12-25 03:01_
+
+- The best rally of every match is kept: watch it again from the results screen
+- The camera starts wide so you can follow the play, then moves in for the finish
+
 ## v3.1: Signals
 _2026-12-25 02:44_
 

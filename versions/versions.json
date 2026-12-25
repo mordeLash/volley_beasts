@@ -379,5 +379,15 @@
    "A partner who blocks tells you which side they are taking, so you know where to stand",
    "Calls are right: a partner no longer shouts No block when somebody is on their way up"
   ]
+ },
+ {
+  "v": "v3.2",
+  "title": "Play of the match",
+  "at": "2026-12-25 03:01",
+  "loc": 4384,
+  "notes": [
+   "The best rally of every match is kept: watch it again from the results screen",
+   "The camera starts wide so you can follow the play, then moves in for the finish"
+  ]
  }
 ]

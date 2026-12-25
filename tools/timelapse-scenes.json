@@ -265,5 +265,14 @@
    "dur": 3.4,
    "pic": 0.2
   }
+ ],
+ "v3.2": [
+  {
+   "query": "demo=1&seed=14&noreplay=1",
+   "js": "(()=>{const c=__cap;c.world.cfg.points=5;for(let i=0;i<20000&&c.mode!=='results';i++)(c.world.phase==='over'?c.advance:c.skip)(1/60);const k=c.ui.items.findIndex((q)=>/Play of/.test(q.label));for(let i=0;i<20;i++)c.advance(1/60);if(k>=0)c.ui.items[k].act();document.querySelectorAll('.pop,.ann,.vsc').forEach((e)=>e.remove())})()",
+   "skip": 1.4,
+   "dur": 4.2,
+   "pic": 2.6
+  }
  ]
 }
