@@ -332,10 +332,11 @@
  "v3.8": [
   {
    "query": "demo=1&seed=4&noreplay=1",
-   "js": "(()=>{const c=__cap;for(let i=0;i<60000&&c.world.rally<11&&c.world.phase!=='over';i++)c.skip(1/60);for(let i=0;i<8;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "js": "(()=>{const c=__cap;for(let i=0;i<60000&&c.world.time<153.2;i++)c.skip(1/60);for(let i=0;i<8;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
    "skip": 0.1,
-   "dur": 5,
-   "pic": 2.5
+   "dur": 7,
+   "speed": 1.5,
+   "pic": 8.5
   }
  ]
 }
