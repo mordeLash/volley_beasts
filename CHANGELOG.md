@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.9: Eyes on the ball
+_2026-12-25 04:22_
+
+- The camera looks up for high balls: in v3.7 and v3.8 they could vanish behind the scoreboard
+- The scoreboard fades if the ball ever passes behind it
+
 ## v3.8: Long rallies
 _2026-12-25 04:16_
 

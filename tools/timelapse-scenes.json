@@ -338,5 +338,14 @@
    "speed": 1.5,
    "pic": 8.5
   }
+ ],
+ "v3.9": [
+  {
+   "query": "demo=1&seed=8&noreplay=1&venue=night",
+   "js": "(()=>{const c=__cap;let t=c.world.time;for(let i=0;i<9000;i++){c.skip(1/60);const w=c.world;if(w.time>22&&w.phase==='rally'&&w.touches===1&&w.ball.v.y>2)break}for(let i=0;i<14;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 4,
+   "pic": 1.0
+  }
  ]
 }

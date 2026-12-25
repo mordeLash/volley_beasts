@@ -454,5 +454,15 @@
    "A counter appears from the eighth touch of a rally and grows with every one",
    "The server is never cut off at the edge of the picture any more"
   ]
+ },
+ {
+  "v": "v3.9",
+  "title": "Eyes on the ball",
+  "at": "2026-12-25 04:22",
+  "loc": 4646,
+  "notes": [
+   "The camera looks up for high balls: in v3.7 and v3.8 they could vanish behind the scoreboard",
+   "The scoreboard fades if the ball ever passes behind it"
+  ]
  }
 ]
