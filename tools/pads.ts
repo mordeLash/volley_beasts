@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-const out = process.argv[2] ?? 'pads', br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await br.newPage({ viewport: { width: 1280, height: 720 } }), errs: string[] = [];
+const out = process.argv[2] ?? '.cache/pads', br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await br.newPage({ viewport: { width: 1280, height: 720 } }), errs: string[] = [];
 pg.on('pageerror', (e) => errs.push('' + e)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await pg.addInitScript(() => {
   const mk = (index: number, id: string) => ({ index, id, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 });
