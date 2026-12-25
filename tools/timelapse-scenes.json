@@ -203,9 +203,10 @@
  ],
  "v2.5": [
   {
-   "query": "demo=1&seed=1&noreplay=1",
-   "skip": 8.3,
-   "dur": 3.2
+   "query": "demo=1&seed=7&noreplay=1",
+   "skip": 12.7,
+   "dur": 3.0,
+   "pic": 1.55
   }
  ],
  "v2.6": [
@@ -218,9 +219,10 @@
  ],
  "v2.7": [
   {
-   "query": "demo=1&seed=1&noreplay=1&venue=snow",
-   "skip": 5.2,
-   "dur": 3.4
+   "query": "demo=1&seed=17&noreplay=1&venue=snow",
+   "skip": 6.0,
+   "dur": 3.4,
+   "pic": 1.7
   },
   {
    "query": "demo=1&seed=9&noreplay=1&venue=snow&styles=5,5,5,5",
