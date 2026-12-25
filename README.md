@@ -3,7 +3,7 @@
 2 v 2 beach volleyball with a capybara, a platypus, a penguin and a panda. For one to four players, on controllers or a keyboard.
 
 **To play:** open `PLAY.html` in Chrome, Edge or Firefox. Nothing to install, no internet needed.
-**To see how it grew:** open `VERSIONS.html`. Every saved version is still playable. The films of it being built, a one-minute one and a full one, are in `timelapse/` and at the top of that page.
+**To see how it grew:** open `VERSIONS.html`. Every saved version is still playable.
 
 ## Controls
 
@@ -95,9 +95,9 @@ npm run build      # one self-contained file: dist/index.html
 npm run format     # lay the code out (prettier)
 ```
 
-Needs Node 24. The tools need Chrome, and the film needs ffmpeg.
+Needs Node 24. The tools need Chrome.
 
 - `src/sim`: the game itself, with no graphics. Fixed 120 steps a second, seeded, so matches can be repeated exactly. `ball.ts` is the physics, `ballistics.ts` works out shots, `world.ts` holds the rules, `ai.ts` presses the same buttons a person does.
 - `src/render`: Three.js. Every animal, wave and cloud is built in code; there are no image or model files.
 - `src/audio`: every sound and tune is synthesised.
-- `tools/simulate.ts` plays AI matches to check balance, `tools/human.ts` measures how hard each level is for an imperfect player, `tools/play.ts` drives the real game with fake controllers, `tools/release.ts` saves a version, `tools/timelapse.ts` makes the film.
+- `tools/simulate.ts` plays AI matches to check balance, `tools/human.ts` measures how hard each level is for an imperfect player, `tools/play.ts` drives the real game with fake controllers, `tools/release.ts` saves a version.
