@@ -37,6 +37,8 @@ export class Fx {
   /** Sand outdoors; on a wooden floor just a little dust. */
   sand(p: V3, n: number, power: number): void { if (this.indoor) { this.burst({ x: p.x, y: 0.05, z: p.z }, (n / 3) | 0, ['#ffffff', '#fff1dc'], power * 0.9, 0.1, 0.26, 0.3, 0, 1, 0.3); return; } const T = (c: string): string => '#' + new THREE.Color(c).multiply(this.tint).getHexString(); this.burst({ x: p.x, y: 0.06, z: p.z }, n, ['#f3dfb4', '#e9cf9c', '#fff3d6'].map(T), power, 0.16, 0.42, 0.55, 0, 6, 0.75); this.burst({ x: p.x, y: 0.05, z: p.z }, n, ['#d9b97e', '#f0d9a6'].map(T), power * 1.8, 0.05, 0.03, 0.6, 0, 11, 1); }
   resetTrail(): void { this.tp.length = 0; this.tw.length = 0; }
+  /** Drops every particle in the air. */
+  clear(): void { this.life.fill(0); }
   update(dt: number, ball: V3, cam: THREE.Camera): void {
     for (let i = 0; i < N; i++) {
       if (this.life[i] <= 0) { if (this.a.s[i * 3] !== 0) { this.a.s[i * 3] = 0; this.a.c[i * 4 + 3] = 0; } continue; }

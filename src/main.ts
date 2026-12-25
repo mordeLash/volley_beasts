@@ -179,7 +179,7 @@ function results(items: MenuItem[], title = '', note = ''): void {
 }
 /** Shows the kept rally from the side, slowing down for the finish, then comes back to the results. */
 function playBest(): void {
-  if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); ui.replay(true, 'Play of the match'); mode = 'match'; held = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail();
+  if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); ui.replay(true, 'Play of the match'); mode = 'match'; held = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail();
   replay.after = () => { mode = 'results'; view.mode = 'win'; ui.results(...shown!, Math.max(0, shown![1].findIndex((i) => i.act === playBest))); };
 }
 function finish(): void {
@@ -203,7 +203,7 @@ let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
   if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow * (mode === 'match' ? [0.82, 1, 1.15][opt.speed] ?? 1 : 1); if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0;
-  if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail(); } }
+  if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail(); } }
   if (mode === 'match' && want === 2 && world.phase === 'point' && world.pt > 1.1) { want = 0; if (draw && replay.start(world, 0.75, 0.02, 0.36, 1.5)) { ui.replay(true, 'Line call'); view.mode = 'line'; view.lineT = 0; view.cutNext = true; view.fx.resetTrail(); setCall = false; } }
   if (!replay.playing) held = true; else if (!devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; })) held = false;
   if (replay.playing && draw) {
@@ -246,4 +246,4 @@ if (!capture) { let last = performance.now(); let faults = 0; requestAnimationFr
   try { input.poll(t / 1000); handleNav(); watch(dt); advance(Math.min(0.05, dt)); } catch (e) { if (faults++ < 5) console.error(e); if (replay.playing) endReplay(); }
 }); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
-Object.assign(window, { __cap: { replay, king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });
+Object.assign(window, { __cap: { replay, king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); view.fx.clear(); document.querySelectorAll('.rush').forEach((e) => e.remove()); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { replayEye } from '../replaycam.ts';
 import type { World, GameEvent } from '../sim/world.ts';
 import { COURT, BALL, BALLS, type BallKind } from '../sim/constants.ts';
 import { CHARS, CHAR_IDS } from '../sim/characters.ts';
@@ -105,7 +106,7 @@ export class View {
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
     if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 - 0.05, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); pos.set(-2.9 + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; const near = w.joust ? 0.58 : 0.32; at.lerp(new THREE.Vector3(b.x, b.y, b.z), near + 0.08); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), near); k = damp(w.joust ? 6 : 9, dt); } }
-    else if (this.mode === 'replay') { const s = this.replaySide, f = this.far; at.set(b.x * (0.75 - 0.3 * f), 1.1 + b.y * (0.42 - 0.24 * f), b.z * (0.5 - 0.3 * f)); pos.set(b.x * (0.55 - 0.25 * f) + s * (4.6 + 0.8 * f), 1.25 + b.y * 0.12 + 1.1 * f, b.z * 0.3 + (8.4 + 4.2 * f) * wide); k = damp(5, dt); }
+    else if (this.mode === 'replay') { const e = replayEye(b, this.replaySide, this.far, wide); at.copy(e.at as THREE.Vector3); pos.copy(e.pos as THREE.Vector3); k = damp(5, dt); }
     else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.98, 1.2); pos.set(0, 1.7, 1.2 + 9.3 * wide); }

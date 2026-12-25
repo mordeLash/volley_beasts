@@ -3,6 +3,7 @@ import { Player } from './sim/player.ts';
 import { copy, lerp } from './core/math.ts';
 import type { Ball } from './sim/ball.ts';
 import { BALL, COURT } from './sim/constants.ts';
+import { inTheWay, type Shot } from './replaycam.ts';
 
 interface Snap { t: number; ball: Ball; pl: Player[]; w: Pick<World, 'phase' | 'pt' | 'toPlay' | 'chaser' | 'lastTeam' | 'touches' | 'winner' | 'land' | 'landT' | 'time'> }
 const KEYS = ['state', 'st', 'intent', 'it', 'yaw', 'swing', 'swingT', 'lean', 'push', 'handsDown', 'mood', 'armedSpecial', 'joust'] as const;
@@ -46,6 +47,11 @@ export class Replay {
     this.rate = rate; this.hold = hold; this.slowAt = Infinity;
     const end = w.time - w.pt + after; this.i = this.buf.findIndex((s) => s.t >= end - after - before); if (this.i < 0 || this.buf.length < 30) return false;
     this.at = this.buf[this.i].t; this.end = Math.min(end, this.buf[this.buf.length - 1].t - 0.02); this.haunt(w); return true;
+  }
+  /** Which end of the net to film from: the one with fewer bodies in the way, and across from the landing when they are equal. */
+  side(): number {
+    const shots: Shot[] = this.buf.filter((s, k) => k % 3 === 0 && s.t >= this.at && s.t <= this.end).map((s) => ({ ball: s.ball.p, far: s.t < this.slowAt && this.slowAt < Infinity ? 1 : 0, bodies: s.pl.map((q) => ({ p: q.p, h: q.c.height, r: q.c.radius })) }));
+    const s = (shots[shots.length - 1]?.ball.x ?? 0) > 0 ? -1 : 1; return inTheWay(shots, s) <= inTheWay(shots, -s) ? s : -s;
   }
   /** Advances playback; returns the events passed, for effects and sound. */
   step(dt: number): { a: number; events: GameEvent[] } {
