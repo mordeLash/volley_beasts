@@ -7,7 +7,7 @@ import { Clip } from './clip.ts';
 import { addMatch, favourite, newCareer } from './career.ts';
 import { CHARS, CHAR_IDS } from './sim/characters.ts';
 import { DT, type BallKind } from './sim/constants.ts';
-import { DRILL_ORDER } from './sim/drills.ts';
+import { DRILL_NAMES, DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
 import { View, type CamMode } from './render/view.ts';
 import { UI, type MenuItem, type Seat, kmh } from './ui/ui.ts';
@@ -54,6 +54,7 @@ const DEF = {
   speed: 1,
   snowy: false,
   seen: false,
+  learned: [] as string[],
   change: true,
   close: true,
   binds: null as Binds | null,
@@ -247,7 +248,7 @@ function mainMenu(sel = 0): void {
             opt.seen = true;
             save();
           }
-          training();
+          lessons();
         },
       },
       {
@@ -797,8 +798,40 @@ function startMatch(): void {
   ui.versus(world, T ? T.round : f + g ? 'Head start' : '', T ? 'first to ' + T.points : f + g ? `${f} - ${g}` : '');
 }
 let lesson = 0,
-  lessonT = 0;
-function training(n = 0): void {
+  lessonT = 0,
+  /** One skill for as long as you like, instead of the whole course. */
+  solo = false;
+/** The training menu: the whole course, or any one skill. */
+function lessons(sel = 0): void {
+  if (mode !== 'menu') mainMenu(4);
+  const go = (n: number, one: boolean) => (): void => {
+    audio.play('ok');
+    training(n, one);
+  };
+  ui.menu(
+    'dim two',
+    '<div class="h big">Training</div><div class="tag" style="margin-top:-.6em">Pick a skill to practise, or take them all in order</div>',
+    [
+      { label: 'Full course', value: () => `${DRILL_ORDER.length} lessons`, act: go(0, false) },
+      ...DRILL_ORDER.map((id, n) => ({
+        label: DRILL_NAMES[id],
+        value: () => (opt.learned.includes(id) ? '★' : ''),
+        act: go(n, true),
+      })),
+      {
+        label: 'Back',
+        act: () => {
+          audio.play('back');
+          mainMenu(4);
+        },
+      },
+    ],
+    `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`,
+    sel,
+  );
+}
+function training(n = 0, one = false): void {
+  solo = one;
   tour = false;
   venue('beach');
   replay.reset();
@@ -934,7 +967,8 @@ function castleMenu(best: boolean, sel = 0): void {
   );
 }
 function nextLesson(): void {
-  if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1);
+  if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1, solo);
+  else if (solo) lessons();
   else {
     ui.announce('You are ready!', 'Go and win a match', 'gold');
     audio.play('cheer');
@@ -957,6 +991,7 @@ function pause(): void {
         ? [{ label: 'Start again', act: () => castles(devs) }]
         : world.drill
           ? [
+              { label: 'Choose a skill', act: () => lessons(solo ? lesson + 1 : 0) },
               {
                 label: 'Next lesson',
                 act: () => {
@@ -1548,10 +1583,15 @@ function advance(dt: number, draw = true): void {
   view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
   if (mode === 'match' && world.siege) ui.siege(world, opt[record()]);
   else if (mode === 'match' && world.drill) {
-    ui.lesson(world, devs[0]);
+    ui.lesson(world, devs[0], solo);
     if (world.drillOk >= world.drill.need) {
+      if (!opt.learned.includes(world.drill.id)) {
+        opt.learned = [...opt.learned, world.drill.id];
+        save();
+        if (solo) ui.announce('Skill learned!', 'keep going, or pick another', 'gold');
+      }
       lessonT += dt;
-      if (lessonT > 2.4) nextLesson();
+      if (lessonT > 2.4 && !solo) nextLesson();
     }
   }
   if (mode === 'match') {

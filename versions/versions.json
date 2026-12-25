@@ -621,5 +621,15 @@
   "notes": [
    "Fix: the overhand dig leaves balls alone that are going out"
   ]
+ },
+ {
+  "v": "v5.1",
+  "title": "Hold, then jump",
+  "at": "2026-12-25 09:35",
+  "loc": 18590,
+  "notes": [
+   "Training: pick any single skill and practise it as long as you like, or take the full course",
+   "Blocks: hold jump to bend your knees and let go to jump, with a small shuffle along the net while you wait"
+  ]
  }
 ]

@@ -343,6 +343,14 @@ export class Rig {
       q.hl.set(-0.25 * H, 0.42 * H, -0.24 * H);
       q.hr.set(-0.25 * H, 0.42 * H, 0.24 * H);
       q.rate = 40;
+    } else if (p.state === 'load') {
+      // Winding up a block: sinking lower the longer it is held, hands ready in front of the shoulders.
+      const k = Math.min(1, p.st / 0.3);
+      q.y = -(0.09 + 0.1 * k) * H;
+      q.pitch = 0.16 + 0.1 * k;
+      q.hl.set(0.2 * H, 0.66 * H, -0.2 * H);
+      q.hr.set(0.2 * H, 0.66 * H, 0.2 * H);
+      q.rate = 26;
     } else if (p.state === 'land') {
       q.y = -0.15 * H * (1 - p.st / 0.14);
       q.pitch = 0.3;
@@ -691,7 +699,11 @@ export class Rig {
     q.brow =
       p.state === 'stun' || p.state === 'dive' || (p.mood < 0 && w.phase !== 'rally')
         ? -1
-        : (air && w.phase === 'rally') || p.state === 'crouch' || (w.touches === 2 && ready) || (p.state === 'serve' && p.serve)
+        : (air && w.phase === 'rally') ||
+            p.state === 'crouch' ||
+            p.state === 'load' ||
+            (w.touches === 2 && ready) ||
+            (p.state === 'serve' && p.serve)
           ? 1
           : 0;
     this.apply(q, dt, p, ball);
@@ -801,7 +813,8 @@ export class Rig {
     s.mouth += (q.mouth - s.mouth) * ks;
     // Squash and stretch on a spring, fed by vertical speed changes
     if (p) {
-      const tgt = p.state === 'crouch' ? -0.13 : p.state === 'land' ? -0.12 : p.state === 'air' && p.v.y > 1.5 ? 0.07 : 0;
+      const tgt =
+        p.state === 'crouch' || p.state === 'load' ? -0.13 : p.state === 'land' ? -0.12 : p.state === 'air' && p.v.y > 1.5 ? 0.07 : 0;
       for (let left = Math.min(dt, 0.25); left > 1e-6; left -= 1 / 60) {
         const h = Math.min(left, 1 / 60);
         s.sv += ((tgt - s.squash) * 320 - s.sv * 22) * h;

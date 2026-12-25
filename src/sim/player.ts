@@ -28,7 +28,8 @@ export const noInput = (): PInput => ({
   special: false,
 });
 
-export type PState = 'ground' | 'crouch' | 'air' | 'land' | 'dive' | 'getup' | 'serve' | 'stun';
+/** 'load' is a person winding up a block: knees bent for as long as the jump button is held. */
+export type PState = 'ground' | 'load' | 'crouch' | 'air' | 'land' | 'dive' | 'getup' | 'serve' | 'stun';
 export type Intent = 'bump' | 'set' | 'stand' | 'spike' | 'roll' | 'tip' | 'jumpset' | 'block' | 'dig';
 export type ServeKind = 'under' | 'float' | 'jumpfloat' | 'jump';
 

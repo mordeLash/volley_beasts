@@ -318,7 +318,7 @@ export class View {
       this.rigs[i].root.visible = !sel;
       if (!sel) {
         this.rigs[i].update(p, w, a, dt);
-        this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt, Math.atan2(p.v.z, p.v.x));
+        this.steps(i, p.state === 'ground' || p.state === 'load' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt, Math.atan2(p.v.z, p.v.x));
         if (p.state === 'dive' && p.st > 0.16) {
           this.slide += dt;
           if (this.slide > 0.03) {

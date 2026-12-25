@@ -18,7 +18,7 @@
 | Special (hold) | LT | L2 | U or E | Num 4 |
 | Pause | Menu | Options | Esc | Esc |
 
-The right stick also aims. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: ten short lessons, and set **Game speed** to Relaxed under Options if the ball comes at you too fast.
+The right stick also aims. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: take the ten short lessons in order, or pick one skill and practise it as long as you like. Set **Game speed** to Relaxed under Options if the ball comes at you too fast.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch. When a touch falls short, the game says why: a little early, a little late, or get closer.
@@ -36,7 +36,7 @@ The right stick also aims. The camera moves in as close as it can with everyone 
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Mix it up.** Computer defenders remember where each hitter keeps putting the ball. After two or three to the same corner they will be standing there ("Saw that coming!"), sooner at higher levels.
 - **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. When your partner is the one blocking, they tell you which side they are taking: you cover the other. Part of **Timing assist** under Options.
-- **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
+- **Block** at the net: **hold** jump to bend your knees, and **let go** to jump. You can shuffle along the net while you wait. A quick tap jumps straight away. In the air the stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
 - **Photo mode.** Pause at a good moment, choose Photo mode, walk the camera round it and save the picture.
 - **Joust.** Spike a tight ball straight into a blocker's hands and the two of you hang there pushing. Hammer any hit button (or lean the stick towards the net) to shove it down on their side. Or avoid it: tip or roll over the hands.

@@ -31,7 +31,8 @@ const SCREENS: Record<string, string> = {
   options: "nav('ok');nav('up');nav('ok')",
   match: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok')",
   pause: "nav('ok');nav('ok');nav('ok');nav('ok');nav('ok');nav('start')",
-  lesson: "nav('ok');nav('down');nav('down');nav('down');nav('down');nav('ok')",
+  training: "nav('ok');nav('down');nav('down');nav('down');nav('down');nav('ok')",
+  lesson: "nav('ok');nav('down');nav('down');nav('down');nav('down');nav('ok');for(let i=0;i<8;i++)nav('down');nav('ok')",
 };
 const br = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }),
   pg = await br.newPage(),

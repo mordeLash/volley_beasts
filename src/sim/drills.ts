@@ -212,4 +212,17 @@ export const DRILLS: Record<DrillId, Drill> = {
     ok: () => false,
   },
 };
+export const DRILL_NAMES: Record<DrillId, string> = {
+  pass: 'Pass',
+  set: 'Set',
+  spike: 'Spike',
+  shots: 'Tip and roll',
+  dump: 'On two',
+  fake: 'The fake',
+  serve: 'Serve',
+  block: 'Block',
+  joust: 'Joust',
+  dive: 'Dive',
+  castles: 'Sandcastles',
+};
 export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'dump', 'fake', 'serve', 'block', 'joust', 'dive'];

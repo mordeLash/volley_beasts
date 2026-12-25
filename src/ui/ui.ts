@@ -1,6 +1,6 @@
 import type { Medal } from '../medals.ts';
 import type { World, GameEvent } from '../sim/world.ts';
-import type { DrillId } from '../sim/drills.ts';
+import { DRILL_NAMES, type DrillId } from '../sim/drills.ts';
 import type { Player } from '../sim/player.ts';
 import { clamp } from '../core/math.ts';
 import { COURT } from '../sim/constants.ts';
@@ -231,6 +231,13 @@ export class UI {
       this.paint();
       return true;
     }
+    if ((n === 'left' || n === 'right') && this.screen?.classList.contains('two')) {
+      // Two columns: across to the entry beside this one.
+      this.sel = (this.sel + Math.ceil(L / 2)) % L;
+      this.onMove();
+      this.paint();
+      return true;
+    }
     if (n === 'ok') {
       if (it.act) it.act();
       else it.change?.(1);
@@ -289,7 +296,7 @@ export class UI {
     return c ? +c.dataset.i! : -1;
   }
 
-  lesson(w: World, dev: Device): void {
+  lesson(w: World, dev: Device, solo = false): void {
     const f = this.input.family(dev),
       g = (a: Action): string => glyph(f, a),
       st = glyph(f, 'move'),
@@ -300,47 +307,22 @@ export class UI {
         '</span><span style="opacity:.25;font-size:1.3em">' +
         '★'.repeat(Math.max(0, w.drill!.need - n)) +
         '</span>';
-    const T: Record<DrillId, [string, string]> = {
-      pass: [
-        'Pass',
-        `Run to the ring where the ball will land. Press ${g('touch')} as it drops to your arms. Pressing late, just before contact, is a perfect pass.`,
-      ],
-      set: [
-        'Set',
-        `Get under the ball and press ${g('set')}. ${st} picks where along the net it goes; push towards the net for a quick, low set.`,
-      ],
-      spike: [
-        'Spike',
-        `Watch the pink ring close. When it meets the inner ring and turns green, ${g('jump')} jump, then ${g('hit')} at the top. ${st} aims while you are in the air.`,
-      ],
-      shots: [
-        'Tip and roll',
-        `Beat the blocker: jump, then ${g('touch')} tips over the hands and ${g('dive')} rolls a looping shot. Aim forward to poke a tip deep.`,
-      ],
-      dump: [
-        'On two',
-        `Nobody expects it: send the second touch straight over. Jump with ${g('jump')} when the ring turns green, then ${g('touch')} at the top.`,
-      ],
-      fake: [
-        'The fake',
-        `Jump as if to spike the second touch, then ${g('set')} in the air. In a match the blocker jumps with you, and your partner has a clear net.`,
-      ],
-      serve: [
-        'Serve',
-        `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`,
-      ],
-      block: [
-        'Block',
-        `Line up with the hitter and ${g('jump')} jump just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`,
-      ],
-      joust: [
-        'Joust',
-        `The set is right on the net and a rival jumps with you. Jump, ${g('hit')} into their hands, then hammer any hit button to shove the ball down on their side.`,
-      ],
-      castles: ['', ''],
-      dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`],
+    const T: Record<DrillId, string> = {
+      pass: `Run to the ring where the ball will land. Press ${g('touch')} as it drops to your arms. Pressing late, just before contact, is a perfect pass.`,
+      set: `Get under the ball and press ${g('set')}. ${st} picks where along the net it goes; push towards the net for a quick, low set.`,
+      spike: `Watch the pink ring close. When it meets the inner ring and turns green, ${g('jump')} jump, then ${g('hit')} at the top. ${st} aims while you are in the air.`,
+      shots: `Beat the blocker: jump, then ${g('touch')} tips over the hands and ${g('dive')} rolls a looping shot. Aim forward to poke a tip deep.`,
+      dump: `Nobody expects it: send the second touch straight over. Jump with ${g('jump')} when the ring turns green, then ${g('touch')} at the top.`,
+      fake: `Jump as if to spike the second touch, then ${g('set')} in the air. In a match the blocker jumps with you, and your partner has a clear net.`,
+      serve: `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`,
+      block: `Line up with the hitter and <strong>hold</strong> ${g('jump')} to bend your knees. <strong>Let go</strong> to jump, just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`,
+      joust: `The set is right on the net and a rival jumps with you. Jump, ${g('hit')} into their hands, then hammer any hit button to shove the ball down on their side.`,
+      castles: '',
+      dive: `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`,
     };
-    this.coach(`${T[id][0]} ${sp(w.drillOk)}`, T[id][1]);
+    const more = w.drillOk > w.drill!.need ? ` <span class="pips">×${w.drillOk}</span>` : '',
+      out = solo ? `<br><small>Practise as long as you like. ${glyph(f, 'start')} to pick another skill.</small>` : '';
+    this.coach(`${DRILL_NAMES[id]} ${sp(w.drillOk)}${more}`, T[id] + out);
   }
   /** Sandcastles: the clock, the score and the multiplier, where a match has its scoreboard. */
   siege(w: World, best = 0): void {
@@ -416,7 +398,7 @@ export class UI {
       r = (k: string, t: string): string => `<span>${k}</span><span>${t}</span>`;
     this.menu(
       'dim',
-      `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. At the net on defence: block')}${r(g('dive'), 'Dive')}
+      `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. To block, hold it at the net and let go')}${r(g('dive'), 'Dive')}
     <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r('Joust', 'Both on the ball at the net: hammer any hit button')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
     <h3>Serving</h3>${r(g('hit'), 'Jump serve: fast topspin')}${r(g('set'), 'Jump float: wobbles')}${r(g('jump'), 'Standing float')}${r(g('touch'), 'Underhand sky ball')}<span style="grid-column:1/-1">Press once to toss, then again as the ball meets your hand.</span></div></div>`,
       [...(change ? [{ label: 'Change buttons', act: change }] : []), { label: 'Back', act: back }],
@@ -672,7 +654,8 @@ export class UI {
         const mine = w.toPlay === p.team,
           me = w.chaser[p.team] === p.id,
           n = w.lastTeam === p.team ? w.touches : 0;
-        if (p.state === 'air') k = p.joust ? 'joust' : p.intent === 'block' ? 'blk' : w.canTouch(p) ? 'air' : '';
+        if (p.state === 'load') k = 'load';
+        else if (p.state === 'air') k = p.joust ? 'joust' : p.intent === 'block' ? 'blk' : w.canTouch(p) ? 'air' : '';
         else if (mine && me) k = n === 0 ? 'pass' : n === 1 ? 'set' : 'att';
         else if (!mine && Math.abs(p.p.x) < 2.6) k = 'def';
         else if (mine && n >= 1) k = 'wait';
@@ -689,7 +672,8 @@ export class UI {
       set: g('set', 'Set') + g('jump', 'Jump, then dump or fake'),
       att: g('jump', 'Jump when the rings meet'),
       air: g('hit', 'Spike') + g('touch', 'Tip') + g('dive', 'Roll shot') + g('set', 'Fake set'),
-      def: g('jump', 'Block') + g('dive', 'Dive'),
+      load: g('jump', 'Let go to jump!'),
+      def: g('jump', 'Hold, let go to block') + g('dive', 'Dive'),
       joust: g('hit', 'Hammer it!'),
       blk: '<span>Stick moves your hands</span>',
       wait: '<span>Get ready to attack</span>',

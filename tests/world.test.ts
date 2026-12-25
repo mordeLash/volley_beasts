@@ -691,3 +691,49 @@ test('nobody reaches up for a ball that is going out', () => {
   }
   assert.ok(digs > 0);
 });
+
+test('a person winds up a block while the button is down and jumps on letting go', () => {
+  const start = (): World => {
+    const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['panda', 'penguin'],
+      ],
+      humans: [0, -1, -1, -1],
+      drill: 'block',
+      seed: 5,
+    });
+    for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+    return w;
+  };
+  const down = { ...noInput(), jump: true };
+  let w = start(),
+    p = w.players[0];
+  for (let k = 0; k < 60; k++) {
+    w.step([{ ...down, mz: 1 }]);
+    assert.equal(p.state, 'load');
+  }
+  assert.ok(p.p.z > 0.6, 'shuffles along the net: ' + p.p.z);
+  assert.equal(p.p.y, 0);
+  w.step([noInput()]);
+  assert.equal(p.state, 'air');
+  assert.equal(p.intent, 'block');
+  // A tap still jumps, after the usual short bend of the knees.
+  w = start();
+  p = w.players[0];
+  w.step([down]);
+  for (let k = 0; k < 12; k++) w.step([noInput()]);
+  assert.equal(p.state, 'air');
+  // Held for ever: nobody stays crouched once the rally is over.
+  w = start();
+  p = w.players[0];
+  for (let k = 0; k < 1200 && w.phase === 'rally'; k++) w.step([down]);
+  for (let k = 0; k < 3; k++) w.step([down]);
+  assert.notEqual(p.state, 'load');
+  // Going up to spike is still on the press.
+  w = new World({ ...w.cfg, drill: 'spike' });
+  p = w.players[0];
+  for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+  w.step([down]);
+  assert.equal(p.state, 'crouch');
+});

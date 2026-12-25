@@ -1341,3 +1341,18 @@ tr.sep td {
   text-align: center;
   margin-top: -0.1em;
 }
+.two .menu {
+  display: grid;
+  grid-template-rows: repeat(6, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: 18em;
+  gap: 0.45em 0.9em;
+}
+
+.two .it {
+  white-space: nowrap;
+}
+.two .it .v::before,
+.two .it .v::after {
+  content: none !important;
+}

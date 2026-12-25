@@ -340,6 +340,51 @@ export class World {
     return this.touches < 3 && (this.lastPlayer !== p.id || this.lastBlock);
   }
 
+  /** A person at the net while the other side has the ball: the jump button bends the knees, and letting go jumps. */
+  private windsUp(p: Player): boolean {
+    return p.human >= 0 && this.toPlay !== p.team && Math.abs(p.p.x) < 2.2;
+  }
+  private windUp(p: Player, dt: number): void {
+    const i = p.inp,
+      b = this.ball,
+      sp1 = i.special && p.hype >= 100;
+    // The ball came over some other way, or the rally ended: stand up again.
+    if (this.phase !== 'rally' || (this.toPlay === p.team && b.p.x * p.side > 0.4)) return p.go('ground');
+    if (p.pressed('dive')) return this.startDive(p, sp1);
+    if (p.pressed('touch') || p.pressed('set')) {
+      p.go('ground');
+      return p.arm(p.pressed('touch') ? 'bump' : 'set', sp1);
+    }
+    if (!i.jump) {
+      // Let go. A quick tap still bends the knees for a moment first, exactly as any other jump does.
+      const bent = p.st;
+      p.go('crouch');
+      p.st = bent;
+      if (bent >= CROUCH) this.takeOff(p);
+      return;
+    }
+    // Knees bent, feet still shuffling along the net to stay in front of the hitter.
+    const sp = p.c.speed * 0.5,
+      k = damp(12, dt),
+      far = Math.abs(p.p.x) > 1.2 ? -p.side * 1.6 : 0;
+    p.v.x += (clamp(i.mx * sp + far, -sp, sp) - p.v.x) * k;
+    p.v.z += (i.mz * sp - p.v.z) * k;
+    p.turn(p.side < 0 ? 0 : Math.PI, dt, 18);
+  }
+  private takeOff(p: Player): void {
+    const c = p.c,
+      run = clamp(Math.hypot(p.v.x, p.v.z) / c.speed, 0, 1);
+    p.v.y = jumpV(c) * (0.965 + 0.05 * run);
+    p.v.x *= 0.5;
+    p.v.z *= 0.5;
+    p.go('air');
+    p.handsDown = false;
+    p.push = 0;
+    p.lean = 0;
+    this.emit({ t: 'jump', player: p.id, p: copy(p.p) });
+    if (Math.abs(p.p.x) < 1.5 && (this.toPlay !== p.team || this.ball.p.x * p.side < 0)) p.arm('block', false);
+  }
+
   private stepPlayer(p: Player, dt: number): void {
     const c = p.c,
       i = p.inp;
@@ -454,7 +499,7 @@ export class World {
         const sp1 = i.special && p.hype >= 100;
         if (p.pressed('jump')) {
           p.disarm();
-          p.go('crouch');
+          p.go(this.windsUp(p) ? 'load' : 'crouch');
         } else if (p.pressed('dive')) this.startDive(p, sp1);
         else if (p.pressed('touch')) p.arm('bump', sp1);
         else if (p.pressed('set')) p.arm('set', sp1);
@@ -465,22 +510,14 @@ export class World {
         }
         break;
       }
+      case 'load':
+        this.windUp(p, dt);
+        break;
       case 'crouch':
         p.v.x *= 1 - 5 * dt;
         p.v.z *= 1 - 5 * dt;
         p.turn(toNet, dt, 18);
-        if (p.st >= CROUCH) {
-          const run = clamp(Math.hypot(p.v.x, p.v.z) / c.speed, 0, 1);
-          p.v.y = jumpV(c) * (0.965 + 0.05 * run);
-          p.v.x *= 0.5;
-          p.v.z *= 0.5;
-          p.go('air');
-          p.handsDown = false;
-          p.push = 0;
-          p.lean = 0;
-          this.emit({ t: 'jump', player: p.id, p: copy(p.p) });
-          if (Math.abs(p.p.x) < 1.5 && (this.toPlay !== p.team || b.p.x * p.side < 0)) p.arm('block', false);
-        }
+        if (p.st >= CROUCH) this.takeOff(p);
         break;
       case 'air': {
         p.v.y -= PG * dt;
@@ -1528,6 +1565,7 @@ export class World {
     to.inp = { ...from.inp };
     from.inp = noInput();
     from.disarm();
+    if (from.state === 'load') from.go('ground');
   }
   private swapId = -1;
   private followBall(): void {

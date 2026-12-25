@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.1: Hold, then jump
+_2026-12-25 09:35_
+
+- Training: pick any single skill and practise it as long as you like, or take the full course
+- Blocks: hold jump to bend your knees and let go to jump, with a small shuffle along the net while you wait
+
 ## v5.0.1: Let it go
 _2026-12-25 07:32_
 
