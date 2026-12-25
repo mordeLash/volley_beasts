@@ -4,3 +4,4 @@ dist/
 timelapse/frames/
 *.log
 timelapse/*.mp4
+trailer/*.mp4
