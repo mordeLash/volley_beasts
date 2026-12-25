@@ -9,9 +9,12 @@ export class Audio {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     try { this.start(new AudioContext()); } catch { /* no sound device */ }
   }
+  private last: AudioNode | null = null; private tapped: MediaStreamAudioDestinationNode | null = null;
+  /** Everything that is heard, as a stream that can be recorded. */
+  tap(): MediaStream | null { if (!this.last || !this.ctx?.createMediaStreamDestination) return null; if (!this.tapped) { this.tapped = this.ctx.createMediaStreamDestination(); this.last.connect(this.tapped); } return this.tapped.stream; }
   private start(c: BaseAudioContext): void {
     this.ctx = c as AudioContext;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 10; comp.attack.value = 0.002; comp.release.value = 0.12; this.out = c.createGain(); this.out.connect(comp).connect(c.destination); this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(this.out); this.mus.connect(this.out);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 10; comp.attack.value = 0.002; comp.release.value = 0.12; this.out = c.createGain(); this.out.connect(comp).connect(c.destination); this.last = comp; this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(this.out); this.mus.connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Surf: filtered noise that swells and falls
     const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; const g = c.createGain(); g.gain.value = 0.05; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.11; lg.gain.value = 0.03; l.connect(lg).connect(g.gain); const l2 = c.createGain(); l2.gain.value = 260; l.connect(l2).connect(f.frequency); this.surf = c.createGain(); s.connect(f).connect(g).connect(this.surf).connect(this.sfx); s.start(); l.start();

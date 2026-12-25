@@ -518,5 +518,14 @@
    "Sandcastles shows the score to beat, and cheers when you pass it",
    "The version gallery plays the timelapse film"
   ]
+ },
+ {
+  "v": "v4.3",
+  "title": "Save the clip",
+  "at": "2026-12-25 05:34",
+  "loc": 5013,
+  "notes": [
+   "The play of the match can be saved as a video, with sound: press the special button while it plays"
+  ]
  }
 ]

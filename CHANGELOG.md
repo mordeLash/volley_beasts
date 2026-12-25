@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.3: Save the clip
+_2026-12-25 05:34_
+
+- The play of the match can be saved as a video, with sound: press the special button while it plays
+
 ## v4.2: Career
 _2026-12-25 05:26_
 

@@ -3,6 +3,7 @@ import '@fontsource/nunito/latin-800.css';
 import './ui/style.css';
 import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
 import type { Difficulty } from './sim/ai.ts';
+import { Clip } from './clip.ts';
 import { addMatch, favourite, newCareer } from './career.ts';
 import { CHARS, CHAR_IDS } from './sim/characters.ts';
 import { DT, type BallKind } from './sim/constants.ts';
@@ -159,7 +160,7 @@ let camWas: CamMode = 'match', camDev: Device = { kind: 'kb', set: 0 };
 function photo(): void { audio.play('ok'); camWas = view.mode; camDev = input.last; mode = 'photo'; const g = replay.playing ? replay.ghost! : world; view.startPhoto(g.ball.p); ui.clear(); ui.photo(true, camDev); }
 function photoNav(nav: Nav): void {
   if (nav === 'back' || nav === 'start') { view.mode = camWas; view.cutNext = true; ui.photo(false); pause(); }
-  else if (nav === 'ok') { audio.play('tip'); view.snapshot((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `beach-beasts-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); ui.flash('Saved to your downloads'); }); }
+  else if (nav === 'ok') { audio.play('tip'); view.snapshot((b) => { if (!b) return; download(b, 'png'); ui.flash('Saved to your downloads'); }); }
 }
 function photoFrame(dt: number): void {
   const i = input.read(camDev), k = camDev.kind === 'kb' ? input.read({ kind: 'kb', set: 1 }) : null; input.endFrame();
@@ -208,12 +209,15 @@ function incoming(from: number, kind: string): void {
 /** After the last point: rematch options, or the next stop on the tour. */
 let shown: [World, MenuItem[], string, string] | null = null;
 function results(items: MenuItem[], title = '', note = ''): void {
-  const k = items[1]?.label.startsWith('Rematch') ? 2 : 1, list = replay.best ? [...items.slice(0, k), { label: 'Play of the match', act: playBest }, ...items.slice(k)] : items; shown = [world, list, title, note]; ui.results(...shown);
+  const k = items[1]?.label.startsWith('Rematch') ? 2 : 1, list = replay.best ? [...items.slice(0, k), { label: 'Play of the match', act: () => playBest() }, ...items.slice(k)] : items; shown = [world, list, title, note]; ui.results(...shown);
 }
+const clip = new Clip(); let saveHeld = true;
+function download(b: Blob, ext: string): void { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `beach-beasts-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 /** Shows the kept rally from the side, slowing down for the finish, then comes back to the results. */
-function playBest(): void {
-  if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); ui.replay(true, 'Play of the match'); mode = 'match'; held = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail();
-  replay.after = () => { mode = 'results'; view.mode = 'win'; ui.results(...shown!, Math.max(0, shown![1].findIndex((i) => i.act === playBest))); };
+function playBest(film = false): void {
+  if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); held = saveHeld = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail(); mode = 'match';
+  const rec = film && clip.start(view.gl.domElement, audio.tap(), (b, ext) => { if (b) { download(b, ext); ui.flash('Saved to your downloads', true); } else ui.flash('Clip not saved', true); }); ui.replay(true, 'Play of the match', Clip.kind() ? rec : undefined);
+  replay.after = () => { clip.stop(replay.hold <= 0); mode = 'results'; view.mode = 'win'; ui.results(...shown!, Math.max(0, shown![1].findIndex((i) => i.label === 'Play of the match'))); };
 }
 function finish(): void {
   if (!tour) {
@@ -234,15 +238,17 @@ function finish(): void {
 }
 let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
+  if (clip.on && (!replay.playing || mode !== 'match')) clip.stop(false);
   if (mode === 'photo') { photoFrame(dt); return; }
   if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow * (mode === 'match' ? [0.82, 1, 1.15][opt.speed] ?? 1 : 1); if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0;
   if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail(); } }
   if (mode === 'match' && want === 2 && world.phase === 'point' && world.pt > 1.1) { want = 0; if (draw && replay.start(world, 0.75, 0.02, 0.36, 1.5)) { ui.replay(true, 'Line call'); view.mode = 'line'; view.lineT = 0; view.cutNext = true; view.fx.resetTrail(); setCall = false; } }
   if (!replay.playing) held = true; else if (!devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; })) held = false;
+  if (replay.playing && replay.after && !clip.on && mode === 'match') { const on = devs.some((d) => input.read(d).special); if (!on) saveHeld = false; else if (!saveHeld) { playBest(true); return; } }
   if (replay.playing && draw) {
     if (mode === 'pause') { view.frame(replay.ghost!, 1, 0); return; }
-    view.far = replay.leading ? 1 : 0; const r = replay.step(dt); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block' || e.t === 'joust') audio.play('block', 0.7); else if (e.t === 'jousted') audio.play('spike', 0.6); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
+    view.far = replay.leading ? 1 : 0; const wait = clip.on && !clip.rolling, r = replay.step(wait ? 0 : dt); if (clip.on && !wait) ui.filming(); for (const e of r.events) { view.onEvent(e, replay.ghost!); if (e.t === 'contact') audio.play(e.kind === 'spike' ? 'spike' : 'bump', 0.6); else if (e.t === 'block' || e.t === 'joust') audio.play('block', 0.7); else if (e.t === 'jousted') audio.play('spike', 0.6); else if (e.t === 'ball' && e.kind === 'ground') audio.play('sand', 0.6); }
     if (!setCall && replay.hold < 1.45) { setCall = true; ui.announce(call, '', call.startsWith('IN') ? 'gold low' : 'c1 low'); audio.play(call.startsWith('IN') ? 'cheer' : 'aww', 0.6); }
     view.shake *= 0.5; view.zoom = 0; view.frame(replay.ghost!, r.a, dt * replay.rate); audio.update(dt); if (!replay.playing || devs.some((d) => { const i = input.read(d); return i.jump || i.hit || i.touch || i.set; }) && replaySkip()) endReplay(); return;
   }
