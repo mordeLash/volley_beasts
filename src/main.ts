@@ -126,7 +126,7 @@ function begin(): void {
   const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
   const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', snow: opt.court === 'snow', wind: [0, 4, 7.5][opt.wind], ball: opt.ball }; startMatch();
 }
-function startMatch(): void { view.trophy = 0; medals.reset(); audio.ball = cfg.ball ?? 'match'; replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); overAt = 0; slow = 1; const T = tour ? cup()[stage()] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
+function startMatch(): void { view.trophy = 0; medals.reset(); audio.ball = cfg.ball ?? 'match'; replay.reset(); ui.replay(false); cfg.seed = seedNow(); world = new World(cfg); mode = 'match'; view.mode = 'match'; ui.clear(); ui.startHud(world); audio.play('whistle2'); view.flyIn(); overAt = 0; slow = 1; const T = tour ? cup()[stage()] : null; ui.versus(world, T ? T.round : '', T ? 'first to ' + T.points : ''); }
 let lesson = 0, lessonT = 0;
 function training(n = 0): void {
   tour = false; venue('beach'); replay.reset(); ui.replay(false); lesson = n; lessonT = 0; devs = [input.last]; cfg = { chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: DRILL_ORDER[n], seed: seedNow() };

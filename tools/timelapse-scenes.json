@@ -303,5 +303,21 @@
    "pic": 3.0,
    "top": true
   }
+ ],
+ "v3.6": [
+  {
+   "query": "seed=5",
+   "js": "(()=>{const c=__cap,v=c.view,w=v.cut;for(let i=0;i<3000&&v.cut===w;i++)c.advance(1/60);for(let i=0;i<40;i++)c.advance(1/60)})()",
+   "skip": 0.1,
+   "dur": 3.0,
+   "pic": 1.4,
+   "top": true
+  },
+  {
+   "query": "seed=5",
+   "js": "(()=>{const c=__cap;c.board(1);c.advance(1/60);c.input.queue.push({nav:'ok',dev:{kind:'kb',set:0}});c.advance(1/60)})()",
+   "skip": 0.05,
+   "dur": 2.6
+  }
  ]
 }

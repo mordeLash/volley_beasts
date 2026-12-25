@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.6: Opening shots
+_2026-12-25 03:46_
+
+- The title screen cuts between low, close shots of the rally
+- Matches open at sand level by the net and rise to the playing camera while everyone takes their places
+- Photo mode checked with controllers
+
 ## v3.5: Photo mode
 _2026-12-25 03:41_
 

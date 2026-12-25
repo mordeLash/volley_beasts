@@ -109,7 +109,7 @@ export class View {
   }
   private camera(w: World, b: V3, dt: number, t: number): void {
     const A = this.cam.aspect; let wide = Math.max(1, 1.72 / A); const at = new THREE.Vector3(), pos = new THREE.Vector3(); let k = damp(4, dt);
-    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 + 0.05 * w.players[0].side, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); if (w.crossing?.some((c) => c)) k = damp(1.3, dt); pos.set(2.9 * w.players[0].side + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; const near = w.joust ? 0.58 : 0.32; at.lerp(new THREE.Vector3(b.x, b.y, b.z), near + 0.08); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), near); k = damp(w.joust ? 6 : 9, dt); } }
+    if (this.mode === 'match') { const sv = w.phase === 'serve' || w.phase === 'ready', wn = w.phase === 'point' && w.pt > 0.75 && !w.drill ? w.players.filter((p) => p.mood > 0) : [], f0 = wn.length ? (wn[0].p.x + wn[1].p.x) / 2 : clamp(b.x, -9, 9), fx = f0 * (sv ? 0.3 : 1); if (sv) wide *= 1.1; at.set(fx * 0.3 + 0.05 * w.players[0].side, 1.95 + clamp(b.y - 4.4, 0, 5) * 0.25, 0); if (w.crossing?.some((c) => c)) k = damp(1.3, dt); if (this.fly > 0) { this.fly -= dt; k = damp(1.1 + (1 - this.fly / 2.2) * 2.9, dt); } pos.set(2.9 * w.players[0].side + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide); if (this.zoom > 0) { this.zoom -= dt; const near = w.joust ? 0.58 : 0.32; at.lerp(new THREE.Vector3(b.x, b.y, b.z), near + 0.08); pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), near); k = damp(w.joust ? 6 : 9, dt); } }
     else if (this.mode === 'replay') { const e = replayEye(b, this.replaySide, this.far, wide); at.copy(e.at as THREE.Vector3); pos.copy(e.pos as THREE.Vector3); k = damp(5, dt); }
     else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'photo') { const q = this.ph, c = Math.cos(q.pitch); at.set(q.x, q.y, q.z); const lim = this.venue === 'gym' ? 16 : 19; pos.set(clamp(q.x + Math.sin(q.yaw) * c * q.dist, -lim, lim), clamp(q.y + Math.sin(q.pitch) * q.dist, 0.22, this.venue === 'gym' ? 8 : 16), clamp(q.z + Math.cos(q.yaw) * c * q.dist, -5.2, this.venue === 'gym' ? 14.6 : 17)); k = 1; }
@@ -125,6 +125,9 @@ export class View {
   }
   /** The title screen cuts between close shots, one per rally. */
   cine = false; private cut = 1; private cutT = 0;
+  /** Opens a match at sand level by the net and rises to the playing view. */
+  private fly = 0;
+  flyIn(): void { this.fly = 2.2; this.pos.set(-4.6, 0.9, 7.4); this.at.set(0.6, 1.9, -1); }
   /** Photo mode: the camera hangs on a point and swings round it. */
   private ph = { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0.2, dist: 9 };
   startPhoto(b: V3): void { const d = Math.hypot(this.pos.x - b.x * 0.6, this.pos.z - b.z * 0.6); this.ph = { x: b.x * 0.6, y: 1.5, z: b.z * 0.6, yaw: Math.atan2(this.pos.x - b.x * 0.6, this.pos.z - b.z * 0.6), pitch: 0.16, dist: clamp(d * 0.75, 6, 11) }; this.mode = 'photo'; this.shake = this.zoom = 0; }
