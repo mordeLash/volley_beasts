@@ -149,6 +149,11 @@ export class UI {
   /** Anime speed lines closing in on the ball. */
   rush(view: View, p: { x: number; y: number; z: number }, col: string): void { const q = view.project(p), d = el('rush'); d.style.setProperty('--x', q.x + 'px'); d.style.setProperty('--y', q.y + 'px'); d.style.setProperty('--c', col); this.root.prepend(d); setTimeout(() => d.remove(), 420); }
   replay(on: boolean, name = 'Replay'): void { this.root.querySelector('.rp')?.remove(); this.root.classList.toggle('inrp', on); if (on) { this.annE?.remove(); this.root.append(el('rp big', `<span></span>${name}`)); } }
+  photo(on: boolean, dev?: Device): void {
+    this.root.querySelectorAll('.ph,.phs,.flash').forEach((e) => e.remove()); this.root.classList.toggle('inph', on); if (!on || !dev) return; const f = this.input.family(dev), kb = dev.kind === 'kb';
+    this.root.append(el('ph foot', `${kb ? '<b>W A S D</b> turn &nbsp; <b>Arrows</b> move' : '<b>Left stick</b> turn &nbsp; <b>Right stick</b> move'} &nbsp; ${glyph(f, 'dive')} ${glyph(f, 'special')} zoom &nbsp; ${this.g('ok')} save picture &nbsp; ${this.g('back')} done`));
+  }
+  flash(text: string): void { const d = el('flash'); this.root.append(d); setTimeout(() => d.remove(), 400); this.root.querySelector('.phs')?.remove(); const m = el('phs big', text); this.root.append(m); setTimeout(() => m.remove(), 1600); }
   announce(text: string, sub = '', cls = ''): void { this.annE?.remove(); const a = el('ann big ' + cls, `${text}${sub ? `<small>${sub}</small>` : ''}`); this.annE = a; this.root.append(a); setTimeout(() => a.remove(), cls.includes('low') ? 2650 : 1750); }
   pop(view: View, p: { x: number; y: number; z: number }, text: string, cls = ''): void { const q = view.project(p), d = el('pop big ' + cls, text); d.style.left = q.x + 'px'; d.style.top = q.y - 26 + 'px'; this.root.append(d); setTimeout(() => d.remove(), 850); }
   coach(title: string, text: string): void { if (!this.hud) return; if (!this.coachE) { this.coachE = el('coach panel'); this.hud.append(this.coachE); } const h = `<b>${title}</b><br>${text}`; if (this.coachE.innerHTML !== h) this.coachE.innerHTML = h; }

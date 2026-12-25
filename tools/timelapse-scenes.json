@@ -293,5 +293,15 @@
    "dur": 4.4,
    "pic": 1.7
   }
+ ],
+ "v3.5": [
+  {
+   "query": "demo=1&seed=8&noreplay=1&styles=1,2,3,4",
+   "js": "(()=>{const c=__cap;for(let i=0;i<4000;i++){const L=c.log.length;c.skip(1/60);if(c.world.time>14&&c.log.slice(L).includes('spike'))break}for(let i=0;i<5;i++)c.advance(1/60);c.input.queue.push({nav:'start',dev:{kind:'kb',set:0}});c.advance(1/60);c.ui.items.find((q)=>q.label==='Photo mode').act();const v=c.view,t=v.turnPhoto.bind(v);Object.assign(v.ph,{yaw:-1.15,pitch:0.02,dist:8,y:1.9});v.turnPhoto=()=>t(0.3,0.02,0,0,0.06,1/60);c.advance(1/60)})()",
+   "skip": 0.1,
+   "dur": 4.6,
+   "pic": 3.0,
+   "top": true
+  }
  ]
 }

@@ -49,6 +49,8 @@ export class Gym {
     });
     const wm = new THREE.Mesh(new THREE.PlaneGeometry(WW, HH), new THREE.MeshBasicMaterial({ map: wall })); wm.position.set(0, HH / 2, -10.4); R.add(wm);
     for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(26, HH), new THREE.MeshBasicMaterial({ color: '#dcc79c' })); q.rotation.y = -s * Math.PI / 2; q.position.set(s * 19, HH / 2, 2.4); const d = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.7), new THREE.MeshBasicMaterial({ color: '#a86f41' })); d.rotation.y = q.rotation.y; d.position.set(s * 18.98, 1.35, 2.4); R.add(q, d); }
+    // The wall behind the camera shows only from inside, for photo mode.
+    for (const [h, y, c, z] of [[HH, HH / 2, '#dcc79c', 15.2], [2.7, 1.35, '#a86f41', 15.18]] as [number, number, string, number][]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(WW, h), new THREE.MeshBasicMaterial({ color: c })); q.rotation.y = Math.PI; q.position.set(0, y, z); R.add(q); }
     const roof = new THREE.Mesh(new THREE.PlaneGeometry(40, 27), new THREE.MeshBasicMaterial({ color: '#4d5665' })); roof.rotation.x = Math.PI / 2; roof.position.set(0, HH - 0.02, 2.6); R.add(roof);
     // Balcony with railings on both sides of the stage, hoops, benches and a ball cart
     const g: THREE.BufferGeometry[] = [], rail = '#f3f6fa';

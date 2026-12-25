@@ -2,7 +2,7 @@
 
 2 v 2 beach volleyball with a capybara, a platypus, a penguin and a panda. For one to four players, on controllers or a keyboard.
 
-**To play:** open `PLAY.html` in Chrome or Edge. Nothing to install, no internet needed.
+**To play:** open `PLAY.html` in Chrome, Edge or Firefox. Nothing to install, no internet needed.
 **To see how it grew:** open `VERSIONS.html`. Every saved version is still playable. The film of it being built is in `timelapse/`.
 
 ## Controls
@@ -34,6 +34,7 @@ The right stick also aims. Buttons can be changed under Controls. Up to four con
 - **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. When your partner is the one blocking, they tell you which side they are taking: you cover the other. Part of **Timing assist** under Options.
 - **Block** by jumping at the net. The stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
+- **Photo mode.** Pause at a good moment, choose Photo mode, walk the camera round it and save the picture.
 - **Joust.** Spike a tight ball straight into a blocker's hands and the two of you hang there pushing. Hammer any hit button (or lean the stick towards the net) to shove it down on their side. Or avoid it: tip or roll over the hands.
 
 ### Two cups

@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.5: Photo mode
+_2026-12-25 03:41_
+
+- Pause at a good moment and walk the camera round it, right down to the sand, then save a Full HD picture
+- The gym has a fourth wall
+- Checked in Firefox and Edge as well as Chrome
+
 ## v3.4: Change ends
 _2026-12-25 03:35_
 

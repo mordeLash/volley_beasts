@@ -7,7 +7,7 @@ import { CHAR_IDS } from './sim/characters.ts';
 import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
-import { View } from './render/view.ts';
+import { View , type CamMode } from './render/view.ts';
 import { UI, type MenuItem, type Seat } from './ui/ui.ts';
 import { Audio } from './audio/audio.ts';
 import { Replay } from './replay.ts';
@@ -44,7 +44,7 @@ const apply = (): void => { audio.vol = { music: opt.music / 10, sfx: opt.sfx / 
 addEventListener('resize', setRes); setRes();
 
 let tour = false; /** King of the Court: which challengers are up (0 when not playing it), and which run this is. */ let king = 0, run = 1;
-type Mode = 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
+type Mode = 'photo' | 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
 let mode: Mode = 'title', world: World, seats: Seat[] = [], partner: number | null = null, devs: Device[] = [], cfg: MatchConfig, acc = 0, slow = 1, stop = 0, slowFor = 0, overAt = 0;
 const seedNow = (): number => (Math.random() * 1e9) | 0;
 const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0), change: q.has('change'), ball: (q.get('ball') ?? 'match') as BallKind }); };
@@ -134,12 +134,23 @@ function training(n = 0): void {
 }
 function nextLesson(): void { if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1); else { ui.announce('You are ready!', 'Go and win a match', 'gold'); audio.play('cheer'); mainMenu(0); } }
 function pause(): void {
-  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : king ? [{ label: 'Give up this run', act: () => { king = 1; run++; replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
+  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, { label: 'Photo mode', act: photo }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : king ? [{ label: 'Give up this run', act: () => { king = 1; run++; replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
+}
+/** Photo mode: the moment stands still while you walk the camera round it. */
+let camWas: CamMode = 'match', camDev: Device = { kind: 'kb', set: 0 };
+function photo(): void { audio.play('ok'); camWas = view.mode; camDev = input.last; mode = 'photo'; const g = replay.playing ? replay.ghost! : world; view.startPhoto(g.ball.p); ui.clear(); ui.photo(true, camDev); }
+function photoNav(nav: Nav): void {
+  if (nav === 'back' || nav === 'start') { view.mode = camWas; view.cutNext = true; ui.photo(false); pause(); }
+  else if (nav === 'ok') { audio.play('tip'); view.snapshot((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `beach-beasts-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); ui.flash('Saved to your downloads'); }); }
+}
+function photoFrame(dt: number): void {
+  const i = input.read(camDev), k = camDev.kind === 'kb' ? input.read({ kind: 'kb', set: 1 }) : null; input.endFrame();
+  view.turnPhoto(i.mx, -i.mz, k ? k.mx : i.ax, k ? k.mz : i.az, +i.dive - +i.special, dt); view.frame(replay.playing ? replay.ghost! : world, 1, 0); audio.update(dt);
 }
 function resume(): void {
   // A spare or re-plugged controller takes over the seat that lost its own.
   for (const k of lost()) { const g = input.pads().find((p) => !devs.some((d) => d.kind === 'pad' && d.index === p.index)); if (g) devs[k] = { kind: 'pad', index: g.index }; }
-  lostN = lost().length; mode = 'match'; ui.clear(); held = true; audio.play('ok'); }
+  lostN = lost().length; mode = 'match'; ui.clear(); held = true; input.endFrame(); audio.play('ok'); }
 
 // ---------------------------------------------------------------- game events: sound, rumble, slow motion
 const log: string[] = [], replay = new Replay(); let call = '', want = 0, lastSpecial = false, keepIn = 0, keepWhy = '', keepSp = false;
@@ -202,6 +213,7 @@ function finish(): void {
 }
 let setCall = true, held = true; const replaySkip = (): boolean => !held;
 function advance(dt: number, draw = true): void {
+  if (mode === 'photo') { photoFrame(dt); return; }
   if (slowFor > 0) { slowFor -= dt; if (slowFor <= 0) slow = 1; } let sim = dt * slow * (mode === 'match' ? [0.82, 1, 1.15][opt.speed] ?? 1 : 1); if (stop > 0) { stop -= dt; sim = 0; }
   if (mode === 'pause' || mode === 'select') sim = 0;
   if (mode === 'match' && want === 1 && world.phase === 'point' && world.pt > 1.25) { want = 0; if (draw && replay.start(world, 1.55, 0.3)) { ui.replay(true); view.mode = 'replay'; view.cutNext = true; view.replaySide = replay.side(); view.fx.resetTrail(); } }
@@ -227,7 +239,7 @@ function advance(dt: number, draw = true): void {
 function handleNav(): void {
   checkPads();
   for (const { nav, dev } of input.takeNav()) {
-    audio.unlock(); if (mode === 'title') { audio.play('ok'); mainMenu(); } else if (mode === 'select') navSelect(nav, dev); else if (mode === 'match') { if (nav === 'start') pause(); } else if (mode === 'pause' && nav === 'start') resume();
+    audio.unlock(); if (mode === 'title') { audio.play('ok'); mainMenu(); } else if (mode === 'select') navSelect(nav, dev); else if (mode === 'match') { if (nav === 'start') pause(); } else if (mode === 'photo') photoNav(nav); else if (mode === 'pause' && nav === 'start') resume();
     else if (!ui.nav(nav) && nav === 'back') ui.back();
   }
 }
