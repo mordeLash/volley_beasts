@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.4: Head start
+_2026-12-25 05:47_
+
+- A head start for either side, so that people of any skill can have a close match
+- Instructions on the beast screen are easier to read
+
 ## v4.3.1: Crowd in the replays
 _2026-12-25 05:38_
 

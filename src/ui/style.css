@@ -33,3 +33,4 @@ table{border-collapse:collapse;font-size:1.05em}td,th{padding:.2em .8em;text-ali
 .life{display:flex;gap:1.7em;margin-top:.7em;color:#fff;text-shadow:0 .08em .2em rgba(20,35,80,.6)}.life span{display:grid;justify-items:center;font-size:.86em;font-weight:700}.life b{font:400 1.75em/1.05 'Lilita One';color:var(--sun)}
 .sgb u{position:absolute;top:112%;left:50%;transform:translateX(-50%);text-decoration:none;font:800 .62em/1 Nunito,sans-serif;color:#fff;background:rgba(26,47,90,.82);border-radius:1em;padding:.3em .8em;white-space:nowrap}.sgb u:empty{display:none}
 .rpk{position:absolute;bottom:1.6vh;left:50%;transform:translateX(-50%);margin:0;background:none;white-space:nowrap;z-index:3}.phs.low{top:auto;bottom:1.2em}
+.top p{display:table;margin:.35em auto 0;background:#13284fd0;border-radius:2em;padding:.28em 1.2em .34em;text-shadow:none}

@@ -53,7 +53,9 @@ export class Medals {
     } else if (e.t === 'set' || e.t === 'match') {
       const us = w.players.filter((q) => q.team === e.team && q.human >= 0); if (us.length && this.down[e.team] >= 4) this.give('comeback'); this.down = [0, 0];
       if (e.t === 'match' && us.length) {
-        if (us.some((q) => !q.stats.errors)) this.give('clean'); if (w.cfg.ball === 'coconut') this.give('coconut'); if ((w.cfg.wind ?? 0) > 7 && !w.cfg.indoor) this.give('gale'); if (w.cfg.difficulty === 'pro') this.give('pro');
+        if (us.some((q) => !q.stats.errors)) this.give('clean');
+        // Winning with a head start is no feat.
+        if (!w.drill && w.fresh()[e.team] === 0) { if (w.cfg.ball === 'coconut') this.give('coconut'); if ((w.cfg.wind ?? 0) > 7 && !w.cfg.indoor) this.give('gale'); if (w.cfg.difficulty === 'pro') this.give('pro'); }
         for (const q of us) this.wonWith.add(q.c.id); if (this.wonWith.size > 3) this.give('every');
       }
     }

@@ -536,5 +536,15 @@
   "notes": [
    "Fixed: spectators vanished in every replay, ever since they first came to the beach in v0.6"
   ]
+ },
+ {
+  "v": "v4.4",
+  "title": "Head start",
+  "at": "2026-12-25 05:47",
+  "loc": 5059,
+  "notes": [
+   "A head start for either side, so that people of any skill can have a close match",
+   "Instructions on the beast screen are easier to read"
+  ]
  }
 ]

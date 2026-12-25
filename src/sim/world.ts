@@ -31,6 +31,7 @@ export interface MatchConfig {
   chars: [[CharId, CharId], [CharId, CharId]];
   humans?: number[];                 // control slot per player id, -1 for AI
   difficulty?: Difficulty; points?: number; sets?: number; seed?: number;
+  lead?: number;                     // head start in points: above zero for team 0, below for team 1
   change?: boolean;                  // teams change ends every seven points (sets to 11 or more)
   assist?: boolean;                  // wider timing windows for human players
   follow?: boolean;                  // a lone human always controls whoever plays the ball
@@ -75,7 +76,7 @@ export class World {
       p.p = this.home(p); p.p.x *= 1.25; p.prev = copy(p.p);
     }
     if (cfg.indoor) this.ball.floor = 0.72; this.ai = new AI(this, cfg.difficulty ?? 'normal'); this.drill = cfg.drill ? DRILLS[cfg.drill] : null;
-    this.serving = this.rng.chance(0.5) ? 0 : 1;
+    this.serving = this.rng.chance(0.5) ? 0 : 1; this.score = this.fresh();
     if (this.drill) { const m = this.me(); this.serving = m.team; this.order[m.team] = m.slot; }
     if (cfg.drill === 'castles') this.siege = new Siege(this);
     this.beginServe();
@@ -641,12 +642,14 @@ export class World {
     if (Math.max(a, b) >= target && Math.abs(a - b) >= 2) {
       const t = (a > b ? 0 : 1) as 0 | 1; this.sets[t]++; this.setScores.push([a, b]);
       if (this.sets[t] > (this.cfg.sets ?? 1) / 2) { this.phase = 'over'; this.winner = t; this.pt = 0; for (const p of this.players) p.mood = p.team === t ? 1 : -1; this.emit({ t: 'match', team: t }); return; }
-      this.emit({ t: 'set', team: t }); this.score = [0, 0];
+      this.emit({ t: 'set', team: t }); this.score = this.fresh();
     }
-    const played = this.score[0] + this.score[1]; if (this.cfg.change && target >= 11 && played && played % 7 === 0) this.changeEnds();
+    const [f, g] = this.fresh(), played = this.score[0] + this.score[1] - f - g; if (this.cfg.change && target >= 11 && played && played % 7 === 0) this.changeEnds();
     this.beginServe();
   }
   target(): number { return this.cfg.points ?? 11; }
+  /** The score a set starts from. However big the head start, there are at least three points left to win. */
+  fresh(): [number, number] { const n = clamp(this.cfg.lead ?? 0, 3 - this.target(), this.target() - 3); return [Math.max(0, n), Math.max(0, -n)]; }
   matchPoint(): 0 | 1 | -1 {
     const [a, b] = this.score, t = this.target(), last = (n: number): boolean => this.sets[n] + 1 > (this.cfg.sets ?? 1) / 2;
     return a >= t - 1 && a > b && last(0) ? 0 : b >= t - 1 && b > a && last(1) ? 1 : -1;

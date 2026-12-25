@@ -40,6 +40,8 @@ The right stick also aims. The camera moves in as close as it can with everyone 
 - **Photo mode.** Pause at a good moment, choose Photo mode, walk the camera round it and save the picture.
 - **Joust.** Spike a tight ball straight into a blocker's hands and the two of you hang there pushing. Hammer any hit button (or lean the stick towards the net) to shove it down on their side. Or avoid it: tip or roll over the hands.
 
+- **Playing with somebody new?** Give their side a **head start** of up to seven points in the match setup.
+
 ### Two cups
 The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion outfit and the **Wild Cup**: a beach ball, a coconut, a blizzard, and the pair who taught the champions. Win a cup and you get to lift it.
 

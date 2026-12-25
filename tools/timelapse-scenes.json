@@ -423,5 +423,28 @@
    "top": true
   }
  ],
- "v4.3.1": []
+ "v4.3.1": [],
+ "v4.4": [
+  {
+   "query": "seed=8",
+   "store": {
+    "lead": -3,
+    "court": "sunset"
+   },
+   "js": "(()=>{const c=__cap,n=(k)=>{c.input.queue.push({nav:k,dev:{kind:'kb',set:0}});for(let i=0;i<9;i++)c.advance(1/60)},it=(l)=>(c.ui.items||[]).findIndex((q)=>q.label===l);for(let i=0;i<9&&it('Head start')<0;i++)n('ok');for(let i=0;i<it('Head start');i++)n('down')})()",
+   "skip": 0.2,
+   "dur": 2.2
+  },
+  {
+   "query": "seed=8&noreplay=1",
+   "store": {
+    "lead": -3,
+    "court": "sunset"
+   },
+   "js": "(()=>{const c=__cap,n=(k)=>{c.input.queue.push({nav:k,dev:{kind:'kb',set:0}});for(let i=0;i<9;i++)c.advance(1/60)},it=(l)=>(c.ui.items||[]).findIndex((q)=>q.label===l);for(let i=0;i<9&&it('Head start')<0;i++)n('ok');for(let i=0;i<4&&c.mode!=='match';i++)n('ok')})()",
+   "skip": 0.1,
+   "dur": 3.2,
+   "pic": 0.9
+  }
+ ]
 }

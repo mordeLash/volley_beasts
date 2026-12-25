@@ -121,3 +121,10 @@ test('teams change ends every seven points, by way of the post, and the rules fo
   }
   assert.ok(changes >= 18, `${changes} changes`); assert.ok(longest < 6, `${longest} s`); assert.ok(jousts > 0); assert.ok(Math.min(...sideWins) > 80);
 });
+
+test('a head start counts from the first point of every set, and never wins by itself', () => {
+  const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 11, sets: 3, lead: -3, change: true, seed: 5 }); assert.deepEqual(w.score, [0, 3]); const at: number[] = [], sets: number[][] = [];
+  while (w.phase !== 'over' && w.time < 3000) { w.step(); for (const e of w.events) { if (e.t === 'change') at.push(w.score[0] + w.score[1] - 3); if (e.t === 'set') sets.push([...w.score]); } w.events.length = 0; }
+  assert.equal(w.phase, 'over'); assert.ok(at.length > 0 && at.every((n) => n % 7 === 0), 'ends change every seven points played'); assert.ok(sets.length > 0 && sets.every((s) => s[0] === 0 && s[1] === 3));
+  assert.deepEqual(new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 5, lead: 7 }).score, [2, 0]);
+});
