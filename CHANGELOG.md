@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.1: Five songs
+_2026-12-25 05:13_
+
+- Every court now has a song of its own: a tune, a solo, a middle part and the tune again
+- Setters stay low and close behind their hitter to dig a blocked ball
+- Plato hits and blocks a little harder
+
 ## v4.0: Sandcastles
 _2026-12-25 05:01_
 
