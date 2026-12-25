@@ -388,7 +388,8 @@
    "skip": 0.1,
    "dur": 7,
    "speed": 1.5,
-   "pic": 5
+   "pic": 5,
+   "top": true
   },
   {
    "query": "seed=5",
