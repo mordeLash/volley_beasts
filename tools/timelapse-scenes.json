@@ -483,5 +483,14 @@
    "speed": 1.4,
    "pic": 3
   }
+ ],
+ "v4.8": [
+  {
+   "query": "demo=1&seed=14&noreplay=1",
+   "js": "(()=>{const c=__cap,w=c.world;w.cfg.points=5;while(w.time<103.6)c.skip(1/60);for(let i=0;i<8;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 5.4,
+   "pic": 3.6
+  }
  ]
 }

@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.8: Match point
+_2026-12-25 06:33_
+
+- The point that wins the match gets its own finish: long slow motion, a closer camera and a louder crowd
+
 ## v4.7: Sandcastles for two
 _2026-12-25 06:22_
 

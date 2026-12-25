@@ -882,8 +882,9 @@ export class View {
       const p = w.players[e.player];
       F.burst({ x: p.p.x, y: p.p.y + p.c.height, z: p.p.z }, 6, ['#ffe27a', '#fff'], 1.8, 0.3, 0.12, 0.9, 1, 0, 0.6);
     } else if (e.t === 'point') {
-      this.crowd.cheer(w.rally > 7 ? 1.5 : 1, e.team === w.teamOn(-1) ? 0 : 1);
-      if (e.why === 'kill' || e.why === 'ace' || e.why === 'block' || e.why === 'joust') this.zoom = 0.75;
+      this.crowd.cheer(w.decided() >= 0 ? 2.4 : w.rally > 7 ? 1.5 : 1, e.team === w.teamOn(-1) ? 0 : 1);
+      if (w.decided() >= 0) this.zoom = 1.3;
+      else if (e.why === 'kill' || e.why === 'ace' || e.why === 'block' || e.why === 'joust') this.zoom = 0.75;
       const h = w.players[e.team * 2].p;
       for (let k = 0; k < 2; k++)
         F.burst({ x: h.x + k, y: 2.4, z: h.z }, 8, ['#ff5f7a', '#ffd23c', '#4fc3ff', '#7ae582'], 3.4, 0.16, 0.14, 1.5, 4, 3, 1);

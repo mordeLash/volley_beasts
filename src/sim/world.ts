@@ -1464,6 +1464,12 @@ export class World {
     const n = clamp(this.cfg.lead ?? 0, 3 - this.target(), this.target() - 3);
     return [Math.max(0, n), Math.max(0, -n)];
   }
+  /** The side that has just won the match with the last point, or -1. */
+  decided(): 0 | 1 | -1 {
+    const [a, b] = this.score,
+      t = a > b ? 0 : 1;
+    return !this.drill && Math.max(a, b) >= this.target() && Math.abs(a - b) >= 2 && this.sets[t] + 1 > (this.cfg.sets ?? 1) / 2 ? t : -1;
+  }
   matchPoint(): 0 | 1 | -1 {
     const [a, b] = this.score,
       t = this.target(),

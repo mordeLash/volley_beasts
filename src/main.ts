@@ -1155,7 +1155,12 @@ function onEvent(e: GameEvent): void {
       if (live && !world.drill) {
         audio.play('whistle');
         audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75);
-        if (!world.drill && ['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) {
+        if (world.decided() >= 0) {
+          // The point that wins the match: hold on to it.
+          slow = 0.25;
+          slowFor = 1.2;
+          audio.play('cheer', 1.2);
+        } else if (['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) {
           slow = 0.32;
           slowFor = 0.42;
         }

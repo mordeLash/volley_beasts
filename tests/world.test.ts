@@ -541,3 +541,38 @@ test('the shot chart has one mark for every point, on the right side of the net 
   assert.ok(kills > 10);
   assert.equal(right, kills, 'team 0 scores on the right, team 1 on the left');
 });
+
+test('exactly one point decides a match, whatever its length', () => {
+  for (const [points, sets, lead] of [
+    [5, 1, 0],
+    [7, 3, 0],
+    [11, 1, -3],
+  ]) {
+    const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['panda', 'penguin'],
+      ],
+      points,
+      sets,
+      lead,
+      seed: 31,
+    });
+    let last = -1,
+      n = 0,
+      later = 0;
+    while (w.phase !== 'over' && w.time < 3000) {
+      w.step();
+      for (const e of w.events)
+        if (e.t === 'point') {
+          if (n) later++;
+          if (w.decided() >= 0) {
+            n++;
+            last = w.decided();
+          }
+        }
+      w.events.length = 0;
+    }
+    assert.deepEqual([n, later, last], [1, 0, w.winner]);
+  }
+});

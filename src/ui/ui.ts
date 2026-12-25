@@ -555,7 +555,7 @@ export class UI {
   frame(w: World, view: View, devs: Device[]): void {
     const H = this.hud;
     if (!H) return;
-    const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}|${w.players[0].side}`;
+    const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.decided()}|${w.phase === 'over'}|${w.players[0].side}`;
     const we = H.querySelector<HTMLElement>('.wind');
     if (we) {
       const s = Math.hypot(w.wind.x, w.wind.z);
@@ -602,7 +602,7 @@ export class UI {
         s.textContent = '★'.repeat(w.sets[t]);
       });
       H.querySelector('.mp')?.remove();
-      if (pt >= 0 && w.phase !== 'over' && !w.cfg.drill) H.append(el('mp big', 'Match point'));
+      if (pt >= 0 && w.phase !== 'over' && !w.cfg.drill) H.append(el('mp big', w.decided() >= 0 ? 'Match!' : 'Match point'));
     }
     for (const h of this.hypes) {
       const p = w.players.find((q) => q.human === +h.dataset.h!);
