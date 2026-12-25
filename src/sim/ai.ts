@@ -193,6 +193,11 @@ export class AI {
     // The blocking lesson: always a full swing, straight at the learner.
     if (L0 && L0.team !== p.team) return { b: 'hit', x: 0.4 * f, z: clamp(w.ball.p.z / 3.6 + r.gauss() * 0.03, -0.9, 0.9) };
     if (w.drill?.id === 'joust') return { b: 'hit', x: 0.4 * f, z: 0 };
+    if (w.siege) {
+      // Sandcastles: whatever is worth most, or another one after a miss. The closest need a tip.
+      const up = w.siege.list.filter((k) => !k.down).sort((m, n) => n.worth * n.r - m.worth * m.r), c = up[w.siege.streak ? 0 : w.siege.balls % up.length];
+      if (c) { const d = Math.abs(c.x) + r.gauss() * 0.3, z = clamp(c.z / 3.6 + r.gauss() * 0.08, -1, 1); return d < 2.35 ? { b: 'touch', x: 0, z } : { b: 'hit', x: clamp(d > 5.4 ? (d - 5.4) / 2 : (d - 5.4) / 2.9, -1, 1) * f, z }; }
+    }
     const foes = w.players.filter((q) => q.team !== p.team), ball = w.ball.p;
     let best = { b: 'hit' as Shot, x: 0.3 * f, z: 0 }, top = -1e9;
     for (const s of [['hit', 0.7, -0.85], ['hit', 0.7, 0.85], ['hit', 0.4, 0], ['hit', -0.5, -0.9], ['hit', -0.5, 0.9], ['touch', 0, -0.7], ['touch', 0, 0.7], ['touch', 0, 0], ['touch', 0.7, -0.8], ['touch', 0.7, 0.8], ['dive', 0.6, -0.8], ['dive', 0.6, 0.8]] as [Shot, number, number][]) {

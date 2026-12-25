@@ -45,11 +45,14 @@ The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion 
 ### King of the Court
 Winner stays on. Short sets to five against an endless line of challengers who get better, with stranger weather and balls as you go. It keeps your best run.
 
+### Sandcastles
+One minute, a partner who never stops setting, and a beach full of castles across the net. Smash them with spikes, rolls and tips: red flags are worth 1, blue 2 and gold 3. Bringing something down with ball after ball multiplies the points, up to four times. Flatten the whole beach for a new one and 8 more seconds, but from the third on somebody comes up to block.
+
 ### Choosing a serve
 The **jump serve** is the gamble: the hardest to pass, and the one most likely to miss. The **jump float** wobbles and wins the most free points. The **standing float** is steady, and the **sky ball** hardly ever misses. A well-timed pass takes most of the sting out of any of them.
 
 ### Medals
-Twenty-eight medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit.
+Thirty medals, one for each classic play (jump-serve ace, tip, dump on two, roll shot, fake spike to set, pancake dig, wiping it off the block) and a few for whole matches. Twelve of them unlock the Superstar outfit.
 
 ### The courts
 Sunny Cove, Sunset Bay, Moonlight, the School Gym (a hard floor, so the ball bounces) and **Frosty Bay**: snow volleyball under the northern lights, with scarves. Snow is slippery, so everyone takes longer to start and stop. Except the penguin.

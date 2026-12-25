@@ -74,8 +74,13 @@ export class UI {
       serve: ['Serve', `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`],
       block: ['Block', `Line up with the hitter and ${g('jump')} jump just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`],
       joust: ['Joust', `The set is right on the net and a rival jumps with you. Jump, ${g('hit')} into their hands, then hammer any hit button to shove the ball down on their side.`],
-      dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`] };
+      castles: ['', ''], dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`] };
     this.coach(`${T[id][0]} ${sp(w.drillOk)}`, T[id][1]);
+  }
+  /** Sandcastles: the clock, the score and the multiplier, where a match has its scoreboard. */
+  siege(w: World): void {
+    const s = w.siege!, H = this.hud; if (!H) return; let e = H.querySelector<HTMLElement>('.sgb'); if (!e) { e = el('sgb big', '<span class="c"></span><b></b><i></i>'); H.append(e); this.boxT = 0; }
+    const c = Math.ceil(s.clock), [a, b, m] = [...e.children] as HTMLElement[]; a.textContent = `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; e.classList.toggle('last', c <= 10 && c > 0); if (b.textContent !== '' + s.score) { b.textContent = '' + s.score; b.className = ''; void b.offsetWidth; b.className = 'bump'; } m.textContent = s.mult > 1 ? '×' + s.mult : ''; m.className = 'm' + s.mult; e.classList.toggle('one', s.mult === 1);
   }
   /** Lets a player choose their own buttons, one action at a time. */
   buttons(dev: Device, back: () => void, saved: () => void, reset: () => void): void {
@@ -127,7 +132,7 @@ export class UI {
     const H = this.hud; if (!H) return; const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}|${w.players[0].side}`; const we = H.querySelector<HTMLElement>('.wind'); if (we) { const s = Math.hypot(w.wind.x, w.wind.z); (we.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(w.wind.z * 0.55, w.wind.x).toFixed(2)}rad) scale(${(0.7 + s * 0.09).toFixed(2)})`; const tx = `${s.toFixed(1)} m/s`; if (we.lastElementChild!.textContent !== tx) we.lastElementChild!.textContent = tx; }
     this.count(w, H);
     // Never hide the play: the scoreboard and the special meters fade while the ball or a beast passes behind them.
-    if (this.boxT-- <= 0) { this.boxT = 45; this.boxes = [H.querySelector<HTMLElement>('.sb')!, ...this.hypes].map((e) => ({ e, r: e.getBoundingClientRect() })); }
+    if (this.boxT-- <= 0) { this.boxT = 45; this.boxes = [H.querySelector<HTMLElement>(w.siege ? '.sgb' : '.sb')!, ...this.hypes].filter((e) => e).map((e) => ({ e, r: e.getBoundingClientRect() })); }
     if (w.phase === 'rally') { const on = [view.project(w.ball.p), ...w.players.map((p) => view.project({ x: p.p.x, y: p.p.y + 0.15, z: p.p.z }))]; for (const { e, r } of this.boxes) e.classList.toggle('dim', on.some((q) => q.x > r.left - 14 && q.x < r.right + 14 && q.y > r.top - 14 && q.y < r.bottom + 14)); }
     else for (const { e } of this.boxes) e.classList.remove('dim');
     this.tug(w, H, devs); if (key !== this.lastScore) {
@@ -146,7 +151,7 @@ export class UI {
   private boxes: { e: HTMLElement; r: DOMRect }[] = []; private boxT = 0; private counted = 0; private countE: HTMLElement | null = null;
   private hintFor(w: World, devs: Device[]): void {
     const h = this.hint; if (!h) return; const hs = w.players.filter((p) => p.human >= 0); let k = '', p: Player | undefined = hs[0];
-    if (this.hints && hs.length === 1 && p && !w.drill) {
+    if (this.hints && hs.length === 1 && p && (!w.drill || w.siege)) {
       if (p.state === 'serve') k = p.serve ? (p.serve.done ? '' : 'swing') : 'serve';
       else if (w.phase === 'rally') {
         const mine = w.toPlay === p.team, me = w.chaser[p.team] === p.id, n = w.lastTeam === p.team ? w.touches : 0;
@@ -176,7 +181,8 @@ export class UI {
       else if (p.human >= 0) { const late = e.kind === 'serve'; this.pop(view, up, e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank', e.grade); }
       if (e.note) this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, e.note === 'pancake' ? 'Pancake!' : 'Perfect play!', 'sp');
       if (e.kind === 'jumpset') this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.9, z: p.p.z }, 'Fake!', 'sp');
-    } else if (e.t === 'drill') this.announce(['Nice!', 'Great!', 'Lovely!', 'Yes!'][(Math.random() * 4) | 0], '', 'gold');
+    } else if (e.t === 'crash') this.pop(view, { x: e.p.x, y: e.p.y + 1, z: e.p.z }, '+' + e.pts, e.pts > 5 ? 'perfect' : 'good'); else if (e.t === 'wave') this.announce('All flat!', 'a new beach, 8 more seconds', 'gold');
+    else if (e.t === 'drill') this.announce(['Nice!', 'Great!', 'Lovely!', 'Yes!'][(Math.random() * 4) | 0], '', 'gold');
     else if (e.t === 'read') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.55, z: p.p.z }, 'Saw that coming!', 'poor'); }
     else if (e.t === 'call') { const p = w.players[e.player]; this.pop(view, { x: p.p.x, y: p.p.y + p.c.height + 0.5, z: p.p.z }, CALLS[e.shot] + ` <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`, 'call'); }
     else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');

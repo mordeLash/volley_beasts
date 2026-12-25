@@ -1,3 +1,4 @@
+import { Castles } from './castles.ts';
 import * as THREE from 'three';
 import { replayEye } from '../replaycam.ts';
 import type { World, GameEvent } from '../sim/world.ts';
@@ -31,6 +32,7 @@ export class View {
   mode: CamMode = 'match'; shake = 0; zoom = 0; private grit = 0; /** No screen shake, by choice. */ still = false; private at = new THREE.Vector3(0, 2.3, 0); private pos = new THREE.Vector3(-3.4, 5.2, 17.4); private t = 0; private stage: Rig[] = []; private stageG = new THREE.Group(); picks: (number | null)[] = []; hot: number[] = [0, 0, 0, 0]; private step: number[] = [0, 0, 0, 0]; private spinQ = new THREE.Quaternion(); private squash = 0; w = 1280; h = 720;
 
   constructor(canvas: HTMLCanvasElement, opts: { shadows: boolean; scale: number }) {
+    this.scene.add(this.forts.root);
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.setPixelRatio(opts.scale); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
     const S = this.scene; this.lamp = new Lamp(opts.shadows); S.add(this.cup.root, this.beach.root, this.net.root, this.lamp.root, this.fx.root, this.crowd.root);
     this.prints = new Prints(canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(150,112,64,.95)'); g.addColorStop(0.62, 'rgba(176,136,84,.7)'); g.addColorStop(0.8, 'rgba(255,248,226,.75)'); g.addColorStop(1, 'rgba(255,248,226,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); })); S.add(this.prints.mesh);
@@ -66,6 +68,7 @@ export class View {
     this.crowd.root.visible = !sel; if (!sel) this.crowd.update(dt, B.p, clamp(w.rally / 12, 0, 1)); this.stageG.visible = sel; this.net.root.visible = !sel; w.players.forEach((p, i) => { this.rigs[i].root.visible = !sel; if (!sel) { this.rigs[i].update(p, w, a, dt); this.steps(i, p.state === 'ground' ? Math.hypot(p.v.x, p.v.z) : 0, p.p, dt, Math.atan2(p.v.z, p.v.x)); if (p.state === 'dive' && p.st > 0.16) { this.slide += dt; if (this.slide > 0.03) { this.slide = 0; this.prints.add(p.p.x, p.p.z, p.yaw, 0.7, 0.62); } } } });
     if (sel) this.stage.forEach((r, i) => { this.hot[i] += ((this.picks.some((k) => k === i) ? 1 : 0) - this.hot[i]) * damp(12, dt); r.idle(dt, this.hot[i] > 0.5 ? 1 : 0, Math.PI / 2 + (1.5 - i) * -0.1); r.root.scale.setScalar(1 + this.hot[i] * 0.08); });
     { const h = w.winner === 1 ? 2 : 0, on = !sel && w.phase === 'over' && this.trophy > 0, r = this.rigs[h]; this.rigs.forEach((q, i) => { q.cup = on && i === h; }); if (on) { const g = r.grip(); g.y -= 0.03; this.cup.show(this.trophy, g, r.root.rotation.y, Math.sin(t * 2.6) * 0.08); } else this.cup.show(0); }
+    this.forts.update(sel ? null : w.siege, this.venue === 'snow', dt);
     // Ball: spins with its real spin, stretches with speed
     const sp = Math.hypot(B.v.x, B.v.y, B.v.z), wl = Math.hypot(B.w.x, B.w.y, B.w.z); if (wl > 0.01 && B.live) { this.spinQ.setFromAxisAngle(new THREE.Vector3(B.w.x / wl, B.w.y / wl, B.w.z / wl), wl * dt); this.ball.quaternion.premultiply(this.spinQ); }
     if (w.players.some((p) => p.joust)) { this.zoom = Math.max(this.zoom, 0.2); this.shake = Math.max(this.shake, 0.2); this.squash = 0.2 + 0.06 * Math.sin(this.t * 60); this.grit -= dt; if (this.grit < 0) { this.grit = 0.07; this.fx.burst(w.ball.p, 2, ['#fff', '#ffd23c'], 3.6, 0.2, 0.05, 0.3, 3, 0, 0.2); } }
@@ -131,11 +134,11 @@ export class View {
   private fly = 0;
   flyIn(): void { this.fly = 2.2; this.pos.set(-4.6, 0.9, 7.4); this.at.set(0.6, 1.9, -1); }
   /** The close camera: as near as it can be with all four players, the ball and its landing spot in the picture. */
-  close = false; private near = 15.6; private mid = 0;
+  close = false; private near = 15.6; private mid = 0; private forts = new Castles();
   private frameAll(w: World, b: V3, wide: number, at: THREE.Vector3, pos: THREE.Vector3, dt: number): void {
-    const T = Math.tan((31 / 2) * Math.PI / 180) * this.cam.aspect, rally = w.phase === 'rally', pts = w.players.map((p) => [p.p.x + p.v.x * 0.25, p.p.z, p.state === 'serve' ? 1.15 : 0.75]); pts.push([b.x, b.z, 0.5]); if (rally) pts.push([clamp(w.land.x, -8.6, 8.6), clamp(w.land.z, -4.6, 4.6), 0.4]);
+    const T = Math.tan((31 / 2) * Math.PI / 180) * this.cam.aspect, rally = w.phase === 'rally', pts = w.players.map((p) => [p.p.x + p.v.x * 0.25, p.p.z, p.state === 'serve' ? 1.15 : 0.75]); pts.push([b.x, b.z, 0.5]); if (rally) pts.push([clamp(w.land.x, -8.6, 8.6), clamp(w.land.z, -4.6, 4.6), 0.4]); if (w.siege) for (const c of w.siege.list) if (!c.down) pts.push([c.x, c.z, c.r]); const coach = !!w.drill && !w.siege;
     // Upwards the ball's highest point has to stay under the scoreboard, downwards nobody's feet may be cut off.
-    const far = 15.6 * wide, V = Math.tan((31 / 2) * Math.PI / 180), up = Math.atan((w.drill ? 0.93 : 0.74) * V), down = Math.atan((w.drill ? 0.56 : 0.85) * V), ring = Math.atan((w.drill ? 0.44 : 0.79) * V), vy = w.ball.live ? Math.max(0, w.ball.v.y) : 0, top = Math.min(b.y + (vy * vy) / 19.6, 8.5), eye = (d: number): number => 4.9 - 1.1 * clamp((far - d) / (4 * wide), 0, 1);
+    const far = 15.6 * wide, V = Math.tan((31 / 2) * Math.PI / 180), up = Math.atan((coach ? 0.93 : 0.74) * V), down = Math.atan((coach ? 0.56 : 0.85) * V), ring = Math.atan((coach ? 0.44 : 0.79) * V), vy = w.ball.live ? Math.max(0, w.ball.v.y) : 0, top = Math.min(b.y + (vy * vy) / 19.6, 8.5), eye = (d: number): number => 4.9 - 1.1 * clamp((far - d) / (4 * wide), 0, 1);
     const tilt = (d: number): [number, number] => { const e = eye(d); let lo = -9; for (const p of w.players) lo = Math.max(lo, Math.atan((e - p.p.y) / (d - p.p.z)) - down); if (rally) lo = Math.max(lo, Math.atan(e / (d - clamp(w.land.z, -4.6, 4.6))) - ring); return [lo, Math.atan((e - top) / (d - b.z)) + up]; };
     let z = far, x = at.x; for (let d = w.crossing?.some((q) => q) ? far : 11.6 * wide; d < far * 1.14; d += 0.35) { let lo = -99, hi = 99; for (const [px, pz, m] of pts) { const h = (d - pz) * T * 0.97 - m; lo = Math.max(lo, px - h); hi = Math.min(hi, px + h); } z = d; x = lo <= hi ? clamp(b.x * 0.4, lo, hi) : (lo + hi) / 2; const [dn, u] = tilt(d); if (lo <= hi && dn <= u) break; }
     this.near += (z - this.near) * damp(z > this.near ? 4.2 : 1.3, dt); this.mid += (x - this.mid) * damp(3, dt); const c = clamp((far - this.near) / (4 * wide), 0, 1), e = eye(this.near), [dn, u] = tilt(this.near);
@@ -166,6 +169,7 @@ export class View {
   onEvent(e: GameEvent, w: World): void {
     if (e.t === 'serveReady' && this.mode === 'title' && this.cine) { this.cut++; this.cutT = 0; this.cutNext = true; }
     const F = this.fx;
+    if (e.t === 'crash') { F.sand(e.p, 26, 1.5 + e.size * 1.6); F.burst(e.p, 14, this.venue === 'snow' ? ['#ffffff', '#cfe4fa'] : ['#f0c67c', '#d39a52', '#ffe3a8'], 4.2 + e.size * 2, 0.34, 0.08, 0.7, 0, 9, 1); this.shake = Math.max(this.shake, 0.35 + e.size * 0.5); }
     if (e.t === 'contact') {
       const hard = e.kind === 'spike' || (e.kind === 'serve' && e.speed > 15), c = e.special ? '#b06cff' : hard ? (e.grade === 'perfect' ? '#ffd23c' : '#ffffff') : '#ffffff'; F.trailColor.set(e.note === 'chain' ? '#ff9a3c' : e.special ? '#c58bff' : e.grade === 'perfect' && hard ? '#ffdf6b' : '#ffffff'); this.squash = hard ? 0.34 : 0.18;
       F.add(e.p, { x: 0, y: 0, z: 0 }, c, 0.25, hard ? 1.5 : 0.8, hard ? 0.3 : 0.24, 2, 0, 0.9); if (hard) { F.add(e.p, { x: 0, y: 0, z: 0 }, c, 1.3, 0.3, 0.2, 1); F.burst(e.p, 9, [c, '#fff'], 6, 0.3, 0.05, 0.35, 3, 0, 0); this.shake = Math.max(this.shake, clamp((e.speed - 13) / 9, 0.2, 1) + (e.special ? 0.6 : 0)); }

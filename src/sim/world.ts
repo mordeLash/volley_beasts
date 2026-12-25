@@ -6,6 +6,7 @@ import { CHARS, type CharId } from './characters.ts';
 import { Player, PG, CROUCH, jumpV, tUp, spikeY, noInput, type PInput, type Intent, type ServeKind } from './player.ts';
 import { AI, type Difficulty } from './ai.ts';
 import { DRILLS, type Drill, type DrillId } from './drills.ts';
+import { Siege } from './castles.ts';
 
 export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
@@ -23,6 +24,7 @@ export type GameEvent =
   | { t: 'change' }
   | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free' | 'myline' | 'myangle'; x: number; z: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
+  | { t: 'crash'; p: V3; pts: number; size: number } | { t: 'wave'; n: number } | { t: 'siege'; score: number }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
 export interface MatchConfig {
@@ -62,6 +64,7 @@ export class World {
   chain = 0; longest = 0; private fived = false;
   /** Two rivals pushing the ball at each other above the tape. push runs from -1 to 1; above 0 the left pair is winning. */
   joust: { a: number; b: number; t: number; push: number; y: number; z: number; /** How each side feels today: chance, for the computer only. */ form: [number, number] } | null = null; private jousted = -1;
+  /** The Sandcastles game, when that is what is being played. */ siege: Siege | null = null;
   drill: Drill | null = null; drillOk = 0; private drillHit = false;
 
   constructor(cfg: MatchConfig) {
@@ -74,13 +77,14 @@ export class World {
     if (cfg.indoor) this.ball.floor = 0.72; this.ai = new AI(this, cfg.difficulty ?? 'normal'); this.drill = cfg.drill ? DRILLS[cfg.drill] : null;
     this.serving = this.rng.chance(0.5) ? 0 : 1;
     if (this.drill) { const m = this.me(); this.serving = m.team; this.order[m.team] = m.slot; }
+    if (cfg.drill === 'castles') this.siege = new Siege(this);
     this.beginServe();
   }
   mate(p: Player): Player { return this.players[p.id ^ 1]; }
   server(): Player { return this.players[this.serving * 2 + this.order[this.serving]]; }
   /** The first human: the pupil in training drills. */
   me(): Player { return this.players.find((p) => p.human >= 0) ?? this.players[0]; }
-  home(p: Player): V3 { if (this.drill) return this.drill.home(p, this.me()); return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
+  home(p: Player): V3 { if (this.drill) return this.drill.home(p, this.me(), this); return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
   emit(e: GameEvent): void { this.events.push(e); }
   /** Which team plays the half on that side of the net. */
   teamOn(x: number): 0 | 1 { return x < 0 === this.players[0].side < 0 ? 0 : 1; }
@@ -119,7 +123,8 @@ export class World {
     else if (this.holder >= 0) this.carry(this.players[this.holder]);
     if (this.cfg.assist && !this.drill) this.shout();
     if (this.drill && !this.drillHit) for (let k = seen; k < this.events.length; k++) if (this.drill.ok(this.events[k], this, this.me())) { this.drillHit = true; this.drillOk++; this.emit({ t: 'drill' }); break; }
-    if (this.phase === 'point' && this.pt > (this.drill ? 1.1 : 2.6)) this.nextPoint();
+    this.siege?.step(dt);
+    if (this.phase === 'point' && this.pt > (this.siege ? 0.75 : this.drill ? 1.1 : 2.6)) this.nextPoint();
   }
 
   // ---------------------------------------------------------------- players
@@ -139,7 +144,7 @@ export class World {
       p.v.x = d > 0.02 ? ((q.x - p.p.x) / d) * sp : 0; p.v.z = d > 0.02 ? ((q.z - p.p.z) / d) * sp : 0;
       p.turn(d > 0.4 ? Math.atan2(p.v.z, p.v.x) : p.side < 0 ? 0 : Math.PI, dt, 9);
     }
-    if (this.drill?.feed) { if (there && this.pt > 0.8) { for (const p of this.players) p.v = v3(); this.drill.feed(this, this.me()); } return; }
+    if (this.drill?.feed) { if (there && this.pt > (this.siege ? 0.35 : 0.8) && !this.siege?.done) { for (const p of this.players) p.v = v3(); this.drill.feed(this, this.me()); } return; }
     if (there && this.pt > 0.7) {
       this.phase = 'serve'; this.pt = 0; const s = this.server(); s.go('serve'); s.v = v3();
       this.emit({ t: 'whistle' }); this.emit({ t: 'serveReady' });

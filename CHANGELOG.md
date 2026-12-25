@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.0: Sandcastles
+_2026-12-25 05:01_
+
+- New game: one minute to flatten a beach of sandcastles with spikes, rolls and tips, with a multiplier for streaks and a blocker from the third beach on
+- Two new medals
+- Arms go round the head instead of through it, and shorts have an inside
+
 ## v3.10: Ready position
 _2026-12-25 04:36_
 

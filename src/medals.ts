@@ -16,7 +16,7 @@ export const MEDALS: Medal[] = [
   { id: 'clean', name: 'Spotless', how: 'Win a match without an error of your own' }, { id: 'comeback', name: 'Tide turner', how: 'Win a set after trailing by 4' },
   { id: 'every', name: 'All beasts', how: 'Win a match with each of the four animals' }, { id: 'coconut', name: 'Hard head', how: 'Win a match with the coconut' },
   { id: 'gale', name: 'Weatherproof', how: 'Win a match in strong wind' }, { id: 'pro', name: 'Giant slayer', how: 'Win a match against Pro opponents' },
-  { id: 'king', name: 'Court is mine', how: 'King of the Court: 5 in a row' }, { id: 'king10', name: 'Dynasty', how: 'King of the Court: 10 in a row' },
+  { id: 'king', name: 'Court is mine', how: 'King of the Court: 5 in a row' }, { id: 'forts', name: 'Storm the castle', how: 'Score 40 in Sandcastles' }, { id: 'beaches', name: 'Low tide', how: 'Reach the fourth beach in Sandcastles' }, { id: 'king10', name: 'Dynasty', how: 'King of the Court: 10 in a row' },
   { id: 'tour', name: 'Champions', how: 'Win the Beach Tour' }, { id: 'wild', name: 'Gone wild', how: 'Win the Wild Cup' },
 ];
 /** Medals needed for the Superstar outfit. */

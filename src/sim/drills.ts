@@ -3,9 +3,9 @@ import { solveArc, solveDrive } from './ballistics.ts';
 import type { World, GameEvent } from './world.ts';
 import type { Player } from './player.ts';
 
-export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'dump' | 'fake' | 'serve' | 'block' | 'joust' | 'dive';
+export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'dump' | 'fake' | 'serve' | 'block' | 'joust' | 'dive' | 'castles';
 /** Practice feeds: each drill puts the ball in play from the moment it wants to teach. */
-export interface Drill { id: DrillId; need: number; home: (p: Player, me: Player) => V3; frozen: (p: Player, me: Player) => boolean; feed: ((w: World, me: Player) => void) | null; ok: (e: GameEvent, w: World, me: Player) => boolean; /** When a frozen rival should jump. */ spar?: (w: World, p: Player, me: Player) => boolean }
+export interface Drill { id: DrillId; need: number; home: (p: Player, me: Player, w: World) => V3; frozen: (p: Player, me: Player) => boolean; feed: ((w: World, me: Player) => void) | null; ok: (e: GameEvent, w: World, me: Player) => boolean; /** When a frozen rival should jump. */ spar?: (w: World, p: Player, me: Player) => boolean }
 
 const foe = (p: Player, me: Player): boolean => p.team !== me.team;
 function launch(w: World, from: V3, to: V3, apex: number, team: 0 | 1, last: number, touches: number): void {
@@ -29,7 +29,7 @@ export const DRILLS: Record<DrillId, Drill> = {
   dump: { id: 'dump', need: 2, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 2.6, 0, 0) : p.team === me.team ? v3(p.side * 5, 0, 1.6) : p.slot ? v3(p.side * 6.4, 0, 1.4) : v3(p.side * 0.8, 0, -1.6)),
     feed: (w, me) => { const m = w.mate(me); launch(w, v3(m.p.x, 1, m.p.z), v3(me.side * 1.2, 2.6, w.rng.range(-0.5, 0.4)), 5.4, me.team, m.id, 1); },
     ok: (e, w, me) => e.t === 'point' && e.team === me.team && w.lastPlayer === me.id && w.touches === 2 },
-  fake: { id: 'fake', need: 2, frozen: foe, home: (p, me) => DRILLS.dump.home(p, me), feed: (w, me) => DRILLS.dump.feed!(w, me),
+  fake: { id: 'fake', need: 2, frozen: foe, home: (p, me, w) => DRILLS.dump.home(p, me, w), feed: (w, me) => DRILLS.dump.feed!(w, me),
     ok: (e, _w, me) => e.t === 'contact' && e.player === me.id && e.kind === 'jumpset' && e.grade !== 'poor' },
   serve: { id: 'serve', need: 3, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 9.2, 0, 0.8) : p.team === me.team ? v3(p.side * 4, 0, -2) : back(p)), feed: null,
     ok: (e, _w, me) => e.t === 'point' && e.team === me.team },
@@ -41,12 +41,16 @@ export const DRILLS: Record<DrillId, Drill> = {
     feed: (w, me) => { const m = w.mate(me); launch(w, v3(m.p.x, 2, m.p.z), v3(me.side * 0.5, 2.6, 0), 5.4, me.team, m.id, 2); },
     spar: (_w, p, me) => p.slot === 0 && me.state === 'air' && me.p.y > 0.12 && Math.abs(me.p.x) < 2.2,
     ok: (e, _w, me) => e.t === 'jousted' && e.player === me.id && !e.even },
-  dive: { id: 'dive', need: 2, frozen: foe, home: (p, me) => DRILLS.pass.home(p, me),
+  dive: { id: 'dive', need: 2, frozen: foe, home: (p, me, w) => DRILLS.pass.home(p, me, w),
     feed: (w, me) => {
       // A driven ball just out of running range, to one side or the other.
       const z = me.p.z + (me.p.z > 0.6 ? -1 : me.p.z < -0.6 ? 1 : w.rng.chance(0.5) ? 1 : -1) * w.rng.range(2.7, 3.2), from = v3(-me.side * 1.4, 3, 0), d = solveDrive(from, v3(me.side * w.rng.range(4, 5.6), 0.2, z), 11, 14, 0, 2.62);
       launch(w, from, v3(me.side * 5, 0.3, z), 4, (1 - me.team) as 0 | 1, me.team ? 0 : 2, 3); w.ball.v = d.v; w.ball.w = d.w; w.repath();
     },
     ok: (e, _w, me) => e.t === 'contact' && e.player === me.id && e.kind === 'dig' },
+  // Not a lesson but a game: see castles.ts. From the third beach on, one rival comes to the net.
+  castles: { id: 'castles', need: 1e9, frozen: foe, home: (p, me, w) => (p === me ? v3(p.side * 3.7, 0, 0.6) : p.team === me.team ? v3(p.side * 1.1, 0, -2.4) : p.slot === 0 && (w.siege?.wave ?? 1) > 2 ? v3(p.side * 0.7, 0, 0.4) : v3(p.side * (p.slot ? 5.4 : 3.6), 0, -5.2)),
+    feed: (w, me) => { const m = w.mate(me), s = w.siege!; s.next(); launch(w, v3(m.p.x, 2, m.p.z), v3(me.side * 1, 2.6, s.balls < 3 ? 0.6 : w.rng.range(-1.2, 1.8)), 5.1, me.team, m.id, 2); },
+    spar: (w, p, me) => p.slot === 0 && w.siege!.wave > 2 && me.state === 'air' && me.p.y > 0.25 && Math.abs(me.p.z - p.p.z) < 1.6, ok: () => false },
 };
 export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'dump', 'fake', 'serve', 'block', 'joust', 'dive'];

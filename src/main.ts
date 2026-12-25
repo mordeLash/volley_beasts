@@ -3,7 +3,7 @@ import '@fontsource/nunito/latin-800.css';
 import './ui/style.css';
 import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
 import type { Difficulty } from './sim/ai.ts';
-import { CHAR_IDS } from './sim/characters.ts';
+import { CHARS, CHAR_IDS } from './sim/characters.ts';
 import { DT, type BallKind } from './sim/constants.ts';
 import { DRILL_ORDER } from './sim/drills.ts';
 import { Input, MAP, loadBinds, resetBinds, type Binds, type Device, type Nav } from './input/input.ts';
@@ -17,7 +17,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, change: true, close: true, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, forts: 0, beast: 0, speed: 1, snowy: false, seen: false, change: true, close: true, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 // Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
@@ -56,7 +56,7 @@ function title(): void { venue(opt.court); mode = 'title'; view.mode = 'title'; 
 function mainMenu(sel = 0): void {
   replay.reset(); ui.replay(false);
   mode = 'menu'; view.mode = 'title'; tour = false; king = 0; ui.endHud(); if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo(); venue(opt.court);
-  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Training', value: () => (opt.seen || medals.have.size ? '' : 'Start here'), act: () => { audio.play('ok'); if (!opt.seen) { opt.seen = true; save(); } training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, () => { audio.play('back'); mainMenu(4); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(5)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(6)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
+  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Sandcastles', value: () => (opt.forts ? `Best ${opt.forts}` : 'New'), act: () => { audio.play('ok'); castles(); } }, { label: 'Training', value: () => (opt.seen || medals.have.size ? '' : 'Start here'), act: () => { audio.play('ok'); if (!opt.seen) { opt.seen = true; save(); } training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, () => { audio.play('back'); mainMenu(5); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(6)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(7)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
 }
 function controls(back: () => void): void {
   const out = (): void => { audio.play('back'); back(); }, keep = (): void => { opt.binds = { pad: MAP.pad, keys: MAP.keys }; save(); audio.play('ok'); };
@@ -132,9 +132,21 @@ function training(n = 0): void {
   tour = false; venue('beach'); replay.reset(); ui.replay(false); lesson = n; lessonT = 0; devs = [input.last]; cfg = { chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: DRILL_ORDER[n], seed: seedNow() };
   world = new World(cfg); mode = 'match'; view.mode = 'match'; slow = 1; overAt = 0; ui.clear(); ui.startHud(world);
 }
+/** Sandcastles: one player, one minute, and a computer partner who never stops setting. */
+function castles(): void {
+  tour = false; king = 0; const id = CHAR_IDS[opt.beast % 4], rest = CHAR_IDS.filter((c) => c !== id), mate = id === 'platypus' ? 'capybara' : 'platypus', st = (c: string): number => opt.styles[CHAR_IDS.indexOf(c as typeof id)] ?? 0, foes = rest.filter((c) => c !== mate);
+  venue(opt.court === 'gym' ? 'beach' : opt.court); replay.reset(); ui.replay(false); devs = [input.last]; audio.ball = 'match'; cfg = { chars: [[id, mate], [foes[1], foes[0]]], humans: [0, -1, -1, -1], difficulty: 'normal', assist: opt.assist, drill: 'castles', styles: [id, mate, foes[1], foes[0]].map(st), snow: opt.court === 'snow', seed: seedNow() };
+  world = new World(cfg); mode = 'match'; view.mode = 'match'; view.trophy = 0; slow = 1; overAt = 0; ui.clear(); ui.startHud(world); ui.siege(world); audio.play('whistle2'); view.flyIn(); ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
+}
+function castlesOver(sel = 0): void {
+  const s = world.siege!, best = s.score > opt.forts; if (best) { opt.forts = s.score; save(); } if (s.score >= 40) medals.give('forts'); if (s.wave > 3) medals.give('beaches'); mode = 'results'; ui.endHud(); audio.play(best || s.score >= 40 ? 'cheer' : 'whistle2'); castleMenu(best, sel);
+}
+function castleMenu(best: boolean, sel = 0): void {
+  const s = world.siege!; ui.menu('dim', `<div class="h big">${best ? 'New best!' : 'Time!'}</div><div class="logo big" style="font-size:7em"><b style="margin:0">${s.score}</b></div><div class="tag">${s.razed} castles with ${s.balls} balls${best ? '' : ` &nbsp;·&nbsp; best ${opt.forts}`}</div>`, [{ label: 'Again', act: () => { audio.play('ok'); castles(); } }, { label: 'Play as', value: () => CHARS[CHAR_IDS[opt.beast % 4]].name, change: (d) => { opt.beast = (opt.beast + d + 4) % 4; save(); audio.play('move'); } }, { label: 'Main menu', act: () => { audio.play('back'); mainMenu(3); } }], '', sel);
+}
 function nextLesson(): void { if (lesson + 1 < DRILL_ORDER.length) training(lesson + 1); else { ui.announce('You are ready!', 'Go and win a match', 'gold'); audio.play('cheer'); mainMenu(0); } }
 function pause(): void {
-  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, { label: 'Photo mode', act: photo }, ...(world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : king ? [{ label: 'Give up this run', act: () => { king = 1; run++; replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
+  const gone = lost().map((k) => `P${k + 1}`); mode = 'pause'; audio.play('back'); ui.menu('dim', `<div class="h big">Paused</div>${gone.length ? `<div class="tag" style="margin-top:-.6em">${gone.join(' and ')}: controller disconnected. Plug it back in, or carry on without it.</div>` : ''}`, [{ label: 'Resume', act: resume }, { label: 'Controls', act: () => controls(pause) }, { label: 'Options', act: () => options(pause) }, { label: 'Photo mode', act: photo }, ...(world.siege ? [{ label: 'Start again', act: () => castles() }] : world.drill ? [{ label: 'Next lesson', act: () => { ui.clear(); nextLesson(); } }] : king ? [{ label: 'Give up this run', act: () => { king = 1; run++; replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [{ label: 'Restart match', act: () => startMatch() }, ...(tour ? [{ label: 'Tour map', act: () => { replay.reset(); ui.replay(false); ui.endHud(); board(); } }] : [])]), { label: 'Quit to menu', act: () => mainMenu() }]);
 }
 /** Photo mode: the moment stands still while you walk the camera round it. */
 let camWas: CamMode = 'match', camDev: Device = { kind: 'kb', set: 0 };
@@ -172,6 +184,9 @@ function onEvent(e: GameEvent): void {
     case 'call': if (live) audio.voice(world.players[e.player].c.id); break;
     case 'five': audio.play('clap', vol); break;
     case 'drill': audio.play('perfect'); audio.play('cheer', 0.5); break;
+    case 'crash': audio.play('sand', vol); audio.play('dive', vol); audio.play('perfect', vol * 0.6); if (live) { stop = Math.max(stop, 0.05); buzz(world.me().id, 0.7, 0.4, 120); } break;
+    case 'wave': audio.play('cheer', vol); break;
+    case 'siege': if (live) castlesOver(); break;
     case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
     case 'change': if (live) { audio.play('whistle2'); audio.play('cheer', 0.5); ui.announce('Change ends', 'every seven points'); } break;
     case 'match': if (live) { audio.play('whistle2'); audio.play('cheer', 1.2); overAt = 0.01; view.mode = 'win'; ui.endHud(); } break; case 'set': if (live) ui.announce('Set won', world.players.filter((p) => p.team === e.team).map((p) => p.c.name).join(' & '), 'gold c' + e.team); break;
@@ -232,7 +247,7 @@ function advance(dt: number, draw = true): void {
   if (keepIn > 0 && (keepIn -= sim) <= 0 && mode === 'match') replay.keep(world, keepWhy, keepSp, 0.45);
   if (!draw) { view.settle(world); if (world.phase === 'over') overAt = Math.max(overAt, 0.01); return; }
   view.cine = mode === 'title'; view.close = opt.close && !q.has('wide'); view.still = !opt.shake; view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
-  if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
+  if (mode === 'match' && world.siege) ui.siege(world); else if (mode === 'match' && world.drill) { ui.lesson(world, devs[0]); if (world.drillOk >= world.drill.need) { lessonT += dt; if (lessonT > 2.4) nextLesson(); } }
   if (mode === 'match') { ui.frame(world, view, devs); if (overAt) { overAt += dt; if (overAt > 2.2) { overAt = 0; mode = 'results'; finish(); } } }
   audio.setTension(mode === 'match' ? Math.min(1, world.rally / 12 + (world.matchPoint() >= 0 ? 0.35 : 0)) : 0); audio.update(dt);
 }
@@ -259,4 +274,4 @@ if (!capture) { let last = performance.now(); let faults = 0; requestAnimationFr
   try { input.poll(t / 1000); handleNav(); watch(dt); advance(Math.min(0.05, dt)); } catch (e) { if (faults++ < 5) console.error(e); if (replay.playing) endReplay(); }
 }); }
 // Hook used by the screenshot and timelapse tools: steps the game by an exact amount.
-Object.assign(window, { __cap: { replay, king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); view.fx.clear(); document.querySelectorAll('.rush').forEach((e) => e.remove()); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });
+Object.assign(window, { __cap: { replay, castles: () => castles(), king: (n: number) => { tour = true; king = n; run = 5; seats = [{ dev: { kind: 'kb', set: 0 }, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, board: (n: number, wild = false) => { tour = true; king = 0; if (wild) { opt.wins ||= 1; opt.cup = 1; opt.wild = n; } else { opt.cup = 0; opt.tour = n; } seats = [{ dev: input.last, team: 0, pick: 0, locked: true }]; partner = 1; board(); }, finish: () => finish(), advance: (dt: number) => { input.poll(performance.now() / 1000); handleNav(); advance(dt); }, skip: (dt: number) => { stop = 0; slowFor = 0; slow = 1; advance(dt, false); view.fx.clear(); document.querySelectorAll('.rush').forEach((e) => e.remove()); }, view, input, ui, log, Audio, medals, get world() { return world; }, get mode() { return mode; } } });

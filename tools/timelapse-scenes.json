@@ -357,5 +357,15 @@
    "dur": 5.5,
    "pic": 0.6
   }
+ ],
+ "v4.0": [
+  {
+   "query": "seed=3",
+   "js": "(()=>{const c=__cap;c.castles();c.world.players[0].human=-1;for(let i=0;i<20000&&c.world.siege.balls<4;i++)c.skip(1/60);for(let i=0;i<10;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 9,
+   "speed": 1.5,
+   "pic": 5
+  }
  ]
 }
