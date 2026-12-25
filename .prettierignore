@@ -1,0 +1,8 @@
+versions/
+dist/
+timelapse/
+.cache/
+*.html
+*.md
+package-lock.json
+tools/timelapse-scenes.json

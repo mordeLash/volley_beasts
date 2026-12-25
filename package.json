@@ -12,7 +12,8 @@
     "sim": "node tools/simulate.ts",
     "shot": "node tools/shot.ts",
     "release": "node tools/release.ts",
-    "timelapse": "node tools/timelapse.ts"
+    "timelapse": "node tools/timelapse.ts",
+    "format": "prettier --write src tests tools"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^5.3.1",
@@ -23,6 +24,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"

@@ -1,136 +1,543 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import { BALL, BALLS } from '../src/sim/constants.ts';
 import { AIR } from '../src/sim/ball.ts';
 import { fly } from '../src/sim/ballistics.ts';
 import { v3 } from '../src/core/math.ts';
-import { World, type GameEvent } from '../src/sim/world.ts'; import { noInput, type PInput } from '../src/sim/player.ts'; import { DRILL_ORDER } from '../src/sim/drills.ts'; import { COURT } from '../src/sim/constants.ts';
-const chars: any = [['capybara', 'platypus'], ['penguin', 'panda']];
+import { World, type GameEvent } from '../src/sim/world.ts';
+import { noInput, type PInput } from '../src/sim/player.ts';
+import { DRILL_ORDER } from '../src/sim/drills.ts';
+import { COURT } from '../src/sim/constants.ts';
+const chars: any = [
+  ['capybara', 'platypus'],
+  ['penguin', 'panda'],
+];
 test('a match is deterministic for a seed and finishes with a legal score', () => {
-  const play = (): string => { const w = new World({ chars, seed: 9, points: 7, difficulty: 'hard' }); while (w.phase !== 'over' && w.time < 900) { w.step(); w.events.length = 0; } assert.equal(w.phase, 'over'); const [a, b] = w.setScores[0]; assert.ok(Math.max(a, b) >= 7 && Math.abs(a - b) >= 2); return w.setScores.join() + w.time.toFixed(3); };
+  const play = (): string => {
+    const w = new World({ chars, seed: 9, points: 7, difficulty: 'hard' });
+    while (w.phase !== 'over' && w.time < 900) {
+      w.step();
+      w.events.length = 0;
+    }
+    assert.equal(w.phase, 'over');
+    const [a, b] = w.setScores[0];
+    assert.ok(Math.max(a, b) >= 7 && Math.abs(a - b) >= 2);
+    return w.setScores.join() + w.time.toFixed(3);
+  };
   assert.equal(play(), play());
 });
 test('rules hold through long play: three touches, no double touch, players stay on their side', () => {
-  const w = new World({ chars, seed: 4, points: 15, difficulty: 'pro' }); let team = -1, n = 0, last = -1, block = false;
+  const w = new World({ chars, seed: 4, points: 15, difficulty: 'pro' });
+  let team = -1,
+    n = 0,
+    last = -1,
+    block = false;
   while (w.phase !== 'over' && w.time < 700) {
     w.step();
     for (const e of w.events) {
-      if (e.t === 'contact' || e.t === 'block' || e.t === 'body') { const t = w.players[e.player].team; if (e.t === 'contact' && e.kind === 'serve') { team = -1; n = 0; } if (t !== team) { team = t; n = 0; last = -1; } n++; if (!(e.t === 'contact' && e.kind === 'serve')) { assert.ok(n <= 3, 'too many touches'); assert.ok(last !== e.player || block, 'double touch'); } last = e.player; block = e.t === 'block'; }
-      if (e.t === 'point') { team = -1; n = 0; last = -1; }
+      if (e.t === 'contact' || e.t === 'block' || e.t === 'body') {
+        const t = w.players[e.player].team;
+        if (e.t === 'contact' && e.kind === 'serve') {
+          team = -1;
+          n = 0;
+        }
+        if (t !== team) {
+          team = t;
+          n = 0;
+          last = -1;
+        }
+        n++;
+        if (!(e.t === 'contact' && e.kind === 'serve')) {
+          assert.ok(n <= 3, 'too many touches');
+          assert.ok(last !== e.player || block, 'double touch');
+        }
+        last = e.player;
+        block = e.t === 'block';
+      }
+      if (e.t === 'point') {
+        team = -1;
+        n = 0;
+        last = -1;
+      }
     }
-    w.events.length = 0; for (const p of w.players) { assert.ok(p.p.x * p.side > 0.3); assert.ok(Number.isFinite(p.p.x + p.p.y + p.p.z)); } assert.ok(Number.isFinite(w.ball.p.x) && w.ball.p.y > -0.1 || w.phase === 'ready');
+    w.events.length = 0;
+    for (const p of w.players) {
+      assert.ok(p.p.x * p.side > 0.3);
+      assert.ok(Number.isFinite(p.p.x + p.p.y + p.p.z));
+    }
+    assert.ok((Number.isFinite(w.ball.p.x) && w.ball.p.y > -0.1) || w.phase === 'ready');
   }
 });
 test('all serve kinds can be played by a person and land in with good timing', () => {
-  for (const [btn, kind] of [['hit', 'jump'], ['set', 'jumpfloat'], ['jump', 'float'], ['touch', 'under']] as const) {
+  for (const [btn, kind] of [
+    ['hit', 'jump'],
+    ['set', 'jumpfloat'],
+    ['jump', 'float'],
+    ['touch', 'under'],
+  ] as const) {
     let good = 0;
     for (let s = 0; s < 6; s++) {
-      const w = new World({ chars, humans: [0, 1, -1, -1], seed: 50 + s }); w.serving = 0; w.order = [0, 0]; w.beginServe(); const me = w.server(); assert.ok(me.human >= 0); let ev: GameEvent[] = [];
-      for (let i = 0; i < 120 * 9; i++) { const a: PInput[] = [noInput(), noInput()], inp = a[me.human]; if (w.phase === 'serve' && !me.serve && w.pt > 0.4 && i % 2) inp[btn] = true; if (me.serve && !me.serve.done && me.serve.t >= me.serve.tc) inp.hit = true; w.step(a); ev.push(...w.events.splice(0)); if (ev.some((e) => e.t === 'contact' && e.player > 1) || ev.some((e) => e.t === 'point')) break; }
-      const c = ev.find((e) => e.t === 'contact') as any; assert.equal(c?.serve, kind); if (Math.abs(w.land.x) < COURT.halfL + 1 && !ev.some((e) => e.t === 'point' && e.why !== 'ace')) good++;
+      const w = new World({ chars, humans: [0, 1, -1, -1], seed: 50 + s });
+      w.serving = 0;
+      w.order = [0, 0];
+      w.beginServe();
+      const me = w.server();
+      assert.ok(me.human >= 0);
+      let ev: GameEvent[] = [];
+      for (let i = 0; i < 120 * 9; i++) {
+        const a: PInput[] = [noInput(), noInput()],
+          inp = a[me.human];
+        if (w.phase === 'serve' && !me.serve && w.pt > 0.4 && i % 2) inp[btn] = true;
+        if (me.serve && !me.serve.done && me.serve.t >= me.serve.tc) inp.hit = true;
+        w.step(a);
+        ev.push(...w.events.splice(0));
+        if (ev.some((e) => e.t === 'contact' && e.player > 1) || ev.some((e) => e.t === 'point')) break;
+      }
+      const c = ev.find((e) => e.t === 'contact') as any;
+      assert.equal(c?.serve, kind);
+      if (Math.abs(w.land.x) < COURT.halfL + 1 && !ev.some((e) => e.t === 'point' && e.why !== 'ace')) good++;
     }
     assert.ok(good >= 5, `${kind}: ${good}/6 good`);
   }
 });
 test('every drill can be completed', () => {
   for (const id of DRILL_ORDER) {
-    const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], humans: [0, -1, -1, -1], seed: 3, drill: id, assist: true }); let old = noInput();
+    const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['panda', 'penguin'],
+      ],
+      humans: [0, -1, -1, -1],
+      seed: 3,
+      drill: id,
+      assist: true,
+    });
+    let old = noInput();
     // Stand in for a player with the AI's button presses.
-    while (w.drillOk < w.drill!.need && w.time < 150) { if (id === 'dump' || id === 'fake') (w.ai as unknown as { brains: Record<string, boolean>[] }).brains[0][id] = true; const a = w.ai.think(w.players[0], 1 / 120); if (id === 'shots' && w.players[0].state === 'air' && a.hit) { a.hit = false; a.touch = true; } if (w.joust) a.hit = Math.floor(w.time * 14) % 2 === 0; w.step([a]); w.events.length = 0; old = a; } void old;
+    while (w.drillOk < w.drill!.need && w.time < 150) {
+      if (id === 'dump' || id === 'fake') (w.ai as unknown as { brains: Record<string, boolean>[] }).brains[0][id] = true;
+      const a = w.ai.think(w.players[0], 1 / 120);
+      if (id === 'shots' && w.players[0].state === 'air' && a.hit) {
+        a.hit = false;
+        a.touch = true;
+      }
+      if (w.joust) a.hit = Math.floor(w.time * 14) % 2 === 0;
+      w.step([a]);
+      w.events.length = 0;
+      old = a;
+    }
+    void old;
     assert.ok(w.drillOk >= w.drill!.need, `${id}: ${w.drillOk}/${w.drill!.need} after ${w.time.toFixed(0)} s`);
   }
 });
 
 test('every tour round can be played to the end, with rival names and the right floor', async () => {
   const { TOUR, WILD, challenger } = await import('../src/tour.ts');
-  assert.deepEqual(challenger(3, 9), challenger(3, 9)); assert.notDeepEqual(challenger(3, 9), challenger(3, 10));
+  assert.deepEqual(challenger(3, 9), challenger(3, 9));
+  assert.notDeepEqual(challenger(3, 9), challenger(3, 10));
   for (const [i, r] of [...TOUR, ...WILD, ...Array.from({ length: 12 }, (_, k) => challenger(k + 1, 5))].entries()) {
-    const w = new World({ chars: [['capybara', 'platypus'], r.chars], names: ['', '', ...r.names], styles: [0, 0, ...r.styles], difficulty: r.diff, points: 5, seed: 40 + i, indoor: r.venue === 'gym', wind: r.wind, ball: r.ball });
-    assert.equal(w.players[2].c.name, r.names[0]); assert.equal(w.players[0].c.name, 'Capy'); let fives = 0; while (w.phase !== 'over' && w.time < 900) { w.step(); fives += w.events.filter((e) => e.t === 'five').length; w.events.length = 0; }
-    assert.equal(w.phase, 'over'); assert.ok(fives > 0, 'winners celebrate together');
+    const w = new World({
+      chars: [['capybara', 'platypus'], r.chars],
+      names: ['', '', ...r.names],
+      styles: [0, 0, ...r.styles],
+      difficulty: r.diff,
+      points: 5,
+      seed: 40 + i,
+      indoor: r.venue === 'gym',
+      wind: r.wind,
+      ball: r.ball,
+    });
+    assert.equal(w.players[2].c.name, r.names[0]);
+    assert.equal(w.players[0].c.name, 'Capy');
+    let fives = 0;
+    while (w.phase !== 'over' && w.time < 900) {
+      w.step();
+      fives += w.events.filter((e) => e.t === 'five').length;
+      w.events.length = 0;
+    }
+    assert.equal(w.phase, 'over');
+    assert.ok(fives > 0, 'winners celebrate together');
   }
 });
 test('three perfect touches in a row make a harder spike', () => {
   const by: Record<string, number[]> = { chain: [], plain: [] };
-  for (let s = 0; s < 40; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda' && Math.abs(w.land.x) > 4.8) by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
-  const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`); assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
+  for (let s = 0; s < 40; s++) {
+    const w = new World({
+      chars: [
+        ['platypus', 'panda'],
+        ['platypus', 'panda'],
+      ],
+      difficulty: 'pro',
+      points: 11,
+      seed: 70 + s,
+    });
+    while (w.phase !== 'over' && w.time < 900) {
+      w.step();
+      for (const e of w.events)
+        if (
+          e.t === 'contact' &&
+          e.kind === 'spike' &&
+          e.grade === 'perfect' &&
+          !e.special &&
+          w.players[e.player].c.id === 'panda' &&
+          Math.abs(w.land.x) > 4.8
+        )
+          by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed);
+      w.events.length = 0;
+    }
+  }
+  const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`);
+  assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
 });
 
 test('party balls: every ball can be played to the end, and the next match gets its own ball back', () => {
   const speed: Record<string, number> = {};
   for (const ball of ['beach', 'coconut', 'match'] as const) {
-    const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], difficulty: 'normal', points: 5, seed: 11, ball, wind: 4 }); while (w.phase !== 'over' && w.time < 600) { w.step(); w.events.length = 0; }
-    assert.equal(w.phase, 'over', ball); assert.equal(BALL.r, BALLS[ball].r); AIR.x = AIR.z = 0; const l = fly(v3(0, 2, 0), v3(15, 4, 0), v3()); speed[ball] = l.x;
+    const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['penguin', 'panda'],
+      ],
+      difficulty: 'normal',
+      points: 5,
+      seed: 11,
+      ball,
+      wind: 4,
+    });
+    while (w.phase !== 'over' && w.time < 600) {
+      w.step();
+      w.events.length = 0;
+    }
+    assert.equal(w.phase, 'over', ball);
+    assert.equal(BALL.r, BALLS[ball].r);
+    AIR.x = AIR.z = 0;
+    const l = fly(v3(0, 2, 0), v3(15, 4, 0), v3());
+    speed[ball] = l.x;
   }
   assert.ok(speed.beach < speed.match - 1 && speed.coconut > speed.match + 0.5, JSON.stringify(speed));
 });
 
 test('a mistimed jump serve is caught and tried again, and the server stays on top of the sand', () => {
-  const w = new World({ chars: [['panda', 'capybara'], ['platypus', 'penguin']], humans: [0, 1, -1, -1], points: 15, seed: 3 }), a = noInput(), b = noInput(); let served = 0, low = 0, high = 0, tosses = 0; w.serving = 0; w.beginServe();
+  const w = new World({
+      chars: [
+        ['panda', 'capybara'],
+        ['platypus', 'penguin'],
+      ],
+      humans: [0, 1, -1, -1],
+      points: 15,
+      seed: 3,
+    }),
+    a = noInput(),
+    b = noInput();
+  let served = 0,
+    low = 0,
+    high = 0,
+    tosses = 0;
+  w.serving = 0;
+  w.beginServe();
   while (w.phase !== 'over' && w.time < 150) {
     // Toss a jump serve and never swing at it; on the second try, serve standing up.
-    const p = w.server(), me = p.human === 0 ? a : b; a.hit = b.hit = a.jump = b.jump = false; if (p.human >= 0 && p.state === 'serve' && w.pt > 0.8) { const again = p.serveTries > 0; if (!p.serve) { if (Math.round(w.time * 120) % 2) { me[again ? 'jump' : 'hit'] = true; tosses++; } } else if (again && p.serve.t > p.serve.tc) me.jump = Math.round(w.time * 120) % 2 > 0; }
-    w.step([a, b]); for (const e of w.events) if (e.t === 'contact' && e.kind === 'serve' && w.players[e.player].human >= 0) served++; w.events.length = 0; for (const q of w.players) { low = Math.min(low, q.p.y); if (!['air', 'serve', 'dive'].includes(q.state)) high = Math.max(high, q.p.y); }
+    const p = w.server(),
+      me = p.human === 0 ? a : b;
+    a.hit = b.hit = a.jump = b.jump = false;
+    if (p.human >= 0 && p.state === 'serve' && w.pt > 0.8) {
+      const again = p.serveTries > 0;
+      if (!p.serve) {
+        if (Math.round(w.time * 120) % 2) {
+          me[again ? 'jump' : 'hit'] = true;
+          tosses++;
+        }
+      } else if (again && p.serve.t > p.serve.tc) me.jump = Math.round(w.time * 120) % 2 > 0;
+    }
+    w.step([a, b]);
+    for (const e of w.events) if (e.t === 'contact' && e.kind === 'serve' && w.players[e.player].human >= 0) served++;
+    w.events.length = 0;
+    for (const q of w.players) {
+      low = Math.min(low, q.p.y);
+      if (!['air', 'serve', 'dive'].includes(q.state)) high = Math.max(high, q.p.y);
+    }
   }
-  assert.ok(tosses >= 2 && served > 0, `${tosses} tosses, ${served} serves`); assert.ok(low >= 0, 'lowest ' + low); assert.ok(high < 0.6, 'highest while not jumping ' + high);
+  assert.ok(tosses >= 2 && served > 0, `${tosses} tosses, ${served} serves`);
+  assert.ok(low >= 0, 'lowest ' + low);
+  assert.ok(high < 0.6, 'highest while not jumping ' + high);
 });
 
 /** Two rivals at the tape with a tight ball between them; the left one swings (or tips) at it. */
 function atTheTape(hit: 'hit' | 'touch', rate: number, seed: number): { w: World; events: GameEvent[] } {
-  const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'capybara']], humans: [0, -1, 1, -1], seed }), all: GameEvent[] = []; w.phase = 'rally'; w.ball.live = true; w.lastTeam = 0; w.touches = 2; w.lastPlayer = 1;
-  const p = w.players[0], q = w.players[2]; p.go('air'); q.go('air'); q.arm('block', false); q.st = 0.2; for (const h of [p, q]) { h.p = { x: h.side * 0.75, y: h === p ? 0.62 : 0.85, z: 0 }; h.prev = { ...h.p }; h.v = { x: 0, y: 1, z: 0 }; }
-  w.ball.p = { x: -0.5, y: 2.78, z: 0 }; w.ball.v = { x: 0, y: -0.5, z: 0 }; w.repath();
-  for (let i = 0; i < 220; i++) { const a = noInput(), b = noInput(), per = 120 / rate; if (i < 4) a[hit] = true; else a.jump = i % per < per / 2; b.jump = i % 60 < 30; w.step([a, b]); all.push(...w.events); w.events.length = 0; if (all.some((e) => e.t === 'jousted')) break; }
+  const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['penguin', 'capybara'],
+      ],
+      humans: [0, -1, 1, -1],
+      seed,
+    }),
+    all: GameEvent[] = [];
+  w.phase = 'rally';
+  w.ball.live = true;
+  w.lastTeam = 0;
+  w.touches = 2;
+  w.lastPlayer = 1;
+  const p = w.players[0],
+    q = w.players[2];
+  p.go('air');
+  q.go('air');
+  q.arm('block', false);
+  q.st = 0.2;
+  for (const h of [p, q]) {
+    h.p = { x: h.side * 0.75, y: h === p ? 0.62 : 0.85, z: 0 };
+    h.prev = { ...h.p };
+    h.v = { x: 0, y: 1, z: 0 };
+  }
+  w.ball.p = { x: -0.5, y: 2.78, z: 0 };
+  w.ball.v = { x: 0, y: -0.5, z: 0 };
+  w.repath();
+  for (let i = 0; i < 220; i++) {
+    const a = noInput(),
+      b = noInput(),
+      per = 120 / rate;
+    if (i < 4) a[hit] = true;
+    else a.jump = i % per < per / 2;
+    b.jump = i % 60 < 30;
+    w.step([a, b]);
+    all.push(...w.events);
+    w.events.length = 0;
+    if (all.some((e) => e.t === 'jousted')) break;
+  }
   return { w, events: all };
 }
 test('a full swing into the hands at the tape is a joust, and pushing harder wins it', () => {
-  let won = 0; for (let s = 0; s < 10; s++) { const { w, events } = atTheTape('hit', 8, s); const a = events.find((e) => e.t === 'joust'), z = events.find((e) => e.t === 'jousted'); assert.ok(a && z, 'no joust'); assert.equal(w.joust, null); assert.ok(w.players.every((p) => !p.joust)); if (z.t === 'jousted' && z.player === 0) { won++; assert.ok(w.land.x > 0, 'the ball drops on the loser\'s side'); } }
+  let won = 0;
+  for (let s = 0; s < 10; s++) {
+    const { w, events } = atTheTape('hit', 8, s);
+    const a = events.find((e) => e.t === 'joust'),
+      z = events.find((e) => e.t === 'jousted');
+    assert.ok(a && z, 'no joust');
+    assert.equal(w.joust, null);
+    assert.ok(w.players.every((p) => !p.joust));
+    if (z.t === 'jousted' && z.player === 0) {
+      won++;
+      assert.ok(w.land.x > 0, "the ball drops on the loser's side");
+    }
+  }
   assert.equal(won, 10);
 });
-test('a tip goes over the hands instead of jousting', () => { for (let s = 0; s < 6; s++) assert.ok(!atTheTape('touch', 8, s).events.some((e) => e.t === 'joust')); });
+test('a tip goes over the hands instead of jousting', () => {
+  for (let s = 0; s < 6; s++) assert.ok(!atTheTape('touch', 8, s).events.some((e) => e.t === 'joust'));
+});
 test('snow is slippery for everyone but the penguin', () => {
-  const run = (id: string, snow: boolean): number => { const w = new World({ chars: [[id, 'capybara'], ['capybara', 'capybara']], humans: [0, -1, -1, -1], snow } as never), p = w.players[0]; w.phase = 'rally'; w.ball.live = true; w.ball.p = { x: 5, y: 9, z: 0 }; w.ball.v = { x: 0, y: 6, z: 0 }; w.lastTeam = 1; w.repath(); p.p = { x: -6, y: 0, z: 0 }; p.v = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 18; i++) w.step([{ ...noInput(), mx: 1 }]); return p.v.x; };
-  assert.ok(run('capybara', true) < run('capybara', false) * 0.75); assert.equal(run('penguin', true), run('penguin', false));
+  const run = (id: string, snow: boolean): number => {
+    const w = new World({
+        chars: [
+          [id, 'capybara'],
+          ['capybara', 'capybara'],
+        ],
+        humans: [0, -1, -1, -1],
+        snow,
+      } as never),
+      p = w.players[0];
+    w.phase = 'rally';
+    w.ball.live = true;
+    w.ball.p = { x: 5, y: 9, z: 0 };
+    w.ball.v = { x: 0, y: 6, z: 0 };
+    w.lastTeam = 1;
+    w.repath();
+    p.p = { x: -6, y: 0, z: 0 };
+    p.v = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 18; i++) w.step([{ ...noInput(), mx: 1 }]);
+    return p.v.x;
+  };
+  assert.ok(run('capybara', true) < run('capybara', false) * 0.75);
+  assert.equal(run('penguin', true), run('penguin', false));
 });
 
 test('defenders learn a hitter who keeps going to the same spot but not a varied one', () => {
-  const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], seed: 5 }), h = w.players[0], at = (x: number, z: number): void => w.ai.learn(h, 2, v3(x, 0, z));
-  at(3.6, 3); assert.equal(w.ai.sure(h), 0, 'one ball proves nothing'); at(3.7, 3.1); at(3.5, 2.9); assert.ok(w.ai.sure(h) > 0.7, `${w.ai.sure(h)}`);
-  at(7, -3); at(2, 3); at(7.4, 2); at(3.5, -3); assert.ok(w.ai.sure(h) < 0.35, `${w.ai.sure(h)}`);
+  const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['penguin', 'panda'],
+      ],
+      seed: 5,
+    }),
+    h = w.players[0],
+    at = (x: number, z: number): void => w.ai.learn(h, 2, v3(x, 0, z));
+  at(3.6, 3);
+  assert.equal(w.ai.sure(h), 0, 'one ball proves nothing');
+  at(3.7, 3.1);
+  at(3.5, 2.9);
+  assert.ok(w.ai.sure(h) > 0.7, `${w.ai.sure(h)}`);
+  at(7, -3);
+  at(2, 3);
+  at(7.4, 2);
+  at(3.5, -3);
+  assert.ok(w.ai.sure(h) < 0.35, `${w.ai.sure(h)}`);
 });
 
 test('a computer partner calls the open shot in time, and only for a person with assist on', () => {
-  const run = (assist: boolean, human: boolean): number => { let n = 0, mine = 0; for (const seed of [4, 5, 6, 7]) { const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: [human ? 0 : -1, -1, -1, -1], assist, points: 5, seed }); while (w.phase !== 'over' && w.time < 400) { w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []); for (const e of w.events) if (e.t === 'call') { if (e.shot.startsWith('my')) { mine++; continue; } n++; assert.equal(e.player, 1); assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1); } w.events.length = 0; } } assert.ok(assist && human ? mine > 0 : mine === 0, `${mine} block calls`); return n; };
-  assert.ok(run(true, true) > 0); assert.equal(run(false, true), 0); assert.equal(run(true, false), 0);
+  const run = (assist: boolean, human: boolean): number => {
+    let n = 0,
+      mine = 0;
+    for (const seed of [4, 5, 6, 7]) {
+      const w = new World({
+        chars: [
+          ['capybara', 'platypus'],
+          ['penguin', 'panda'],
+        ],
+        humans: [human ? 0 : -1, -1, -1, -1],
+        assist,
+        points: 5,
+        seed,
+      });
+      while (w.phase !== 'over' && w.time < 400) {
+        w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []);
+        for (const e of w.events)
+          if (e.t === 'call') {
+            if (e.shot.startsWith('my')) {
+              mine++;
+              continue;
+            }
+            n++;
+            assert.equal(e.player, 1);
+            assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1);
+          }
+        w.events.length = 0;
+      }
+    }
+    assert.ok(assist && human ? mine > 0 : mine === 0, `${mine} block calls`);
+    return n;
+  };
+  assert.ok(run(true, true) > 0);
+  assert.equal(run(false, true), 0);
+  assert.equal(run(true, false), 0);
 });
 
 test('teams change ends every seven points, by way of the post, and the rules follow them', () => {
-  let changes = 0, longest = 0, jousts = 0; const sideWins = [0, 0];
+  let changes = 0,
+    longest = 0,
+    jousts = 0;
+  const sideWins = [0, 0];
   for (let seed = 1; seed <= 12; seed++) {
-    const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], difficulty: 'pro', points: 11, seed, change: true }); let t0 = -1;
+    const w = new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['penguin', 'panda'],
+      ],
+      difficulty: 'pro',
+      points: 11,
+      seed,
+      change: true,
+    });
+    let t0 = -1;
     while (w.phase !== 'over' && w.time < 900) {
-      const was = w.players.map((p) => p.p.x), total = w.score[0] + w.score[1]; w.step();
+      const was = w.players.map((p) => p.p.x),
+        total = w.score[0] + w.score[1];
+      w.step();
       for (const e of w.events) {
-        if (e.t === 'change') { changes++; t0 = w.time; assert.equal(total % 7, 0); assert.ok(total > 0); }
-        if (e.t === 'serveReady') { if (t0 >= 0) { longest = Math.max(longest, w.time - t0); t0 = -1; } for (const p of w.players) assert.ok(p.p.x * p.side > 0, 'everyone is on their own side'); assert.equal(w.players[0].side, Math.floor(total / 7) % 2 ? 1 : -1); }
-        if (e.t === 'point') { sideWins[w.players[e.team * 2].side < 0 ? 0 : 1]++; if (e.why === 'kill' || e.why === 'ace') assert.notEqual(w.teamOn(e.p.x), e.team, 'a kill lands on the other side'); }
+        if (e.t === 'change') {
+          changes++;
+          t0 = w.time;
+          assert.equal(total % 7, 0);
+          assert.ok(total > 0);
+        }
+        if (e.t === 'serveReady') {
+          if (t0 >= 0) {
+            longest = Math.max(longest, w.time - t0);
+            t0 = -1;
+          }
+          for (const p of w.players) assert.ok(p.p.x * p.side > 0, 'everyone is on their own side');
+          assert.equal(w.players[0].side, Math.floor(total / 7) % 2 ? 1 : -1);
+        }
+        if (e.t === 'point') {
+          sideWins[w.players[e.team * 2].side < 0 ? 0 : 1]++;
+          if (e.why === 'kill' || e.why === 'ace') assert.notEqual(w.teamOn(e.p.x), e.team, 'a kill lands on the other side');
+        }
       }
-      if (w.joust) { jousts++; assert.ok(w.players[w.joust.a].side < 0 && w.players[w.joust.b].side > 0, 'the joust knows who pushes from where'); }
-      w.events.length = 0; w.players.forEach((p, i) => { if (was[i] * p.p.x < 0) assert.ok(p.p.z > 4.6, `went through the net at z ${p.p.z}`); });
+      if (w.joust) {
+        jousts++;
+        assert.ok(w.players[w.joust.a].side < 0 && w.players[w.joust.b].side > 0, 'the joust knows who pushes from where');
+      }
+      w.events.length = 0;
+      w.players.forEach((p, i) => {
+        if (was[i] * p.p.x < 0) assert.ok(p.p.z > 4.6, `went through the net at z ${p.p.z}`);
+      });
     }
     assert.equal(w.phase, 'over');
   }
-  assert.ok(changes >= 18, `${changes} changes`); assert.ok(longest < 6, `${longest} s`); assert.ok(jousts > 0); assert.ok(Math.min(...sideWins) > 80);
+  assert.ok(changes >= 18, `${changes} changes`);
+  assert.ok(longest < 6, `${longest} s`);
+  assert.ok(jousts > 0);
+  assert.ok(Math.min(...sideWins) > 80);
 });
 
 test('a head start counts from the first point of every set, and never wins by itself', () => {
-  const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 11, sets: 3, lead: -3, change: true, seed: 5 }); assert.deepEqual(w.score, [0, 3]); const at: number[] = [], sets: number[][] = [];
-  while (w.phase !== 'over' && w.time < 3000) { w.step(); for (const e of w.events) { if (e.t === 'change') at.push(w.score[0] + w.score[1] - 3); if (e.t === 'set') sets.push([...w.score]); } w.events.length = 0; }
-  assert.equal(w.phase, 'over'); assert.ok(at.length > 0 && at.every((n) => n % 7 === 0), 'ends change every seven points played'); assert.ok(sets.length > 0 && sets.every((s) => s[0] === 0 && s[1] === 3));
-  assert.deepEqual(new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 5, lead: 7 }).score, [2, 0]);
+  const w = new World({
+    chars: [
+      ['capybara', 'platypus'],
+      ['panda', 'penguin'],
+    ],
+    points: 11,
+    sets: 3,
+    lead: -3,
+    change: true,
+    seed: 5,
+  });
+  assert.deepEqual(w.score, [0, 3]);
+  const at: number[] = [],
+    sets: number[][] = [];
+  while (w.phase !== 'over' && w.time < 3000) {
+    w.step();
+    for (const e of w.events) {
+      if (e.t === 'change') at.push(w.score[0] + w.score[1] - 3);
+      if (e.t === 'set') sets.push([...w.score]);
+    }
+    w.events.length = 0;
+  }
+  assert.equal(w.phase, 'over');
+  assert.ok(at.length > 0 && at.every((n) => n % 7 === 0), 'ends change every seven points played');
+  assert.ok(sets.length > 0 && sets.every((s) => s[0] === 0 && s[1] === 3));
+  assert.deepEqual(
+    new World({
+      chars: [
+        ['capybara', 'platypus'],
+        ['panda', 'penguin'],
+      ],
+      points: 5,
+      lead: 7,
+    }).score,
+    [2, 0],
+  );
 });
 
 test('the shot chart has one mark for every point, on the right side of the net after changing ends', () => {
-  const w = new World({ chars: [['capybara', 'platypus'], ['panda', 'penguin']], points: 21, change: true, seed: 9 }); let n = 0, kills = 0, right = 0;
-  while (w.phase !== 'over' && w.time < 3000) { w.step(); for (const e of w.events) if (e.t === 'point') { n++; const m = w.marks[w.marks.length - 1]; assert.equal(m.team, e.team); if (e.why === 'kill' || e.why === 'ace') { kills++; if (m.x < 0 === (e.team === 1)) right++; } } w.events.length = 0; }
-  assert.equal(w.marks.length, n); assert.equal(n, w.setScores[0][0] + w.setScores[0][1]); assert.ok(kills > 10); assert.equal(right, kills, 'team 0 scores on the right, team 1 on the left');
+  const w = new World({
+    chars: [
+      ['capybara', 'platypus'],
+      ['panda', 'penguin'],
+    ],
+    points: 21,
+    change: true,
+    seed: 9,
+  });
+  let n = 0,
+    kills = 0,
+    right = 0;
+  while (w.phase !== 'over' && w.time < 3000) {
+    w.step();
+    for (const e of w.events)
+      if (e.t === 'point') {
+        n++;
+        const m = w.marks[w.marks.length - 1];
+        assert.equal(m.team, e.team);
+        if (e.why === 'kill' || e.why === 'ace') {
+          kills++;
+          if (m.x < 0 === (e.team === 1)) right++;
+        }
+      }
+    w.events.length = 0;
+  }
+  assert.equal(w.marks.length, n);
+  assert.equal(n, w.setScores[0][0] + w.setScores[0][1]);
+  assert.ok(kills > 10);
+  assert.equal(right, kills, 'team 0 scores on the right, team 1 on the left');
 });
