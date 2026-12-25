@@ -102,6 +102,8 @@ export class Rig {
       if (!p.serve) { q.hl.set(ball.x - 0.04, ball.y - 0.02, ball.z - 0.13); q.hr.set(ball.x, ball.y + 0.02 + Math.max(0, Math.sin(t * 2.3)) * 0.12, ball.z + 0.13); q.rate = 30; q.pitch = 0.05; q.hp = -0.15; q.hy = 0; }
       else if (!p.serve.done && p.serve.kind !== 'under') { const k = smooth(p.serve.t / 0.3); q.hl.set(0.3 * H * 0.7, lerp(0.5 * H, R * 0.96, k), -0.1 * H); if (!air || p.serve.kind !== 'jump') q.hr.set(-0.28 * H * 0.7, lerp(0.5 * H, R * 0.86, k), 0.26 * H * 0.7); q.twist = 0.4; q.pitch = -0.08; }
       else if (p.serve.kind === 'under' && !p.serve.done) { q.hr.set(-0.3 * H, 0.42 * H, 0.2 * H); q.hl.set(0.3 * H, 0.52 * H, -0.05); }
+      // The hitting hand comes through to meet the ball, which also shows when to press.
+      if (p.serve && !p.serve.done && p.serve.t > p.serve.tc - 0.1 && p.serve.t < p.serve.tc + 0.14 && Math.hypot(ball.x, ball.z) < 1.3) { const u = p.serve.kind === 'under'; q.hr.set(ball.x - 0.13, ball.y + (u ? -0.1 : 0.05), ball.z + 0.03); q.rate = 46; if (u) q.hl.set(0.3 * H, 0.45 * H, -0.2 * H); else { q.hl.set(0.12 * H, lerp(R * 0.9, 0.6 * H, smooth((p.serve.t - p.serve.tc + 0.1) / 0.1)), -0.22 * H); q.twist = -0.15; q.pitch = 0.1; } }
     }
     // Reaching for the ball, then following through
     const near = Math.hypot(ball.x, ball.z) < 1.25;
