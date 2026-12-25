@@ -284,5 +284,14 @@
    "dur": 2.2,
    "pic": 1.0
   }
+ ],
+ "v3.4": [
+  {
+   "query": "demo=1&seed=8&noreplay=1&change=1&wind=4",
+   "js": "(()=>{const c=__cap;for(let i=0;i<30000&&!c.world.crossing.some((q)=>q);i++)c.skip(1/60);document.querySelectorAll('.pop,.ann,.vsc').forEach((e)=>e.remove());c.ui.announce('Change ends','every seven points')})()",
+   "skip": 0.1,
+   "dur": 4.4,
+   "pic": 1.7
+  }
  ]
 }

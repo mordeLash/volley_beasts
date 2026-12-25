@@ -102,3 +102,22 @@ test('a computer partner calls the open shot in time, and only for a person with
   const run = (assist: boolean, human: boolean): number => { const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: [human ? 0 : -1, -1, -1, -1], assist, points: 5, seed: 4 }); let n = 0, mine = 0; while (w.phase !== 'over' && w.time < 400) { w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []); for (const e of w.events) if (e.t === 'call') { if (e.shot.startsWith('my')) { mine++; continue; } n++; assert.equal(e.player, 1); assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1); } w.events.length = 0; } assert.ok(assist && human ? mine > 0 : mine === 0, `${mine} block calls`); return n; };
   assert.ok(run(true, true) > 0); assert.equal(run(false, true), 0); assert.equal(run(true, false), 0);
 });
+
+test('teams change ends every seven points, by way of the post, and the rules follow them', () => {
+  let changes = 0, longest = 0, jousts = 0; const sideWins = [0, 0];
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], difficulty: 'pro', points: 11, seed, change: true }); let t0 = -1;
+    while (w.phase !== 'over' && w.time < 900) {
+      const was = w.players.map((p) => p.p.x), total = w.score[0] + w.score[1]; w.step();
+      for (const e of w.events) {
+        if (e.t === 'change') { changes++; t0 = w.time; assert.equal(total % 7, 0); assert.ok(total > 0); }
+        if (e.t === 'serveReady') { if (t0 >= 0) { longest = Math.max(longest, w.time - t0); t0 = -1; } for (const p of w.players) assert.ok(p.p.x * p.side > 0, 'everyone is on their own side'); assert.equal(w.players[0].side, Math.floor(total / 7) % 2 ? 1 : -1); }
+        if (e.t === 'point') { sideWins[w.players[e.team * 2].side < 0 ? 0 : 1]++; if (e.why === 'kill' || e.why === 'ace') assert.notEqual(w.teamOn(e.p.x), e.team, 'a kill lands on the other side'); }
+      }
+      if (w.joust) { jousts++; assert.ok(w.players[w.joust.a].side < 0 && w.players[w.joust.b].side > 0, 'the joust knows who pushes from where'); }
+      w.events.length = 0; w.players.forEach((p, i) => { if (was[i] * p.p.x < 0) assert.ok(p.p.z > 4.6, `went through the net at z ${p.p.z}`); });
+    }
+    assert.equal(w.phase, 'over');
+  }
+  assert.ok(changes >= 18, `${changes} changes`); assert.ok(longest < 6, `${longest} s`); assert.ok(jousts > 0); assert.ok(Math.min(...sideWins) > 80);
+});

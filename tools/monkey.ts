@@ -9,7 +9,7 @@ if (what === 'sim') {
   const N = +(amount || 60); let secs = 0, points = 0;
   for (let k = 0; k < N; k++) {
     const pick = <T>(a: readonly T[]): T => a[(r.next() * a.length) | 0], people = 1 + ((r.next() * 4) | 0), slots = [0, 1, 2, 3].sort(() => r.next() - 0.5).slice(0, people), humans = [-1, -1, -1, -1]; slots.forEach((s, i) => { humans[s] = i; });
-    const drill = r.chance(0.2) ? pick(DRILL_ORDER) : undefined, cfg = { chars: [[pick(CHAR_IDS), pick(CHAR_IDS)], [pick(CHAR_IDS), pick(CHAR_IDS)]] as never, humans: drill ? [0, -1, -1, -1] : humans, difficulty: pick(['easy', 'normal', 'hard', 'pro'] as const), points: 5, sets: pick([1, 3]), seed: k + +seed * 1000, follow: people === 1 && r.chance(0.4), assist: r.chance(0.5), wind: pick([0, 4, 7.5]), ball: pick(['match', 'beach', 'coconut'] as const), indoor: r.chance(0.3), snow: r.chance(0.3), drill };
+    const drill = r.chance(0.2) ? pick(DRILL_ORDER) : undefined, cfg = { chars: [[pick(CHAR_IDS), pick(CHAR_IDS)], [pick(CHAR_IDS), pick(CHAR_IDS)]] as never, humans: drill ? [0, -1, -1, -1] : humans, difficulty: pick(['easy', 'normal', 'hard', 'pro'] as const), points: pick([5, 11]), change: r.chance(0.6), sets: pick([1, 3]), seed: k + +seed * 1000, follow: people === 1 && r.chance(0.4), assist: r.chance(0.5), wind: pick([0, 4, 7.5]), ball: pick(['match', 'beach', 'coconut'] as const), indoor: r.chance(0.3), snow: r.chance(0.3), drill };
     const w = new World(cfg), inp: PInput[] = slots.map(() => noInput()), keys = ['jump', 'touch', 'hit', 'set', 'dive', 'special'] as const, tag = `match ${k} ${JSON.stringify(cfg)}`; let last = 0, score = '';
     try {
       while (w.phase !== 'over' && w.time < 150) {

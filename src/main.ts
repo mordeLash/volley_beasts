@@ -17,7 +17,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, change: true, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 // Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
@@ -47,7 +47,7 @@ let tour = false; /** King of the Court: which challengers are up (0 when not pl
 type Mode = 'title' | 'menu' | 'select' | 'match' | 'pause' | 'results';
 let mode: Mode = 'title', world: World, seats: Seat[] = [], partner: number | null = null, devs: Device[] = [], cfg: MatchConfig, acc = 0, slow = 1, stop = 0, slowFor = 0, overAt = 0;
 const seedNow = (): number => (Math.random() * 1e9) | 0;
-const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0), ball: (q.get('ball') ?? 'match') as BallKind }); };
+const demo = (seed = seedNow()): World => { const o = [...CHAR_IDS]; if (!q.has('demo')) o.sort(() => Math.random() - 0.5); return new World({ chars: [[o[0], o[1]], [o[2], o[3]]], difficulty: 'pro', points: 11, seed, wind: +(q.get('wind') ?? 0), change: q.has('change'), ball: (q.get('ball') ?? 'match') as BallKind }); };
 world = demo(+(q.get('seed') ?? seedNow()));
 
 // ---------------------------------------------------------------- screens
@@ -115,13 +115,13 @@ function board(): void {
 }
 function setup(): void {
   mode = 'menu'; view.mode = 'title'; venue(opt.court); const D: Difficulty[] = ['easy', 'normal', 'hard', 'pro'], P = [5, 7, 11, 15, 21], cyc = <T>(a: T[], v: T, d: number): T => a[(a.indexOf(v) + d + a.length) % a.length];
-  ui.menu('hush', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, ...(seats.length > 3 ? [] : [{ label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d: number) => { opt.diff = cyc(D, opt.diff, d); save(); } }]), { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'Wind', value: () => (opt.court === 'gym' ? 'None indoors' : ['Calm', 'Breeze', 'Strong'][opt.wind]), change: (d) => { if (opt.court !== 'gym') { opt.wind = cyc([0, 1, 2], opt.wind, d); save(); } } }, { label: 'Ball', value: () => ({ match: 'Volleyball', beach: 'Beach ball', coconut: 'Coconut' })[opt.ball], change: (d) => { opt.ball = cyc(['match', 'beach', 'coconut'] as BallKind[], opt.ball, d); save(); } }, ...(seats.length > 1 ? [] : [{ label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }]), { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
+  ui.menu('hush', '<div class="h big">Match setup</div>', [{ label: 'Start match', act: () => { audio.play('ok'); begin(); } }, ...(seats.length > 3 ? [] : [{ label: 'Opponents', value: () => opt.diff[0].toUpperCase() + opt.diff.slice(1), change: (d: number) => { opt.diff = cyc(D, opt.diff, d); save(); } }]), { label: 'Court', value: () => VENUES.find((v) => v.id === opt.court)!.name, change: (d) => { opt.court = cyc(VENUES.map((v) => v.id), opt.court, d); save(); venue(opt.court); } }, { label: 'Wind', value: () => (opt.court === 'gym' ? 'None indoors' : ['Calm', 'Breeze', 'Strong'][opt.wind]), change: (d) => { if (opt.court !== 'gym') { opt.wind = cyc([0, 1, 2], opt.wind, d); save(); } } }, { label: 'Ball', value: () => ({ match: 'Volleyball', beach: 'Beach ball', coconut: 'Coconut' })[opt.ball], change: (d) => { opt.ball = cyc(['match', 'beach', 'coconut'] as BallKind[], opt.ball, d); save(); } }, ...(seats.length > 1 ? [] : [{ label: 'You control', value: () => (opt.follow ? 'Ball player' : 'Your beast'), change: () => { opt.follow = !opt.follow; save(); } }]), { label: 'Points per set', value: () => '' + opt.points, change: (d) => { opt.points = cyc(P, opt.points, d); save(); } }, { label: 'Sets', value: () => (opt.sets === 1 ? 'Single set' : 'Best of ' + opt.sets), change: () => { opt.sets = opt.sets === 1 ? 3 : 1; save(); } }, { label: 'Change ends', value: () => (opt.points < 11 ? 'Not in short sets' : opt.change ? 'Every 7 points' : 'Never'), change: () => { if (opt.points >= 11) { opt.change = !opt.change; save(); } } }, { label: 'Back', act: () => { audio.play('back'); const d = seats[0].dev; select(d); } }]);
 }
 function begin(): void {
   const chars: number[] = [-1, -1, -1, -1], humans = [-1, -1, -1, -1]; devs = seats.map((s) => s.dev);
   seats.forEach((s, k) => { let i = s.team * 2; if (chars[i] >= 0) i++; chars[i] = s.pick; humans[i] = k; });
   if (partner !== null) { const i = seats[0].team * 2; chars[chars[i] < 0 ? i : i + 1] = partner; }
-  const st = (i: number): number => opt.styles[i], T = tour ? cup()[stage()] : null, own = (humans.some((h, i) => h >= 0 && i < 2)), base = { assist: opt.assist, follow: opt.follow, humans };
+  const st = (i: number): number => opt.styles[i], T = tour ? cup()[stage()] : null, own = (humans.some((h, i) => h >= 0 && i < 2)), base = { assist: opt.assist, follow: opt.follow, change: opt.change, humans };
   if (T && own) { cfg = { ...base, chars: [[CHAR_IDS[chars[0]], CHAR_IDS[chars[1]]], T.chars], difficulty: T.diff, points: T.points, sets: 1, names: ['', '', ...T.names], styles: [st(chars[0]), st(chars[1]), ...T.styles], indoor: T.venue === 'gym', snow: T.venue === 'snow', wind: T.wind, ball: T.ball }; startMatch(); return; }
   const rest = [0, 1, 2, 3].filter((i) => !chars.includes(i)); for (let i = 0; i < 4; i++) if (chars[i] < 0) chars[i] = rest.shift()!;
   const id = chars.map((i) => CHAR_IDS[i]); cfg = { ...base, chars: [[id[0], id[1]], [id[2], id[3]]], difficulty: opt.diff, points: opt.points, sets: opt.sets, styles: chars.map(st), indoor: opt.court === 'gym', snow: opt.court === 'snow', wind: [0, 4, 7.5][opt.wind], ball: opt.ball }; startMatch();
@@ -162,6 +162,7 @@ function onEvent(e: GameEvent): void {
     case 'five': audio.play('clap', vol); break;
     case 'drill': audio.play('perfect'); audio.play('cheer', 0.5); break;
     case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
+    case 'change': if (live) { audio.play('whistle2'); audio.play('cheer', 0.5); ui.announce('Change ends', 'every seven points'); } break;
     case 'match': if (live) { audio.play('whistle2'); audio.play('cheer', 1.2); overAt = 0.01; view.mode = 'win'; ui.endHud(); } break; case 'set': if (live) ui.announce('Set won', world.players.filter((p) => p.team === e.team).map((p) => p.c.name).join(' & '), 'gold c' + e.team); break;
   }
 }

@@ -2,6 +2,14 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.4: Change ends
+_2026-12-25 03:35_
+
+- Teams swap sides every seven points, as in real beach volleyball: they jog round the post, and the scoreboard and camera turn with them
+- Replays are filmed from the side where nobody blocks the view
+- Hitters close to the net finish upright instead of leaning through it
+- A dump on two stops working as a habit
+
 ## v3.3: Find your level
 _2026-12-25 03:16_
 

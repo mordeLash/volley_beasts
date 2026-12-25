@@ -51,6 +51,9 @@ Twenty-eight medals, one for each classic play (jump-serve ace, tip, dump on two
 ### The courts
 Sunny Cove, Sunset Bay, Moonlight, the School Gym (a hard floor, so the ball bounces) and **Frosty Bay**: snow volleyball under the northern lights, with scarves. Snow is slippery, so everyone takes longer to start and stop. Except the penguin.
 
+### Changing ends
+As in the real game, the teams swap sides every seven points, so nobody is stuck with the bad wind. The scoreboard and the camera turn with you. Sets shorter than 11 skip it, and Match setup can switch it off.
+
 ### Wind
 Set it in Match setup, or meet it in the tour's semi-final. High, slow balls drift; hard spikes hardly notice. Your aim allows for about half of it, so watch the pennant and correct the rest.
 

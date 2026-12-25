@@ -20,6 +20,7 @@ export type GameEvent =
   | { t: 'joust' | 'jousted'; player: number; rival: number; p: V3; even: boolean }
   | { t: 'five'; p: V3 }
   | { t: 'emote'; player: number; kind: number }
+  | { t: 'change' }
   | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free' | 'myline' | 'myangle'; x: number; z: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
@@ -28,6 +29,7 @@ export interface MatchConfig {
   chars: [[CharId, CharId], [CharId, CharId]];
   humans?: number[];                 // control slot per player id, -1 for AI
   difficulty?: Difficulty; points?: number; sets?: number; seed?: number;
+  change?: boolean;                  // teams change ends every seven points (sets to 11 or more)
   assist?: boolean;                  // wider timing windows for human players
   follow?: boolean;                  // a lone human always controls whoever plays the ball
   drill?: DrillId;                   // training mode: no score
@@ -80,6 +82,11 @@ export class World {
   me(): Player { return this.players.find((p) => p.human >= 0) ?? this.players[0]; }
   home(p: Player): V3 { if (this.drill) return this.drill.home(p, this.me()); return v3(p.side * (p.slot ? 5.4 : 4.6), 0, p.slot ? 1.9 : -1.9); }
   emit(e: GameEvent): void { this.events.push(e); }
+  /** Which team plays the half on that side of the net. */
+  teamOn(x: number): 0 | 1 { return x < 0 === this.players[0].side < 0 ? 0 : 1; }
+  /** Who still has to get round the post to their new end. */
+  crossing = [false, false, false, false];
+  private changeEnds(): void { for (const p of this.players) { p.side = -p.side; this.crossing[p.id] = true; } this.emit({ t: 'change' }); }
 
   /** This rally's wind. It wanders from point to point, so nobody is stuck with the bad side. */
   wind = { x: 0, z: 0 }; private windA = 0;
@@ -122,7 +129,12 @@ export class World {
     for (const p of this.players) {
       const s = p.id === this.holder, q = s ? v3(p.side * 9.2, 0, 0.8) : this.home(p);
       if (s) q.z = clamp(p.p.z, -3, 3);
-      const d = distXZ(p.p, q), sp = Math.min(p.c.speed * 0.85, d * 6);
+      let hurry = false;
+      if (this.crossing[p.id]) {
+        // Round the near post, one lane per team, at a run.
+        const lane = (p.side < 0 ? 5.5 : 6.6) + p.slot * 0.35; if (p.p.x * p.side > 0.9) this.crossing[p.id] = false; else { hurry = true; q.x = (p.p.z > lane - 0.6 ? 1.4 : -0.9) * p.side; q.z = lane; }
+      }
+      const d = distXZ(p.p, q), sp = hurry ? p.c.speed * 1.15 : Math.min(p.c.speed * 0.85, d * 6);
       if (d > (this.drill ? 0.4 : 0.15)) there = there && !s && !this.drill;
       p.v.x = d > 0.02 ? ((q.x - p.p.x) / d) * sp : 0; p.v.z = d > 0.02 ? ((q.z - p.p.z) / d) * sp : 0;
       p.turn(d > 0.4 ? Math.atan2(p.v.z, p.v.x) : p.side < 0 ? 0 : Math.PI, dt, 9);
@@ -338,7 +350,7 @@ export class World {
       if (this.cfg.follow && h.human < 0 && this.mate(h).human >= 0) this.swap(this.mate(h), h);
       h.disarm(); h.arm('block', false); h.handsDown = false; h.lean = 0; h.push = 0.4; h.v = v3(); h.joust = true; h.effort = 0.4;
     }
-    this.joust = { a: p.team === 0 ? p.id : q.id, b: p.team === 0 ? q.id : p.id, t: 0, push: -p.side * 0.08, y: clamp(b.p.y, COURT.netH + 0.24, COURT.netH + 0.42), z: (b.p.z + q.p.z) / 2, form: [this.rng.range(0.68, 1.32), this.rng.range(0.68, 1.32)] };
+    this.joust = { a: p.side < 0 ? p.id : q.id, b: p.side < 0 ? q.id : p.id, t: 0, push: -p.side * 0.08, y: clamp(b.p.y, COURT.netH + 0.24, COURT.netH + 0.42), z: (b.p.z + q.p.z) / 2, form: [this.rng.range(0.68, 1.32), this.rng.range(0.68, 1.32)] };
     this.emit({ t: 'joust', player: p.id, rival: q.id, p: copy(b.p), even: false });
   }
   /** Both hang in the air while they push: people by hammering any hit button, the computer as hard as its level allows. */
@@ -591,7 +603,7 @@ export class World {
   }
   private floor(p: V3): void {
     const inside = Math.abs(p.x) <= COURT.halfL + BALL.r * 0.6 && Math.abs(p.z) <= COURT.halfW + BALL.r * 0.6;
-    const team = (p.x < 0 ? 0 : 1) as 0 | 1, last = this.lastTeam as 0 | 1, other = (t: number): 0 | 1 => (t === 0 ? 1 : 0);
+    const team = this.teamOn(p.x), last = this.lastTeam as 0 | 1, other = (t: number): 0 | 1 => (t === 0 ? 1 : 0);
     if (inside && team !== last) {
       const k = this.lastKind;
       this.award(last, this.jousted >= 0 ? 'joust' : k === 'serve' ? 'ace' : k === 'block' ? 'block' : k === 'tip' ? (this.touches === 2 ? 'dump' : 'tip') : 'kill', this.lastPlayer, p, true);
@@ -626,6 +638,7 @@ export class World {
       if (this.sets[t] > (this.cfg.sets ?? 1) / 2) { this.phase = 'over'; this.winner = t; this.pt = 0; for (const p of this.players) p.mood = p.team === t ? 1 : -1; this.emit({ t: 'match', team: t }); return; }
       this.emit({ t: 'set', team: t }); this.score = [0, 0];
     }
+    const played = this.score[0] + this.score[1]; if (this.cfg.change && target >= 11 && played && played % 7 === 0) this.changeEnds();
     this.beginServe();
   }
   target(): number { return this.cfg.points ?? 11; }
@@ -645,7 +658,7 @@ export class World {
   repath(): void {
     this.path = predict(this.ball); this.pathT = this.time;
     const e = this.path[this.path.length - 1]; this.land = e.p; this.landT = this.time + e.t;
-    this.toPlay = this.land.x < 0 ? 0 : 1;
+    this.toPlay = this.teamOn(this.land.x);
     for (const t of [0, 1] as const) {
       const [a, b] = [this.players[t * 2], this.players[t * 2 + 1]];
       if (this.lastTeam === t && !this.lastBlock && this.lastPlayer >= 0) { this.chaser[t] = this.lastPlayer ^ 1; continue; }
