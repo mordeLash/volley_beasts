@@ -43,7 +43,7 @@ export class Audio {
   /** Two short syllables, higher or lower by animal. Rising to claim a ball or call a shot, falling to leave it. */
   voice(id: CharId, up = true, v = 1): void {
     if (!this.ctx) return; const t = this.ctx.currentTime + 0.005, f = { capybara: 370, platypus: 280, penguin: 560, panda: 205 }[id] * (0.96 + Math.random() * 0.08), k = up ? 1.32 : 0.78;
-    for (const [d, a, b] of [[0, f, f * 1.06], [0.11, f * k, f * k * (up ? 1.12 : 0.86)]]) { this.o(t + d, 0.1, 'triangle', a, b, 0.42 * v); this.o(t + d, 0.085, 'sine', a * 2, b * 2, 0.16 * v); this.o(t + d, 0.05, 'sawtooth', a, b, 0.05 * v); }
+    for (const [d, a, b] of [[0, f, f * 1.06], [0.11, f * k, f * k * (up ? 1.12 : 0.86)]]) { this.o(t + d, 0.1, 'triangle', a, b, 0.12 * v, 0.012); this.o(t + d, 0.085, 'sine', a * 2, b * 2, 0.045 * v, 0.012); this.o(t + d, 0.05, 'sawtooth', a, b, 0.018 * v, 0.008); }
   }
   play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'strain' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
