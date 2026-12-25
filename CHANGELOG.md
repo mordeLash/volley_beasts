@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.9.1: Clear view
+_2026-12-25 04:32_
+
+- Training: the instructions no longer cover the landing ring or your feet
+- In a match the special meters fade while somebody stands behind them
+
 ## v3.9: Eyes on the ball
 _2026-12-25 04:22_
 

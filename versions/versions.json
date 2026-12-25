@@ -464,5 +464,15 @@
    "The camera looks up for high balls: in v3.7 and v3.8 they could vanish behind the scoreboard",
    "The scoreboard fades if the ball ever passes behind it"
   ]
+ },
+ {
+  "v": "v3.9.1",
+  "title": "Clear view",
+  "at": "2026-12-25 04:32",
+  "loc": 4649,
+  "notes": [
+   "Training: the instructions no longer cover the landing ring or your feet",
+   "In a match the special meters fade while somebody stands behind them"
+  ]
  }
 ]
