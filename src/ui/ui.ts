@@ -125,6 +125,7 @@ export class UI {
   }
   frame(w: World, view: View, devs: Device[]): void {
     const H = this.hud; if (!H) return; const key = `${w.score}|${w.sets}|${w.serving}|${w.matchPoint()}|${w.phase === 'over'}|${w.players[0].side}`; const we = H.querySelector<HTMLElement>('.wind'); if (we) { const s = Math.hypot(w.wind.x, w.wind.z); (we.firstElementChild as HTMLElement).style.transform = `rotate(${Math.atan2(w.wind.z * 0.55, w.wind.x).toFixed(2)}rad) scale(${(0.7 + s * 0.09).toFixed(2)})`; const tx = `${s.toFixed(1)} m/s`; if (we.lastElementChild!.textContent !== tx) we.lastElementChild!.textContent = tx; }
+    this.count(w, H);
     this.tug(w, H, devs); if (key !== this.lastScore) {
       this.lastScore = key; const n = H.querySelectorAll<HTMLElement>('.sb .n'), pt = w.matchPoint(); [0, 1].forEach((t) => { if (n[t].textContent !== '' + w.score[t]) { n[t].textContent = '' + w.score[t]; if (w.score[t] > this.prevPts[t]) { n[t].classList.remove('bump'); void n[t].offsetWidth; n[t].classList.add('bump'); } } this.prevPts[t] = w.score[t]; });
       H.querySelector('.sb')!.classList.toggle('flip', w.players[0].side > 0); H.querySelectorAll('.srv').forEach((s, t) => s.classList.toggle('on', w.serving === t)); H.querySelectorAll('.pips').forEach((s, t) => { s.textContent = '★'.repeat(w.sets[t]); }); H.querySelector('.mp')?.remove(); if (pt >= 0 && w.phase !== 'over' && !w.cfg.drill) H.append(el('mp big', 'Match point'));
@@ -133,6 +134,12 @@ export class UI {
     for (const t of this.tags) { const p = w.players.find((r) => r.human === +t.dataset.h!); if (!p) continue; const q = view.project({ x: p.p.x, y: p.p.y + p.c.height + 0.32, z: p.p.z }); t.style.left = q.x + 'px'; t.style.top = q.y + 'px'; t.style.visibility = p.joust ? 'hidden' : ''; }
     this.hintFor(w, devs);
   }
+  /** Long rallies get a counter that grows with every touch. */
+  private count(w: World, H: HTMLElement): void {
+    const n = !w.drill && (w.phase === 'rally' || (w.phase === 'point' && w.pt < 1.4)) && w.rally >= 8 ? w.rally : 0; if (n === this.counted) return; this.counted = n; if (!n) { this.countE?.remove(); this.countE = null; return; }
+    if (!this.countE?.isConnected) { this.countE = el('rly big'); H.append(this.countE); } const e = this.countE; e.innerHTML = `<b>${n}</b> touches`; e.style.fontSize = Math.min(2.6, 1.5 + (n - 8) * 0.09) + 'em'; e.classList.toggle('hot', n >= 15); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump');
+  }
+  private counted = 0; private countE: HTMLElement | null = null;
   private hintFor(w: World, devs: Device[]): void {
     const h = this.hint; if (!h) return; const hs = w.players.filter((p) => p.human >= 0); let k = '', p: Player | undefined = hs[0];
     if (this.hints && hs.length === 1 && p && !w.drill) {
