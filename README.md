@@ -49,7 +49,7 @@ The **Beach Tour** is four rounds on four courts. Win it to unlock the Champion 
 Winner stays on. Short sets to five against an endless line of challengers who get better, with stranger weather and balls as you go. It keeps your best run.
 
 ### Sandcastles
-One minute, a partner who never stops setting, and a beach full of castles across the net. Smash them with spikes, rolls and tips: red flags are worth 1, blue 2 and gold 3. Bringing something down with ball after ball multiplies the points, up to four times. Flatten the whole beach for a new one and 8 more seconds, but from the third on somebody comes up to block. Your best score is shown under the clock while you play.
+One minute, a partner who never stops setting, and a beach full of castles across the net. Smash them with spikes, rolls and tips: red flags are worth 1, blue 2 and gold 3. Bringing something down with ball after ball multiplies the points, up to four times. Flatten the whole beach for a new one and 8 more seconds, but from the third on somebody comes up to block. **For two:** a friend presses a button on another controller while you play, and the setting is up to them. Your best score is shown under the clock while you play.
 
 ### Choosing a serve
 The **jump serve** is the gamble: the hardest to pass, and the one most likely to miss. The **jump float** wobbles and wins the most free points. The **standing float** is steady, and the **sky ball** hardly ever misses. A well-timed pass takes most of the sting out of any of them.

@@ -71,3 +71,21 @@ test('Sandcastles: a miss ends the streak, a run of hits multiplies', () => {
   ball(0);
   assert.equal(g.mult, 1);
 });
+
+test('Sandcastles for two: the second player gets the pass, and the pair can score', () => {
+  let hits = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const w = new World({ ...game(seed).cfg, humans: [0, 1, -1, -1], seed }),
+      touched = [0, 0];
+    while (w.siege!.clock > 0 && w.time < 200) {
+      w.step([w.ai.think(w.players[0], 1 / 120), w.ai.think(w.players[1], 1 / 120)]);
+      for (const e of w.events) if (e.t === 'contact') touched[e.player]++;
+      w.events.length = 0;
+    }
+    assert.ok(touched[1] >= 8, `the setter touched ${touched[1]} balls`);
+    assert.ok(touched[0] >= 5, `the hitter touched ${touched[0]} balls`);
+    hits += w.siege!.razed;
+  }
+  assert.ok(hits > 12, `${hits} castles in four games`);
+  console.log(hits, 'castles in four games for two');
+});

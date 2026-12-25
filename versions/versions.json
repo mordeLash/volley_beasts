@@ -575,5 +575,15 @@
    "Kills and aces show the speed of the hit",
    "The hardest hit of the match is on the results screen, and your own best on the medals page"
   ]
+ },
+ {
+  "v": "v4.7",
+  "title": "Sandcastles for two",
+  "at": "2026-12-25 06:22",
+  "loc": 18109,
+  "notes": [
+   "A friend can join Sandcastles from another controller: one sets, one hits, with a best score for pairs",
+   "The source is laid out readably now, which is why it counts almost three times as many lines"
+  ]
  }
 ]

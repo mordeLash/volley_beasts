@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 interface Scene {
+  /** Commit to compare the code with, instead of the version before. */ from?: string;
   query: string;
   /** What an earlier visit saved. */ store?: object;
   /** Label at the top, when the bottom of the picture matters. */ top?: boolean;
@@ -177,7 +178,7 @@ async function record(r: Ver, i: number): Promise<void> {
   if (existsSync(file) && existsSync(file.replace('.mp4', '.json')) && only !== r.v) return;
   const t0 = Date.now(),
     clip = new Clip(file),
-    prev = i ? list[i - 1].v : '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+    prev = SCENES[r.v]?.[0]?.from ?? (i ? list[i - 1].v : '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   // 1. The code
   const diff = execFileSync('git', ['diff', '--unified=0', prev, r.v, '--', 'src', 'tests', 'tools'], {
       encoding: 'utf8',

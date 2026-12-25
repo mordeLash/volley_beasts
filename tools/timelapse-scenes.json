@@ -469,5 +469,19 @@
    "dur": 6.5,
    "pic": 5
   }
+ ],
+ "v4.7": [
+  {
+   "from": "2fe6ad5",
+   "query": "seed=4",
+   "store": {
+    "court": "sunset"
+   },
+   "js": "(()=>{const c=__cap;c.castles();c.input.queue.push({nav:'ok',dev:{kind:'kb',set:1}});c.advance(1/60);c.advance(1/60);const w=c.world,st=w.step.bind(w);w.step=()=>st([w.ai.think(w.players[0],1/120),w.ai.think(w.players[1],1/120)]);while(w.siege.razed<3&&w.siege.clock>20)c.skip(1/60);for(let i=0;i<10;i++)c.advance(1/60);document.querySelectorAll('.pop,.ann,.vsc,.rush').forEach((e)=>e.remove())})()",
+   "skip": 0.1,
+   "dur": 7,
+   "speed": 1.4,
+   "pic": 3
+  }
  ]
 }

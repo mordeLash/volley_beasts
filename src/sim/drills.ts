@@ -1,4 +1,4 @@
-import { type V3, v3 } from '../core/math.ts';
+import { type V3, v3, clamp } from '../core/math.ts';
 import { solveArc, solveDrive } from './ballistics.ts';
 import type { World, GameEvent } from './world.ts';
 import type { Player } from './player.ts';
@@ -201,6 +201,11 @@ export const DRILLS: Record<DrillId, Drill> = {
       const m = w.mate(me),
         s = w.siege!;
       s.next();
+      // With a second player the ball is only passed: setting it is their job.
+      if (m.human >= 0) {
+        const to = v3(me.side * clamp(Math.abs(m.p.x), 1, 2.4), 2.3, clamp(m.p.z, -2.8, 2.8));
+        return launch(w, v3(me.p.x, 1, me.p.z), to, 4.6, me.team, me.id, 1);
+      }
       launch(w, v3(m.p.x, 2, m.p.z), v3(me.side * 1, 2.6, s.balls < 3 ? 0.6 : w.rng.range(-1.2, 1.8)), 5.1, me.team, m.id, 2);
     },
     spar: (w, p, me) => p.slot === 0 && w.siege!.wave > 2 && me.state === 'air' && me.p.y > 0.25 && Math.abs(me.p.z - p.p.z) < 1.6,

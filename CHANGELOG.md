@@ -2,6 +2,12 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.7: Sandcastles for two
+_2026-12-25 06:22_
+
+- A friend can join Sandcastles from another controller: one sets, one hits, with a best score for pairs
+- The source is laid out readably now, which is why it counts almost three times as many lines
+
 ## v4.6: How fast was that?
 _2026-12-25 06:12_
 

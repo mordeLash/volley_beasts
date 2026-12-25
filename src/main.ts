@@ -48,6 +48,7 @@ const DEF = {
   wonWith: [] as string[],
   king: 0,
   forts: 0,
+  pairForts: 0,
   beast: 0,
   life: newCareer(),
   speed: 1,
@@ -824,8 +825,8 @@ function training(n = 0): void {
   ui.clear();
   ui.startHud(world);
 }
-/** Sandcastles: one player, one minute, and a computer partner who never stops setting. */
-function castles(): void {
+/** Sandcastles: one minute, and a computer partner who never stops setting, or a second player who does the setting. */
+function castles(who: Device[] = [input.last]): void {
   tour = false;
   king = 0;
   const id = CHAR_IDS[opt.beast % 4],
@@ -836,14 +837,14 @@ function castles(): void {
   venue(opt.court === 'gym' ? 'beach' : opt.court);
   replay.reset();
   ui.replay(false);
-  devs = [input.last];
+  devs = who;
   audio.ball = 'match';
   cfg = {
     chars: [
       [id, mate],
       [foes[1], foes[0]],
     ],
-    humans: [0, -1, -1, -1],
+    humans: [0, who.length > 1 ? 1 : -1, -1, -1],
     difficulty: 'normal',
     assist: opt.assist,
     drill: 'castles',
@@ -859,10 +860,11 @@ function castles(): void {
   overAt = 0;
   ui.clear();
   ui.startHud(world);
-  ui.siege(world, opt.forts);
+  ui.siege(world, opt[record()]);
   audio.play('whistle2');
   view.flyIn();
-  ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
+  if (who.length > 1) ui.announce('Two players!', 'one sets, one hits', 'gold');
+  else ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
 }
 /** Career totals for the top of the medals page. */
 function career(): [string, string][] {
@@ -881,11 +883,13 @@ function career(): [string, string][] {
     ...(f ? [['Favourite', f.name] as [string, string]] : []),
   ];
 }
+/** Pairs have a best score of their own. */
+const record = (): 'forts' | 'pairForts' => (devs.length > 1 ? 'pairForts' : 'forts');
 function castlesOver(sel = 0): void {
   const s = world.siege!,
-    best = s.score > opt.forts;
+    best = s.score > opt[record()];
   if (best) {
-    opt.forts = s.score;
+    opt[record()] = s.score;
     save();
   }
   if (s.score >= 40) medals.give('forts');
@@ -899,13 +903,13 @@ function castleMenu(best: boolean, sel = 0): void {
   const s = world.siege!;
   ui.menu(
     'dim',
-    `<div class="h big">${best ? 'New best!' : 'Time!'}</div><div class="logo big" style="font-size:7em"><b style="margin:0">${s.score}</b></div><div class="tag">${s.razed} castles with ${s.balls} balls${best ? '' : ` &nbsp;·&nbsp; best ${opt.forts}`}</div>`,
+    `<div class="h big">${best ? 'New best!' : 'Time!'}</div><div class="logo big" style="font-size:7em"><b style="margin:0">${s.score}</b></div><div class="tag">${s.razed} castles with ${s.balls} balls${best ? '' : ` &nbsp;·&nbsp; best ${opt[record()]}`}</div>${devs.length > 1 ? '' : '<div class="tag" style="margin-top:.3em;font-size:1em">A friend can join: press a button on another controller while you play</div>'}`,
     [
       {
         label: 'Again',
         act: () => {
           audio.play('ok');
-          castles();
+          castles(devs);
         },
       },
       {
@@ -950,7 +954,7 @@ function pause(): void {
       { label: 'Options', act: () => options(pause) },
       { label: 'Photo mode', act: photo },
       ...(world.siege
-        ? [{ label: 'Start again', act: () => castles() }]
+        ? [{ label: 'Start again', act: () => castles(devs) }]
         : world.drill
           ? [
               {
@@ -1537,7 +1541,7 @@ function advance(dt: number, draw = true): void {
   view.close = opt.close && !q.has('wide');
   view.still = !opt.shake;
   view.frame(world, Math.min(1, acc / DT), mode === 'pause' ? 0 : dt * (slow < 1 ? 0.6 : 1));
-  if (mode === 'match' && world.siege) ui.siege(world, opt.forts);
+  if (mode === 'match' && world.siege) ui.siege(world, opt[record()]);
   else if (mode === 'match' && world.drill) {
     ui.lesson(world, devs[0]);
     if (world.drillOk >= world.drill.need) {
@@ -1569,6 +1573,7 @@ function handleNav(): void {
     } else if (mode === 'select') navSelect(nav, dev);
     else if (mode === 'match') {
       if (nav === 'start') pause();
+      else if (nav === 'ok' && world.siege && devs.length === 1 && !same(dev, devs[0])) castles([devs[0], dev]);
     } else if (mode === 'photo') photoNav(nav);
     else if (mode === 'pause' && nav === 'start') resume();
     else if (!ui.nav(nav) && nav === 'back') ui.back();
