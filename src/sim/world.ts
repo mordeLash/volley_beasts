@@ -11,6 +11,8 @@ import { Siege } from './castles.ts';
 export type Phase = 'ready' | 'serve' | 'rally' | 'point' | 'over';
 export type Grade = 'perfect' | 'good' | 'ok' | 'poor';
 export type PointWhy = 'kill' | 'ace' | 'block' | 'out' | 'net' | 'tool' | 'tip' | 'dump' | 'fault' | 'antenna' | 'floor' | 'joust';
+/** Why a touch fell short: pressed too soon, too late, or too far from the ball. */
+export type Fault = 'early' | 'late' | 'far';
 export type GameEvent =
   | {
       t: 'contact';
@@ -22,6 +24,8 @@ export type GameEvent =
       special: boolean;
       serve?: ServeKind;
       note?: 'pancake' | 'chain';
+      /** What cost the most, when a touch was not perfect. */
+      why?: Fault;
     }
   | { t: 'block'; player: number; p: V3; edge: number; speed: number }
   | { t: 'body'; player: number; p: V3; speed: number }
@@ -1072,9 +1076,13 @@ export class World {
     // Perfect is a word to earn: the press has to come right before the ball does.
     const g = this.grade(q) === 'perfect' && !special && (held > (k === 'dig' ? 0.35 : 0.115) || q < 0.9) ? 'good' : this.grade(q);
     this.chain = g === 'perfect' ? this.chain + 1 : 0;
+    const far = 0.62 * (1 - pos),
+      soon = held > 0.2 ? 0.05 + 0.28 * (1 - tq) : held > 0.115 ? 0.045 : 0;
+    const fault: Fault | undefined =
+      g === 'perfect' || k === 'dig' || Math.max(far, soon) < 0.04 ? undefined : far > soon ? 'far' : 'early';
     this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
     if (kind === 'spike') p.stats.top = Math.max(p.stats.top, Math.hypot(v.x, v.y, v.z));
-    this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note });
+    this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note, why: fault });
     this.repath();
     if (kind === 'spike' || kind === 'tip' || kind === 'roll') this.ai.learn(p, b.p.z, this.land);
   }
@@ -1266,6 +1274,7 @@ export class World {
       player: p.id,
       kind: 'serve',
       grade: this.grade(q),
+      why: this.grade(q) === 'perfect' ? undefined : err < 0 ? 'early' : 'late',
       speed: Math.hypot(v.x, v.y, v.z),
       p: copy(b.p),
       special,

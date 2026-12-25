@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.9: Here is why
+_2026-12-25 06:47_
+
+- When a touch falls short the game says why: a little early, a little late, or get closer
+
 ## v4.8: Match point
 _2026-12-25 06:33_
 

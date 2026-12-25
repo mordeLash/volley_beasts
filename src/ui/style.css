@@ -1332,3 +1332,12 @@ tr.sep td {
     margin-top: -0.2em;
   }
 }
+.pop small {
+  display: block;
+  font:
+    800 0.64em/1 Nunito,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+  margin-top: -0.1em;
+}

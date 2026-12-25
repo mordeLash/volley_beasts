@@ -576,3 +576,44 @@ test('exactly one point decides a match, whatever its length', () => {
     assert.deepEqual([n, later, last], [1, 0, w.winner]);
   }
 });
+
+test('a touch says why it fell short', () => {
+  const setup = {
+    chars: [
+      ['capybara', 'platypus'],
+      ['panda', 'penguin'],
+    ] as [['capybara', 'platypus'], ['panda', 'penguin']],
+    humans: [0, -1, -1, -1],
+    seed: 3,
+  };
+  const first = (w: World, input: () => PInput): string => {
+    for (let k = 0; k < 4800; k++) {
+      w.step([input()]);
+      for (const e of w.events) if (e.t === 'contact' && e.player === 0) return `${e.grade} ${e.why}`;
+      w.events.length = 0;
+    }
+    return 'none';
+  };
+  // The computer does the running, but the button goes down as soon as the ball starts to fall.
+  const pass = new World({ ...setup, drill: 'pass' });
+  let down = false;
+  assert.match(
+    first(pass, () => {
+      const i = pass.ai.think(pass.players[0], 1 / 120);
+      down = pass.phase === 'rally' && (down || pass.ball.v.y < -1);
+      return { ...noInput(), mx: i.mx, mz: i.mz, touch: down };
+    }),
+    /(good|ok|poor) early$/,
+  );
+  const serve = (off: number): string => {
+    const w = new World({ ...setup, drill: 'serve' }),
+      p = w.players[0];
+    let k = 0;
+    return first(w, () => ({
+      ...noInput(),
+      hit: p.serve ? !p.serve.done && p.serve.t > p.serve.tc + off : w.phase === 'serve' && ++k % 20 < 3,
+    }));
+  };
+  assert.match(serve(-0.14), / early$/);
+  assert.match(serve(0.12), / late$/);
+});

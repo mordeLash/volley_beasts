@@ -797,7 +797,8 @@ export class UI {
         this.pop(
           view,
           up,
-          e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank',
+          (e.grade === 'perfect' ? 'Perfect!' : e.grade === 'good' ? 'Good' : e.grade === 'ok' ? 'OK' : late ? 'Mistimed' : 'Shank') +
+            (e.why && this.hints ? `<small>${{ early: 'a little early', late: 'a little late', far: 'get closer' }[e.why]}</small>` : ''),
           e.grade,
         );
       }
