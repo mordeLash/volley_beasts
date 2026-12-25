@@ -238,7 +238,7 @@ export class AI {
     else if (used === 1) {
       // Partner is setting: get off the net with room to run in.
       const z = Math.abs(p.p.z) < 0.7 ? (m.p.z > 0 ? -1.4 : 1.4) : p.p.z; this.go(p, i, s * 3.7, clamp(z, -2.7, 2.7));
-    } else this.go(p, i, s * 3.6, clamp(m.p.z * 0.45, -2.5, 2.5));
+    } else this.go(p, i, s * 2.9, clamp(m.p.z * 0.68 + Math.sign(p.p.z - m.p.z || 1) * 0.45, -2.8, 2.8)); // low and close, in case the block sends it straight back
   }
 
   private defend(p: Player, i: PInput, b: Brain, L: Level): void {
