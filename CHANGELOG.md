@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v2.9: Joust lesson
+_2026-12-25 02:13_
+
+- A tenth training lesson: win a joust above the net against a rival who always jumps with you
+- Tour rounds, menu hints and match setup are easier to read
+- The animals stay in full colour while you set up a match
+
 ## v2.8: Meet the beasts
 _2026-12-25 02:07_
 

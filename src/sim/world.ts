@@ -102,7 +102,7 @@ export class World {
     const seen = this.events.length;
     for (const p of this.players) {
       p.prev = copy(p.p); p.old = p.inp;
-      p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.drill?.frozen(p, this.me()) ? noInput() : this.ai.think(p, dt);
+      p.inp = p.human >= 0 ? { ...(inputs[p.human] ?? noInput()) } : this.drill?.frozen(p, this.me()) ? { ...noInput(), jump: !!this.drill.spar?.(this, p, this.me()) } : this.ai.think(p, dt);
     }
     if (this.phase === 'ready') this.readyStep(dt);
     for (const p of this.players) if (!p.joust) this.stepPlayer(p, dt);
@@ -312,8 +312,8 @@ export class World {
   // ---------------------------------------------------------------- jousts
   /** A full swing at a tight ball, straight into a rival's hands. A tip or a roll goes over them instead. */
   private handsInTheWay(p: Player, k: Intent): Player | null {
-    const b = this.ball.p; if (k !== 'spike' || p.armedSpecial || this.drill || Math.abs(b.x) > 0.9 || b.y < COURT.netH + 0.05) return null;
-    return this.players.find((q) => q.team !== p.team && q.blocking() && q.cool <= 0 && Math.abs(q.p.x) < 0.95 && Math.abs(q.p.z + q.lean * 0.34 - b.z) < 0.4 && q.p.y + q.c.reach > b.y - 0.12) ?? null;
+    const b = this.ball.p; if (k !== 'spike' || p.armedSpecial || (this.drill && this.drill.id !== 'joust') || Math.abs(b.x) > 0.9 || b.y < COURT.netH + 0.05) return null;
+    return this.players.find((q) => q.team !== p.team && q.blocking() && q.cool <= 0 && Math.abs(q.p.x) < 0.95 && Math.abs(q.p.z + q.lean * 0.34 - b.z) < 0.4 && q.p.y + q.c.reach > b.y - (this.drill ? 0.45 : 0.12)) ?? null;
   }
   private startJoust(p: Player, q: Player): void {
     const b = this.ball; this.heavy = this.feint = this.sting = 0; b.float = 0;

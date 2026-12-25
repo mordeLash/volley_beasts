@@ -3,9 +3,9 @@ import { solveArc, solveDrive } from './ballistics.ts';
 import type { World, GameEvent } from './world.ts';
 import type { Player } from './player.ts';
 
-export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'dump' | 'fake' | 'serve' | 'block' | 'dive';
+export type DrillId = 'pass' | 'set' | 'spike' | 'shots' | 'dump' | 'fake' | 'serve' | 'block' | 'joust' | 'dive';
 /** Practice feeds: each drill puts the ball in play from the moment it wants to teach. */
-export interface Drill { id: DrillId; need: number; home: (p: Player, me: Player) => V3; frozen: (p: Player, me: Player) => boolean; feed: ((w: World, me: Player) => void) | null; ok: (e: GameEvent, w: World, me: Player) => boolean }
+export interface Drill { id: DrillId; need: number; home: (p: Player, me: Player) => V3; frozen: (p: Player, me: Player) => boolean; feed: ((w: World, me: Player) => void) | null; ok: (e: GameEvent, w: World, me: Player) => boolean; /** When a frozen rival should jump. */ spar?: (w: World, p: Player, me: Player) => boolean }
 
 const foe = (p: Player, me: Player): boolean => p.team !== me.team;
 function launch(w: World, from: V3, to: V3, apex: number, team: 0 | 1, last: number, touches: number): void {
@@ -36,6 +36,11 @@ export const DRILLS: Record<DrillId, Drill> = {
   block: { id: 'block', need: 2, frozen: () => false, home: (p, me) => (p === me ? v3(p.side * 0.9, 0, 0.3) : p.team === me.team ? v3(p.side * 5, 0, -0.5) : p.slot ? v3(p.side * 1.1, 0, -2) : v3(p.side * 3.4, 0, 0.4)),
     feed: (w, me) => { const h = w.players[me.team ? 0 : 2], m = w.mate(h); launch(w, v3(m.p.x, 2, m.p.z), v3(h.side * 0.85, 2.6, 0.3), 5.6, h.team, m.id, 2); },
     ok: (e, _w, me) => e.t === 'block' && e.player === me.id },
+  // A set right on top of the net, and a rival who always goes up with you.
+  joust: { id: 'joust', need: 2, frozen: foe, home: (p, me) => (p === me ? v3(p.side * 3.4, 0, 0) : p.team === me.team ? v3(p.side * 1.3, 0, -2.4) : p.slot ? v3(p.side * 5.6, 0, 1.2) : v3(p.side * 0.62, 0, 0)),
+    feed: (w, me) => { const m = w.mate(me); launch(w, v3(m.p.x, 2, m.p.z), v3(me.side * 0.5, 2.6, 0), 5.4, me.team, m.id, 2); },
+    spar: (_w, p, me) => p.slot === 0 && me.state === 'air' && me.p.y > 0.12 && Math.abs(me.p.x) < 2.2,
+    ok: (e, _w, me) => e.t === 'jousted' && e.player === me.id && !e.even },
   dive: { id: 'dive', need: 2, frozen: foe, home: (p, me) => DRILLS.pass.home(p, me),
     feed: (w, me) => {
       // A driven ball just out of running range, to one side or the other.
@@ -44,4 +49,4 @@ export const DRILLS: Record<DrillId, Drill> = {
     },
     ok: (e, _w, me) => e.t === 'contact' && e.player === me.id && e.kind === 'dig' },
 };
-export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'dump', 'fake', 'serve', 'block', 'dive'];
+export const DRILL_ORDER: DrillId[] = ['pass', 'set', 'spike', 'shots', 'dump', 'fake', 'serve', 'block', 'joust', 'dive'];

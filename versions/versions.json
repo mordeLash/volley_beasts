@@ -344,5 +344,16 @@
    "Compact cards",
    "Pictures in the version gallery show what was new"
   ]
+ },
+ {
+  "v": "v2.9",
+  "title": "Joust lesson",
+  "at": "2026-12-25 02:13",
+  "loc": 4222,
+  "notes": [
+   "A tenth training lesson: win a joust above the net against a rival who always jumps with you",
+   "Tour rounds, menu hints and match setup are easier to read",
+   "The animals stay in full colour while you set up a match"
+  ]
  }
 ]

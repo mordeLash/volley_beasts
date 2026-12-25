@@ -72,6 +72,7 @@ export class UI {
       fake: ['The fake', `Jump as if to spike the second touch, then ${g('set')} in the air. In a match the blocker jumps with you, and your partner has a clear net.`],
       serve: ['Serve', `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`],
       block: ['Block', `Line up with the hitter and ${g('jump')} jump just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`],
+      joust: ['Joust', `The set is right on the net and a rival jumps with you. Jump, ${g('hit')} into their hands, then hammer any hit button to shove the ball down on their side.`],
       dive: ['Dive', `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`] };
     this.coach(`${T[id][0]} ${sp(w.drillOk)}`, T[id][1]);
   }

@@ -173,6 +173,7 @@ export class AI {
     const w = this.w, r = w.rng, f = -p.side, L0 = w.drill?.id === 'block' ? w.players.find((q) => q.human >= 0) : undefined;
     // The blocking lesson: always a full swing, straight at the learner.
     if (L0 && L0.team !== p.team) return { b: 'hit', x: 0.4 * f, z: clamp(w.ball.p.z / 3.6 + r.gauss() * 0.03, -0.9, 0.9) };
+    if (w.drill?.id === 'joust') return { b: 'hit', x: 0.4 * f, z: 0 };
     const foes = w.players.filter((q) => q.team !== p.team), ball = w.ball.p;
     let best = { b: 'hit' as Shot, x: 0.3 * f, z: 0 }, top = -1e9;
     for (const s of [['hit', 0.7, -0.85], ['hit', 0.7, 0.85], ['hit', 0.4, 0], ['hit', -0.5, -0.9], ['hit', -0.5, 0.9], ['touch', 0, -0.7], ['touch', 0, 0.7], ['touch', 0, 0], ['touch', 0.7, -0.8], ['touch', 0.7, 0.8], ['dive', 0.6, -0.8], ['dive', 0.6, 0.8]] as [Shot, number, number][]) {
