@@ -1,4 +1,5 @@
 import { Rng } from '../core/math.ts';
+import type { CharId } from '../sim/characters.ts';
 interface Song { id: string; bpm: number; swing: number; ch: number[][]; root: number[]; scale: number[] }
 const SONGS: Record<string, Song> = {
   beach: { id: 'beach', bpm: 112, swing: 0.14, ch: [[60, 64, 67, 72], [55, 62, 67, 71], [57, 64, 69, 72], [53, 60, 65, 69]], root: [36, 43, 45, 41], scale: [79, 81, 84, 86, 88, 91] },
@@ -39,6 +40,11 @@ export class Audio {
     const c = this.ctx!, s = c.createOscillator(); s.type = type; s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(g).connect(to ?? this.sfx); s.start(t); s.stop(t + dur + 0.02);
   }
   ball = 'match'; private song = SONGS.beach;
+  /** Two short syllables, higher or lower by animal. Rising to claim a ball or call a shot, falling to leave it. */
+  voice(id: CharId, up = true, v = 1): void {
+    if (!this.ctx) return; const t = this.ctx.currentTime + 0.005, f = { capybara: 370, platypus: 280, penguin: 560, panda: 205 }[id] * (0.96 + Math.random() * 0.08), k = up ? 1.32 : 0.78;
+    for (const [d, a, b] of [[0, f, f * 1.06], [0.11, f * k, f * k * (up ? 1.12 : 0.86)]]) { this.o(t + d, 0.1, 'triangle', a, b, 0.42 * v); this.o(t + d, 0.085, 'sine', a * 2, b * 2, 0.16 * v); this.o(t + d, 0.05, 'sawtooth', a, b, 0.05 * v); }
+  }
   play(k: 'spike' | 'bump' | 'set' | 'tip' | 'block' | 'net' | 'tape' | 'sand' | 'whistle' | 'whistle2' | 'cheer' | 'aww' | 'move' | 'ok' | 'back' | 'jump' | 'dive' | 'special' | 'perfect' | 'whoosh' | 'strain' | 'post' | 'clap' | 'rocket', p = 1, at = -1): void {
     if (!this.ctx) return; const t = at >= 0 ? at : this.ctx.currentTime, v = Math.min(1.2, p), j = 0.94 + Math.random() * 0.12;
     // A coconut knocks, a beach ball booms.

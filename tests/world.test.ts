@@ -51,7 +51,7 @@ test('every tour round can be played to the end, with rival names and the right 
 });
 test('three perfect touches in a row make a harder spike', () => {
   const by: Record<string, number[]> = { chain: [], plain: [] };
-  for (let s = 0; s < 26; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda') by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
+  for (let s = 0; s < 40; s++) { const w = new World({ chars: [['platypus', 'panda'], ['platypus', 'panda']], difficulty: 'pro', points: 11, seed: 70 + s }); while (w.phase !== 'over' && w.time < 900) { w.step(); for (const e of w.events) if (e.t === 'contact' && e.kind === 'spike' && e.grade === 'perfect' && !e.special && w.players[e.player].c.id === 'panda' && Math.abs(w.land.x) > 4.8) by[e.note === 'chain' ? 'chain' : 'plain'].push(e.speed); w.events.length = 0; } }
   const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(by.chain.length > 5 && by.plain.length > 5, `${by.chain.length} ${by.plain.length}`); assert.ok(avg(by.chain) > avg(by.plain) + 0.4, `${avg(by.chain)} vs ${avg(by.plain)}`);
 });
 
@@ -90,4 +90,15 @@ test('a tip goes over the hands instead of jousting', () => { for (let s = 0; s 
 test('snow is slippery for everyone but the penguin', () => {
   const run = (id: string, snow: boolean): number => { const w = new World({ chars: [[id, 'capybara'], ['capybara', 'capybara']], humans: [0, -1, -1, -1], snow } as never), p = w.players[0]; w.phase = 'rally'; w.ball.live = true; w.ball.p = { x: 5, y: 9, z: 0 }; w.ball.v = { x: 0, y: 6, z: 0 }; w.lastTeam = 1; w.repath(); p.p = { x: -6, y: 0, z: 0 }; p.v = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 18; i++) w.step([{ ...noInput(), mx: 1 }]); return p.v.x; };
   assert.ok(run('capybara', true) < run('capybara', false) * 0.75); assert.equal(run('penguin', true), run('penguin', false));
+});
+
+test('defenders learn a hitter who keeps going to the same spot but not a varied one', () => {
+  const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], seed: 5 }), h = w.players[0], at = (x: number, z: number): void => w.ai.learn(h, 2, v3(x, 0, z));
+  at(3.6, 3); assert.equal(w.ai.sure(h), 0, 'one ball proves nothing'); at(3.7, 3.1); at(3.5, 2.9); assert.ok(w.ai.sure(h) > 0.7, `${w.ai.sure(h)}`);
+  at(7, -3); at(2, 3); at(7.4, 2); at(3.5, -3); assert.ok(w.ai.sure(h) < 0.35, `${w.ai.sure(h)}`);
+});
+
+test('a computer partner calls the open shot in time, and only for a person with assist on', () => {
+  const run = (assist: boolean, human: boolean): number => { const w = new World({ chars: [['capybara', 'platypus'], ['penguin', 'panda']], humans: [human ? 0 : -1, -1, -1, -1], assist, points: 5, seed: 4 }); let n = 0; while (w.phase !== 'over' && w.time < 400) { w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []); for (const e of w.events) if (e.t === 'call') { n++; assert.equal(e.player, 1); assert.ok(Math.abs(e.z) <= 1 && Math.abs(e.x) <= 1); } w.events.length = 0; } return n; };
+  assert.ok(run(true, true) > 0); assert.equal(run(false, true), 0); assert.equal(run(true, false), 0);
 });

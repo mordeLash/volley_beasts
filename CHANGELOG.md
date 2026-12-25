@@ -2,6 +2,16 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.0: Mind games
+_2026-12-25 02:40_
+
+- Computer defenders learn where you keep hitting and wait for you there, so mixing up your shots pays
+- Blocker and defender swap line and angle on some plays
+- Your computer partner calls the open shot, with an arrow for the stick
+- A sharp cut shot is now slower, as in real life: it used to score nine times out of ten
+- On serves the hitting hand really meets the ball
+- The animals have voices
+
 ## v2.9: Joust lesson
 _2026-12-25 02:13_
 

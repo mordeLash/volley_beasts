@@ -355,5 +355,19 @@
    "Tour rounds, menu hints and match setup are easier to read",
    "The animals stay in full colour while you set up a match"
   ]
+ },
+ {
+  "v": "v3.0",
+  "title": "Mind games",
+  "at": "2026-12-25 02:40",
+  "loc": 4299,
+  "notes": [
+   "Computer defenders learn where you keep hitting and wait for you there, so mixing up your shots pays",
+   "Blocker and defender swap line and angle on some plays",
+   "Your computer partner calls the open shot, with an arrow for the stick",
+   "A sharp cut shot is now slower, as in real life: it used to score nine times out of ten",
+   "On serves the hitting hand really meets the ball",
+   "The animals have voices"
+  ]
  }
 ]

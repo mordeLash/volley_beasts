@@ -158,6 +158,7 @@ function onEvent(e: GameEvent): void {
     case 'point': if (live && !world.drill) { audio.play('whistle'); audio.play(e.why === 'fault' || e.why === 'out' || e.why === 'net' ? 'aww' : 'cheer', world.rally > 8 ? 1.1 : 0.75); if (!world.drill && ['kill', 'ace', 'block', 'tool', 'joust'].includes(e.why)) { slow = 0.32; slowFor = 0.42; } if (live && opt.replays && !world.drill && !q.has('noreplay')) { const c = e.p.y < 0.01 && !e.why.startsWith('f') && e.why !== 'net' && e.why !== 'block' ? Replay.margin(e.p) : null; if (c) { want = 2; call = c.cm > 0 ? `OUT by ${c.cm} cm` : `IN by ${Math.max(1, -c.cm)} cm`; view.spot = { x: e.p.x, z: e.p.z }; } else if (replay.wants(world, e.why, lastSpecial)) want = 1; } for (const p of world.players) buzz(p.id, p.team === e.team ? 0.4 : 0.15, 0.3, 220); } break;
     case 'jump': audio.play('jump', vol); break; case 'dive': audio.play('dive', vol); break; case 'toss': audio.play('set', vol); break; case 'swing': case 'whiff': audio.play('whoosh', vol); break;
     case 'emote': audio.play('perfect', 0.6); break;
+    case 'call': if (live) audio.voice(world.players[e.player].c.id); break;
     case 'five': audio.play('clap', vol); break;
     case 'drill': audio.play('perfect'); audio.play('cheer', 0.5); break;
     case 'timeSlow': if (live) { slow = 0.4; slowFor = 0.5; } break;
@@ -169,7 +170,7 @@ function onEvent(e: GameEvent): void {
 function incoming(from: number, kind: string): void {
   const t = world.toPlay; if (world.players[from].team === t || world.phase !== 'rally') return; const us = world.players.filter((p) => p.team === t), h = us.filter((p) => p.human >= 0); if (!h.length) return;
   if (opt.assist && kind === 'spike' && slowFor <= 0) { slow = 0.55; slowFor = 0.3; }
-  if (h.length === 1) { const m = us.find((p) => p.human < 0)!, mine = world.chaser[t] === m.id; ui.pop(view, { x: m.p.x, y: m.p.y + m.c.height + 0.45, z: m.p.z }, mine ? 'Mine!' : 'Yours!', mine ? 'good' : ''); }
+  if (h.length === 1) { const m = us.find((p) => p.human < 0)!, mine = world.chaser[t] === m.id; ui.pop(view, { x: m.p.x, y: m.p.y + m.c.height + 0.45, z: m.p.z }, mine ? 'Mine!' : 'Yours!', mine ? 'good' : ''); audio.voice(m.c.id, mine, 0.7); }
 }
 /** After the last point: rematch options, or the next stop on the tour. */
 function finish(): void {

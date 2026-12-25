@@ -29,6 +29,9 @@ const BTN: Record<ServeKind, 'hit' | 'set' | 'jump' | 'touch'> = { jump: 'hit', 
 export class AI {
   w: World; level: Difficulty; brains: Brain[]; blocker: [number, number] = [0, 2]; private seenOwn = -1;
   private custom?: Level;
+  /** Where each player's attacks have been going: across the court (+ is down their line) and how deep, with the spread. */
+  knew = [-9, -9, -9, -9]; // when each defender last committed to a guess
+  habits = [0, 1, 2, 3].map(() => ({ n: 0, z: 0, d: 0, v: 0 }));
   constructor(w: World, level: Difficulty, custom?: Level) {
     this.w = w; this.level = level; this.custom = custom;
     this.brains = [0, 1, 2, 3].map(() => ({ cid: -1, jit: 0, r: 0, r2: 0, leave: 0, dump: false, quick: false, fake: false, shot: null, fired: false, jumped: false, going: false, serveAt: 0, serveKind: 'float', sx: 0, sz: 0 }));
@@ -39,6 +42,17 @@ export class AI {
     const mateHuman = this.w.players[p.id ^ 1].human >= 0;
     return LEVELS[mateHuman && (this.level === 'easy' || this.level === 'normal') ? 'hard' : this.level];
   }
+
+  learn(h: Player, from: number, land: V3): void {
+    if (land.x * h.side > -0.4) return; const m = this.habits[h.id], z = land.z * Math.sign(from || 1), d = Math.min(8, Math.abs(land.x)), k = 1 / (Math.min(m.n, 3) + 1);
+    if (m.n) m.v += k * ((z - m.z) ** 2 + (d - m.d) ** 2 - m.v); m.z += k * (z - m.z); m.d += k * (d - m.d); m.n++;
+  }
+  /** How sure the defence is of what is coming: nothing after one ball, a lot after three to the same spot. */
+  sure(h: Player): number { const m = this.habits[h.id]; return m.n < 2 ? 0 : (1 - 0.7 / m.n) * clamp(1.5 - Math.sqrt(m.v) / 1.5, 0, 1); }
+
+  /** The fingers behind the blocker's back: usually the block takes the line and the defender the angle, but on some plays they swap. */
+  private signal(): boolean { const k = Math.sin(this.w.contactId * 12.9898 + this.w.players[0].c.height * 7) * 43758.5453; return k - Math.floor(k) < 0.4; }
+  private trust(h: Player, L: Level): number { return this.sure(h) * (0.1 + 0.86 * Math.sqrt(L.iq)); }
 
   /** How hard the computer pushes in a joust. */
   shove(p: Player): number { return 0.24 + 0.52 * this.lv(p).iq ** 0.8; }
@@ -196,6 +210,18 @@ export class AI {
     return best;
   }
 
+  /** What a partner sees from below while the hitter goes up: the shot with the most room, or none that stands out. */
+  read(h: Player, hit: V3): { b: Shot; x: number; z: number; free: boolean } {
+    const w = this.w, f = -h.side, foes = w.players.filter((q) => q.team !== h.team), up = foes.find((q) => Math.abs(q.p.x) < 1.7 && Math.abs(q.p.z - hit.z) < 1.5) ?? null; let best = { b: 'hit' as Shot, x: 0.4 * f, z: 0, free: !up }, top = -1e9;
+    for (const [b, x, z] of [['hit', 0.55, -0.85], ['hit', 0.55, 0.85], ['hit', -0.6, -0.9], ['hit', -0.6, 0.9], ['touch', 0, -0.6], ['touch', 0, 0.6]] as [Shot, number, number][]) {
+      const tx = f * (b === 'touch' ? 2.1 : 5.4 + (x > 0 ? x * 2.05 : x * 2.9)), tz = z * 3.65; let room = 9;
+      for (const q of foes) if (q !== up) room = Math.min(room, Math.hypot(tx - q.p.x - q.v.x * 0.2, tz - q.p.z - q.v.z * 0.2));
+      const cross = lerp(hit.z, tz, Math.abs(hit.x) / (Math.abs(hit.x) + Math.abs(tx))), wall = up ? clamp(1 - Math.abs(cross - up.p.z - up.v.z * 0.2) / 0.75, 0, 1) : 0;
+      const v = room * (b === 'touch' ? 0.6 : 1) - (b === 'hit' && x < 0 ? 0.7 : 0) - wall * (b === 'touch' ? 0.4 : 3.2); if (v > top) { top = v; best = { b, x: x * f, z, free: !up }; }
+    }
+    return best;
+  }
+
   private support(p: Player, i: PInput, used: number): void {
     const w = this.w, m = w.mate(p), s = p.side;
     if (used === 0) this.go(p, i, s * 2.1, clamp(m.p.z * 0.3 + p.p.z * 0.35, -2, 2));
@@ -219,7 +245,10 @@ export class AI {
     const threat = !!q && Math.abs(q.p.x) < 3 && q.top > COURT.netH + 0.45 && (used === 2 || b.r < 0.25 * L.iq);
     if (isB && !serving) {
       if (q && used === 2 && !threat) { this.go(p, i, s * 4.2, clamp(q.p.z * 0.5, -2, 2)); return; }
-      const z = q ? q.p.z * 0.93 + (b.r2 - 0.5) * (0.9 - 0.7 * L.iq) : clamp(w.ball.p.z * 0.4, -1.6, 1.6), d = this.go(p, i, s * (threat ? 0.5 : 0.95), clamp(z, -3.4, 3.4), 0.25);
+      let z = q ? q.p.z * 0.93 + (b.r2 - 0.5) * (0.9 - 0.7 * L.iq) : clamp(w.ball.p.z * 0.4, -1.6, 1.6);
+      if (q && this.signal()) z -= Math.sign(q.p.z || 1) * 0.45;
+      if (q) { const m = this.habits[h.id], x = Math.abs(q.p.x); z = lerp(z, lerp(q.p.z, m.z * Math.sign(q.p.z || 1), x / (x + Math.max(1, m.d))), this.trust(h, L)); }
+      const d = this.go(p, i, s * (threat ? 0.5 : 0.95), clamp(z, -3.4, 3.4), 0.25);
       if (threat && d < 1.2) {
         const lead = tUp(p.c) * 0.9 + CROUCH - 0.03 + b.jit;
         const going = h.state === 'air' || h.state === 'crouch' || b.r < 0.3 * (1 - L.iq);
@@ -232,8 +261,10 @@ export class AI {
     const blk = w.players[this.blocker[p.team]], up = Math.abs(blk.p.x) < 1.8 && !serving;
     if (up) {
       // One up, one back: stand in the lane the block leaves open.
-      const z = q ? clamp(-Math.sign(blk.p.z - q.p.z * 0.6 || 1) * 0.9 - q.p.z * 0.35, -2.4, 2.4) : clamp(-blk.p.z * 0.4, -1.5, 1.5);
-      this.go(p, i, s * 4.9, z);
+      const z = q ? this.signal() ? clamp(Math.sign(q.p.z || 1) * 1.5 + q.p.z * 0.35, -2.7, 2.7) : clamp(-Math.sign(blk.p.z - q.p.z * 0.6 || 1) * 0.9 - q.p.z * 0.35, -2.4, 2.4) : clamp(-blk.p.z * 0.4, -1.5, 1.5);
+      // Seen this one before: go to where this hitter keeps putting it.
+      const m = this.habits[h.id], sure = used >= 1 ? this.trust(h, L) : 0, k = q && used === 2 ? (b.r < sure ? 1 : 0) : sure * 0.5; if (k === 1) this.knew[p.id] = w.time; // like a goalkeeper: pick a side, never stand in between
+      this.go(p, i, s * lerp(4.9, clamp(m.d + 0.45, 2.6, 6.4), k), lerp(z, clamp(m.z * Math.sign((q ? q.p.z : h.p.z) || 1), -3, 3), k));
     } else {
       const m = w.mate(p), up2 = p.p.z === m.p.z ? p.slot === 0 : p.p.z < m.p.z; this.go(p, i, s * (serving ? 5.4 : 5), up2 ? -1.9 : 1.9);
     }

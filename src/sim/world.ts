@@ -16,10 +16,11 @@ export type GameEvent =
   | { t: 'body'; player: number; p: V3; speed: number }
   | { t: 'ball'; kind: BallHit['kind']; p: V3; n: V3; speed: number }
   | { t: 'point'; team: 0 | 1; why: PointWhy; player: number; p: V3; inside: boolean }
-  | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready'; player: number; p: V3 }
+  | { t: 'jump' | 'land' | 'dive' | 'toss' | 'whiff' | 'swing' | 'stun' | 'ready' | 'read'; player: number; p: V3 }
   | { t: 'joust' | 'jousted'; player: number; rival: number; p: V3; even: boolean }
   | { t: 'five'; p: V3 }
   | { t: 'emote'; player: number; kind: number }
+  | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free'; x: number; z: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'set' | 'match'; team: 0 | 1 };
 
@@ -51,7 +52,7 @@ export class World {
   attacker = -1; heavy = 0; rally = 0; contactId = 0; contactT = 0;
   winner: 0 | 1 | -1 = -1;
   path: PathPoint[] = []; pathT = 0; land: V3 = v3(); landT = 0;
-  toPlay: 0 | 1 = 0; chaser: [number, number] = [0, 2];
+  private called = -1; toPlay: 0 | 1 = 0; chaser: [number, number] = [0, 2];
   events: GameEvent[] = [];
   ai: AI;
   holder = -1; crossed = false;
@@ -109,6 +110,7 @@ export class World {
     this.separate();
     if (this.joust) this.stepJoust(dt); else if (this.ball.live) this.stepLive(dt);
     else if (this.holder >= 0) this.carry(this.players[this.holder]);
+    if (this.cfg.assist && !this.drill) this.shout();
     if (this.drill && !this.drillHit) for (let k = seen; k < this.events.length; k++) if (this.drill.ok(this.events[k], this, this.me())) { this.drillHit = true; this.drillOk++; this.emit({ t: 'drill' }); break; }
     if (this.phase === 'point' && this.pt > (this.drill ? 1.1 : 2.6)) this.nextPoint();
   }
@@ -309,6 +311,15 @@ export class World {
     const rival = this.handsInTheWay(p, k); if (rival) this.startJoust(p, rival); else this.contact(p, k, 1 - Math.sqrt(Math.min(1, Math.min(c, was))));
   }
 
+  /** Just before a person goes up to hit, the computer partner who set them calls the open shot, as beach players do. */
+  private shout(): void {
+    if (this.phase !== 'rally' || this.touches !== 2 || this.called === this.contactId || this.lastTeam !== this.toPlay || this.lastPlayer < 0) return;
+    const m = this.players[this.lastPlayer], h = this.mate(m); if (m.human >= 0 || h.human < 0) return;
+    const q = this.ai.when(h, spikeY(h.c)); if (!q || q.t > 0.62 || q.t < 0.2 || Math.abs(q.p.x) > 3.4 || Math.hypot(q.p.x - h.p.x, q.p.z - h.p.z) > 3) return;
+    this.called = this.contactId; const c = this.ai.read(h, q.p), fwd = c.x * -h.side;
+    this.emit({ t: 'call', player: m.id, shot: c.b === 'touch' ? 'tip' : c.free ? 'free' : fwd < 0 ? 'cut' : Math.abs(q.p.z) > 0.5 && q.p.z * c.z > 0 ? 'line' : 'angle', x: c.b === 'touch' ? -h.side * 0.35 : c.x, z: c.z });
+  }
+
   // ---------------------------------------------------------------- jousts
   /** A full swing at a tight ball, straight into a rival's hands. A tip or a roll goes over them instead. */
   private handsInTheWay(p: Player, k: Intent): Player | null {
@@ -406,6 +417,7 @@ export class World {
         const dep = clamp(1.7 + (fwd < -0.3 ? 1.6 : 0) + (1 - q) * 1.4 + r.gauss() * e2, -1.4, 8.6);
         v = shank ? solveArc(b.p, v3(s * dep, 0.8, z + r.gauss() * e2), b.p.y + 0.45 + r.next() * 1.5) : solveArc(b.p, v3(s * dep, 1.9, z + r.gauss() * e2), Math.max(b.p.y + 1.2, 4.4 + q * 0.7 + (k === 'dig' ? -0.5 : 0) + r.gauss() * 0.3));
       }
+      if (fresh && this.attacker >= 0 && this.players[this.attacker].human >= 0 && this.players[this.attacker].team !== p.team && this.time - this.ai.knew[p.id] < 0.9) this.emit({ t: 'read', player: p.id, p: copy(p.p) });
       if (fresh && inSpeed > 13) { p.stats.digs++; this.gain(p, 14); }
       if (heavy && !special) { p.go('stun'); p.v.x = s * 3.4; this.emit({ t: 'stun', player: p.id, p: copy(p.p) }); }
       w = v3(r.gauss() * 3, r.gauss() * 3, r.gauss() * 3);
@@ -430,6 +442,8 @@ export class World {
         let side = 0, top = stand ? 22 : 26 + 8 * c.control, target = over(5.4 + (fwd > 0 ? fwd * 2.05 : fwd * 2.9), z, miss * (stand ? 0.8 : 1));
         // A ball placed just so lets the hitter swing right through it: the setter's skill shows in the partner's spike.
         if (setter) sp *= 1 + 0.2 * (setter.c.set - 0.7);
+        // The sharper the angle, the softer the swing has to be: a cut shot trades pace for a short corner.
+        if (fwd < 0) sp *= 1 + 0.55 * fwd;
         if (k === 'spike' && this.chain >= 2) { sp *= 1.06; note = 'chain'; this.gain(p, 10); }
         let margin = 0.05 + 0.1 * r.next() - (1 - q) * 0.22 * r.next();
         if (special && !stand) {
@@ -451,7 +465,7 @@ export class World {
     // Perfect is a word to earn: the press has to come right before the ball does.
     const g = this.grade(q) === 'perfect' && !special && (held > (k === 'dig' ? 0.35 : 0.115) || q < 0.9) ? 'good' : this.grade(q); this.chain = g === 'perfect' ? this.chain + 1 : 0; this.gain(p, g === 'perfect' ? 9 : g === 'good' ? 5 : 2);
     this.emit({ t: 'contact', player: p.id, kind, grade: g, speed: Math.hypot(v.x, v.y, v.z), p: copy(b.p), special, note });
-    this.repath();
+    this.repath(); if (kind === 'spike' || kind === 'tip' || kind === 'roll') this.ai.learn(p, b.p.z, this.land);
   }
 
   /** Where the stick is currently aiming, for the on-court target. */
