@@ -527,5 +527,14 @@
   "notes": [
    "The play of the match can be saved as a video, with sound: press the special button while it plays"
   ]
+ },
+ {
+  "v": "v4.3.1",
+  "title": "Crowd in the replays",
+  "at": "2026-12-25 05:38",
+  "loc": 5023,
+  "notes": [
+   "Fixed: spectators vanished in every replay, ever since they first came to the beach in v0.6"
+  ]
  }
 ]

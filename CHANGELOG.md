@@ -2,6 +2,11 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v4.3.1: Crowd in the replays
+_2026-12-25 05:38_
+
+- Fixed: spectators vanished in every replay, ever since they first came to the beach in v0.6
+
 ## v4.3: Save the clip
 _2026-12-25 05:34_
 
