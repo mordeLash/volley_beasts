@@ -52,7 +52,7 @@ export class UI {
   fam(): Family { return this.input.family(this.input.last); }
   g(a: keyof (typeof GLYPH)['xbox']): string { return glyph(this.fam(), a); }
 
-  title(): void { this.show('', `<div class="logo big">Beach<b>Beasts</b></div><div class="tag go pulse">Press ${this.g('ok')} to play</div><div class="foot">Controller or keyboard. Up to four players.</div>`); }
+  title(): void { this.show('ttl', `<div class="logo big">Beach<b>Beasts</b></div><div class="tag go pulse">Press ${this.g('ok')} to play</div><div class="foot">Controller or keyboard. Up to four players.</div>`); }
 
   // ---- character select: the animals themselves are 3D; these are the cards under them
   select(seats: Seat[], partner: number | null, msg: string, styles: string[]): void {

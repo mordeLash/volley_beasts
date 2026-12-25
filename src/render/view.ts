@@ -14,6 +14,8 @@ import { Rig } from './rig.ts';
 import { Trophy } from './trophy.ts';
 import { canvasTex, ink, INKS, paint, toon } from './toon.ts';
 
+/** Title shots: where the camera stands and how much it follows the ball. Null is the wide view. */
+const SHOTS: ([number, number, number, number] | null)[] = [null, [-5.4, 1.2, 9.6, 0.6], [5.6, 1.6, 9.2, 0.6], [-8.6, 2.4, 7.4, 0.45], [1.6, 0.8, 9.9, 0.65]];
 /** How far round photo mode may swing: the painted scenery stops behind the players. */
 const PHOTO_YAW = 1.55;
 export type CamMode = 'photo' | 'line' | 'replay' | 'match' | 'title' | 'select' | 'win';
@@ -111,11 +113,18 @@ export class View {
     else if (this.mode === 'replay') { const e = replayEye(b, this.replaySide, this.far, wide); at.copy(e.at as THREE.Vector3); pos.copy(e.pos as THREE.Vector3); k = damp(5, dt); }
     else if (this.mode === 'line') { const q = this.spot, cl = clamp(1 - this.lineT / 0.7, 0, 1); this.lineT += dt; at.set(q.x + (b.x - q.x) * cl * 0.4, 0.1 + cl * b.y * 0.3, q.z); pos.set(q.x + (Math.abs(q.x) > COURT.halfL - 0.5 ? -Math.sign(q.x) * 0.5 : 0.7), 2.1 + cl * 1.6, q.z + 2.5 + cl * 2.4); k = damp(7, dt); }
     else if (this.mode === 'photo') { const q = this.ph, c = Math.cos(q.pitch); at.set(q.x, q.y, q.z); const lim = this.venue === 'gym' ? 16 : 19; pos.set(clamp(q.x + Math.sin(q.yaw) * c * q.dist, -lim, lim), clamp(q.y + Math.sin(q.pitch) * q.dist, 0.22, this.venue === 'gym' ? 8 : 16), clamp(q.z + Math.cos(q.yaw) * c * q.dist, -5.2, this.venue === 'gym' ? 14.6 : 17)); k = 1; }
+    else if (this.mode === 'title' && this.cine && SHOTS[this.cut % SHOTS.length]) {
+      const [x, y, z, follow] = SHOTS[this.cut % SHOTS.length]!; this.cutT += dt; const f = clamp(b.x, -6, 6) * follow; at.set(f, 1.85 + clamp(b.y - 2, 0, 4) * 0.22, clamp(b.z, -2, 2) * 0.3); pos.set(x + f * 0.35 + this.cutT * 0.05 * -Math.sign(x), y, z * Math.max(1, wide * 0.92)); k = damp(2.6, dt);
+      // The logo stands on the left, so the action goes on the right.
+      if (A >= 1.4) { const dx = (at.x - pos.x) * 0.18, dz = (at.z - pos.z) * 0.18; at.x += dz; at.z -= dx; }
+    }
     else if (this.mode === 'title') { const q = Math.sin(t * 0.13); at.set(0.4 + q, 2.7, 0); pos.set(-5 + q * 4, 2.6 + Math.sin(t * 0.2) * 0.5, 15.6 * wide); }
     else if (this.mode === 'select') { at.set(0, 0.98, 1.2); pos.set(0, 1.7, 1.2 + 9.3 * wide); }
     else { const p = w.players[(w.winner === 1 ? 2 : 0)].p, q = w.players[(w.winner === 1 ? 3 : 1)].p; const side = A >= 1.4; at.set((p.x + q.x) / 2 + (side ? 1.55 : 0), (side ? 1.02 : 1.25) + (this.trophy ? 0.42 : 0), (p.z + q.z) / 2); pos.set(at.x + Math.sin(t * 0.35) * 1.8, 1.8, at.z + ((side ? 7.4 : 8) + (this.trophy ? 1.5 : 0)) * wide); k = damp(2.4, dt); }
     if (this.cutNext) { k = 1; this.cutNext = false; } this.pos.lerp(pos, k); this.at.lerp(at, k); this.shake *= Math.exp(-7 * dt); const s = this.still ? 0 : this.shake; this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z); this.cam.lookAt(this.at.x + Math.sin(t * 67) * s * 0.07, this.at.y + Math.cos(t * 59) * s * 0.07, this.at.z);
   }
+  /** The title screen cuts between close shots, one per rally. */
+  cine = false; private cut = 1; private cutT = 0;
   /** Photo mode: the camera hangs on a point and swings round it. */
   private ph = { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0.2, dist: 9 };
   startPhoto(b: V3): void { const d = Math.hypot(this.pos.x - b.x * 0.6, this.pos.z - b.z * 0.6); this.ph = { x: b.x * 0.6, y: 1.5, z: b.z * 0.6, yaw: Math.atan2(this.pos.x - b.x * 0.6, this.pos.z - b.z * 0.6), pitch: 0.16, dist: clamp(d * 0.75, 6, 11) }; this.mode = 'photo'; this.shake = this.zoom = 0; }
@@ -139,6 +148,7 @@ export class View {
   settle(w: World): void { this.camera(w, w.ball.p, 1 / 30, this.t); this.fx.resetTrail(); this.shake = 0; this.zoom = 0; }
 
   onEvent(e: GameEvent, w: World): void {
+    if (e.t === 'serveReady' && this.mode === 'title' && this.cine) { this.cut++; this.cutT = 0; this.cutNext = true; }
     const F = this.fx;
     if (e.t === 'contact') {
       const hard = e.kind === 'spike' || (e.kind === 'serve' && e.speed > 15), c = e.special ? '#b06cff' : hard ? (e.grade === 'perfect' ? '#ffd23c' : '#ffffff') : '#ffffff'; F.trailColor.set(e.note === 'chain' ? '#ff9a3c' : e.special ? '#c58bff' : e.grade === 'perfect' && hard ? '#ffdf6b' : '#ffffff'); this.squash = hard ? 0.34 : 0.18;
