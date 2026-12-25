@@ -389,5 +389,16 @@
    "The best rally of every match is kept: watch it again from the results screen",
    "The camera starts wide so you can follow the play, then moves in for the finish"
   ]
+ },
+ {
+  "v": "v3.3",
+  "title": "Find your level",
+  "at": "2026-12-25 03:16",
+  "loc": 4399,
+  "notes": [
+   "After a one-sided match the results screen offers a rematch one level down or up",
+   "The menu points first-time players to Training",
+   "Animal voices are quieter: they were the loudest sound in the game"
+  ]
  }
 ]

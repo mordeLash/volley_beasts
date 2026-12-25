@@ -2,6 +2,13 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v3.3: Find your level
+_2026-12-25 03:16_
+
+- After a one-sided match the results screen offers a rematch one level down or up
+- The menu points first-time players to Training
+- Animal voices are quieter: they were the loudest sound in the game
+
 ## v3.2: Play of the match
 _2026-12-25 03:01_
 

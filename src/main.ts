@@ -17,7 +17,7 @@ import { TOUR, WILD, challenger, type Round } from './tour.ts';
 import { Medals, MEDALS, STAR } from './medals.ts';
 
 const q = new URLSearchParams(location.search), capture = q.has('capture');
-const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, binds: null as Binds | null };
+const DEF = { music: 5, sfx: 8, rumble: true, hints: true, assist: true, follow: false, replays: true, shadows: true, res: 0, shake: true, diff: 'normal' as Difficulty, points: 11, sets: 1, court: 'beach' as VenueId, wind: 0, ball: 'match' as BallKind, styles: [0, 0, 0, 0], tour: 0, wins: 0, cup: 0, wild: 0, wildWins: 0, medals: [] as string[], wonWith: [] as string[], king: 0, speed: 1, snowy: false, seen: false, binds: null as Binds | null };
 const opt = { ...DEF }; try { Object.assign(opt, JSON.parse(localStorage.getItem('beach-beasts') ?? '{}')); } catch { /* storage can be blocked */ }
 loadBinds(opt.binds);
 // Versions before 2.7 share these settings and do not know the court in the snow, so it is stored beside the court they do know.
@@ -56,7 +56,7 @@ function title(): void { venue(opt.court); mode = 'title'; view.mode = 'title'; 
 function mainMenu(sel = 0): void {
   replay.reset(); ui.replay(false);
   mode = 'menu'; view.mode = 'title'; tour = false; king = 0; ui.endHud(); if (world.players.some((p) => p.human >= 0) || world.phase === 'over') world = demo(); venue(opt.court);
-  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Training', act: () => { audio.play('ok'); training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, () => { audio.play('back'); mainMenu(4); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(5)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(6)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
+  ui.menu('', '<div class="logo big" style="font-size:6.4em">Beach<b>Beasts</b></div>', [{ label: 'Quick match', act: () => { audio.play('ok'); tour = false; select(); } }, { label: 'Beach Tour', act: () => { audio.play('ok'); tour = true; select(); } }, { label: 'King of the Court', value: () => (opt.king ? `Best ${opt.king}` : 'New'), act: () => { audio.play('ok'); tour = true; king = 1; run = 1 + Math.floor(seedNow() % 99991); select(); } }, { label: 'Training', value: () => (opt.seen || medals.have.size ? '' : 'Start here'), act: () => { audio.play('ok'); if (!opt.seen) { opt.seen = true; save(); } training(); } }, { label: 'Medals', value: () => `${medals.have.size} / ${MEDALS.length}`, act: () => { audio.play('ok'); ui.medals(MEDALS, medals.have, STAR, () => { audio.play('back'); mainMenu(4); }); } }, { label: 'Controls', act: () => { audio.play('ok'); controls(() => mainMenu(5)); } }, { label: 'Options', act: () => { audio.play('ok'); options(() => mainMenu(6)); } }], `${ui.g('ok')} choose &nbsp; ${ui.g('back')} back`, sel);
 }
 function controls(back: () => void): void {
   const out = (): void => { audio.play('back'); back(); }, keep = (): void => { opt.binds = { pad: MAP.pad, keys: MAP.keys }; save(); audio.play('ok'); };
@@ -175,15 +175,20 @@ function incoming(from: number, kind: string): void {
 /** After the last point: rematch options, or the next stop on the tour. */
 let shown: [World, MenuItem[], string, string] | null = null;
 function results(items: MenuItem[], title = '', note = ''): void {
-  const list = replay.best ? [items[0], { label: 'Play of the match', act: playBest }, ...items.slice(1)] : items; shown = [world, list, title, note]; ui.results(...shown);
+  const k = items[1]?.label.startsWith('Rematch') ? 2 : 1, list = replay.best ? [...items.slice(0, k), { label: 'Play of the match', act: playBest }, ...items.slice(k)] : items; shown = [world, list, title, note]; ui.results(...shown);
 }
 /** Shows the kept rally from the side, slowing down for the finish, then comes back to the results. */
 function playBest(): void {
   if (!replay.startBest(world)) return; audio.play('ok'); ui.clear(); ui.replay(true, 'Play of the match'); mode = 'match'; held = true; view.mode = 'replay'; view.cutNext = true; view.replaySide = world.ball.p.x > 0 ? -1 : 1; view.fx.resetTrail();
-  replay.after = () => { mode = 'results'; view.mode = 'win'; ui.results(...shown!, 1); };
+  replay.after = () => { mode = 'results'; view.mode = 'win'; ui.results(...shown!, Math.max(0, shown![1].findIndex((i) => i.act === playBest))); };
 }
 function finish(): void {
-  if (!tour) { results([{ label: 'Rematch', act: startMatch }, { label: 'Change beasts', act: () => select(devs[0]) }, { label: 'Main menu', act: () => mainMenu() }]); return; }
+  if (!tour) {
+    // One side ran away with it: offer the next level down or up along with the plain rematch.
+    const us = world.players.filter((p) => p.human >= 0).map((p) => p.team), gap = world.setScores.reduce((n, [x, y]) => n + (us[0] ? y - x : x - y), 0) / Math.max(1, world.setScores.length), L: Difficulty[] = ['easy', 'normal', 'hard', 'pro'], at = L.indexOf(world.cfg.difficulty ?? 'normal'), to = us.length && us.every((t) => t === us[0]) ? (world.winner !== us[0] && gap <= -3 ? L[at - 1] : world.winner === us[0] && gap >= 5 ? L[at + 1] : undefined) : undefined;
+    if (!opt.seen) { opt.seen = true; save(); }
+    results([{ label: 'Rematch', act: startMatch }, ...(to ? [{ label: `Rematch on ${to[0].toUpperCase() + to.slice(1)}`, act: () => { opt.diff = to; cfg.difficulty = to; save(); startMatch(); } }] : []), { label: 'Change beasts', act: () => select(devs[0]) }, { label: 'Main menu', act: () => mainMenu() }]); return;
+  }
   if (king) {
     const n = king; if (world.winner === 0) { const record = n > opt.king; if (record) { opt.king = n; save(); } king++; if (n >= 5) medals.give('king'); if (n >= 10) medals.give('king10'); results([{ label: 'Next challengers', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'The court is yours!' : `${n} in a row!`, record && n > 1 ? 'Your best yet' : ''); return; }
     king = 1; run++; results([{ label: 'New run', act: board }, { label: 'Main menu', act: () => mainMenu(2) }], n === 1 ? 'Dethroned!' : `Dethroned after ${n - 1}`, `Best run: ${opt.king}`); return;
