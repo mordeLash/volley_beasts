@@ -78,7 +78,7 @@ await adv(0.1);
 if ((await run('__cap.mode')) !== 'match') throw new Error('did not reach a match: ' + (await run('__cap.mode')) + ' ' + errs);
 // Scripted people: each presses what the AI would press for that player, but through their controller.
 await run(`(()=>{const B={jump:0,touch:1,hit:2,set:3,dive:5,special:4};let shown=0;
- window.__bot=(sec,fast)=>{for(let i=0;i<sec*120&&__cap.mode==='match'&&__cap.world.phase!=='over';i++){const w=__cap.world;for(const p of w.players){if(p.human<0)continue;const P=__pads[p.human],a=w.ai.think(p,1/120);P.axes=[a.mx,a.mz,a.mx,a.mz];for(const k in B)P.buttons[B[k]]={pressed:a[k],value:+a[k]}}(fast?__cap.skip:__cap.advance)(1/120)}
+ window.__bot=(sec,fast)=>{for(let i=0;i<sec*120&&__cap.mode==='match'&&__cap.world.phase!=='over';i++){const w=__cap.world;for(const p of w.players){if(p.human<0)continue;const P=__pads[p.human],a=w.ai.think(p,1/120);P.axes=[a.mx,a.mz,0,0];{const h=p.state==='air'&&p.intent!=='block';P.buttons[6]={pressed:h,value:+h}}for(const k in B)P.buttons[B[k]]={pressed:a[k],value:+a[k]}}(fast?__cap.skip:__cap.advance)(1/120)}
  const w=__cap.world;return __cap.mode+' '+w.score+' '+w.players.filter(q=>q.human>=0).map(q=>q.c.name+' '+JSON.stringify(q.stats)).join(' | ')}})()`);
 await run('__bot(3,1)');
 await run('__bot(1)');

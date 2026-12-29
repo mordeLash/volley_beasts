@@ -1,3 +1,4 @@
+import { type Behind, toCourt } from '../core/math.ts';
 import { type PInput, noInput } from '../sim/player.ts';
 
 export type Device = { kind: 'kb'; set: 0 | 1 } | { kind: 'pad'; index: number };
@@ -267,7 +268,16 @@ export class Input {
     this.taps.clear();
   }
 
-  read(d: Device): PInput {
+  /** What a player presses. The sticks are turned to match a camera behind the court, so up is always up the screen. */
+  read(d: Device, behind: Behind = 0): PInput {
+    const o = this.raw(d);
+    if (behind) {
+      ({ x: o.mx, z: o.mz } = toCourt(o.mx, o.mz, behind));
+      ({ x: o.ax, z: o.az } = toCourt(o.ax, o.az, behind));
+    }
+    return o;
+  }
+  private raw(d: Device): PInput {
     const o = noInput();
     if (d.kind === 'kb') {
       const m = MAP.keys[d.set],

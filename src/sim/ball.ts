@@ -15,13 +15,16 @@ export interface Ball {
   phase: number;
   /** Seconds since the last hit; drives the wobble. */
   age: number;
-  /** Which side of the net the ball is on for net contact: -1 or +1. */
+  /**
+   * Which side of the net the ball is on: -1 or +1. Above the tape its middle decides. A ball sunk into the net, or passing
+   * below it, stays on its old side until all of it is across, as in the rules.
+   */
   side: number;
   live: boolean;
   /** Bounciness of the ground: sand kills the ball, a wooden floor does not. */
   floor: number;
 }
-export type HitKind = 'net' | 'tape' | 'antenna' | 'post' | 'ground' | 'plate' | 'capsule';
+export type HitKind = 'net' | 'tape' | 'antenna' | 'post' | 'ground' | 'plate' | 'capsule' | 'under';
 export interface BallHit {
   kind: HitKind;
   p: V3;
@@ -29,6 +32,8 @@ export interface BallHit {
   speed: number;
   tag?: number;
   edge?: number;
+  /** Ground: which side of the net it came down on. */
+  side?: number;
 }
 
 /** An oriented rectangle: a blocker's palm. The rounded ball meeting its rim is what makes tool shots work. */
@@ -190,7 +195,7 @@ function sub(b: Ball, h: number, hits: BallHit[], plates: Plate[], caps: Capsule
   if (p.y < R) {
     p.y = R;
     const s = bounce(b, v3(0, 1, 0), b.floor, b.floor > 0.5 ? 0.35 : 0.75);
-    if (s > 0.25) hits.push({ kind: 'ground', p: v3(p.x, 0, p.z), n: v3(0, 1, 0), speed: s });
+    if (s > 0.25) hits.push({ kind: 'ground', p: v3(p.x, 0, p.z), n: v3(0, 1, 0), speed: s, side: b.side });
     const k = Math.exp((b.floor > 0.5 ? -0.5 : -2.4) * h);
     v.x *= k;
     v.z *= k;
@@ -204,7 +209,11 @@ function sub(b: Ball, h: number, hits: BallHit[], plates: Plate[], caps: Capsule
   const inZ = Math.abs(p.z) < COURT.postZ;
   const beside = p.y < COURT.netH && p.y > COURT.netBottom - R * 0.5 && inZ;
   if (!beside) {
-    if (Math.abs(p.x) > 1e-4) b.side = Math.sign(p.x);
+    const below = inZ && p.y < COURT.netH;
+    if (b.side * p.x < (below ? -R : -1e-4)) {
+      b.side = -b.side;
+      if (below) hits.push({ kind: 'under', p: copy(p), n: v3(b.side, 0, 0), speed: Math.abs(v.x) });
+    }
   } else {
     const pen = R - b.side * p.x;
     if (pen > 0) {

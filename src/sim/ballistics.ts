@@ -180,8 +180,17 @@ export function predict(b: Ball, maxT = 5): PathPoint[] {
   for (let t = 0; t < maxT; t += h) {
     out.push({ t, p: copy(c.p), v: copy(c.v) });
     stepBall(c, h, hits);
-    if (hits.some((q) => q.kind === 'ground')) {
-      out.push({ t: t + h, p: copy(c.p), v: copy(c.v) });
+    const down = hits.find((q) => q.kind === 'ground');
+    if (down) {
+      const p = copy(c.p);
+      p.x = down.side! * Math.abs(p.x);
+      out.push({ t: t + h, p, v: copy(c.v) });
+      break;
+    }
+    // Under the net it is over: the ball has to be saved before that, on the side it is leaving.
+    const u = hits.find((q) => q.kind === 'under');
+    if (u) {
+      out.push({ t: t + h, p: { ...copy(c.p), x: -u.n.x * BALL.r }, v: copy(c.v) });
       break;
     }
     hits.length = 0;

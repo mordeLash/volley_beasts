@@ -10,6 +10,7 @@ const pad: Pad = {
 };
 Object.assign(globalThis, { addEventListener: () => {} });
 Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [pad] }, configurable: true });
+const { toCourt, toScreen } = await import('../src/core/math.ts');
 const { Input, MAP, loadBinds, resetBinds } = await import('../src/input/input.ts');
 const press = (i: number, on = true): void => {
   pad.buttons[i] = { pressed: on, value: +on };
@@ -136,4 +137,25 @@ test('button pictures match the controller in your hands', () => {
   assert.equal(of('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'), 'ps');
   assert.equal(of('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'), 'switch');
   pad.id = was;
+});
+
+test('behind the court, up on either stick is towards the net and right is right', () => {
+  const inp = new Input();
+  for (const s of [-1, 1] as const) {
+    pad.axes = [0, -1, 1, 0];
+    let i = inp.read(dev, s);
+    assert.ok(i.mx * -s > 0.99 && Math.abs(i.mz) < 0.01, 'up runs to the net');
+    // Facing the net, a player's right is +z on the left half and -z on the right half, as in the partner calls.
+    assert.ok(i.az * -s > 0.99 && Math.abs(i.ax) < 0.01, 'right aims right');
+    pad.axes = [0, 0, 0, 0];
+    i = inp.read(dev, s);
+    assert.ok(Math.hypot(i.mx, i.mz) === 0);
+    // What the stick says and what the arrows show are the same turn, there and back.
+    const c = toCourt(0.6, -0.3, s),
+      p = toScreen(c.x, c.z, s);
+    assert.ok(Math.abs(p.x - 0.6) < 1e-9 && Math.abs(p.z + 0.3) < 1e-9);
+  }
+  pad.axes = [1, 0, 0, 0];
+  assert.ok(inp.read(dev).mx > 0.99, 'the side view is untouched');
+  pad.axes = [0, 0, 0, 0];
 });

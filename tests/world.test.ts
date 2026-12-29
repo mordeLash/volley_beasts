@@ -749,7 +749,7 @@ const crew = (over: object = {}): World =>
     ...over,
   });
 
-test('two sticks: the left one moves while the right one aims, on the sand and in the air', () => {
+test('the stick moves, and aims only while the aim button is held, on the sand and in the air', () => {
   const run = (drill: 'pass' | 'spike', go: object, air: boolean): { p: World['players'][0]; z: number } => {
     const w = crew({ drill }),
       p = w.players[0];
@@ -761,16 +761,32 @@ test('two sticks: the left one moves while the right one aims, on the sand and i
     if (air) assert.equal(p.state, 'air');
     return { p, z };
   };
-  const ground = run('pass', { mz: 1, az: -1 }, false);
+  const ground = run('pass', { mz: 1 }, false);
   assert.equal(ground.p.intent, 'bump');
   assert.ok(ground.p.p.z > ground.z + 0.4, 'moves with a hit pressed: ' + (ground.p.p.z - ground.z));
-  assert.equal(ground.p.aim().z, -1);
-  const up = run('spike', { mz: 1, az: -1 }, true),
-    down = run('spike', { mz: -1, az: -1 }, true);
+  assert.deepEqual(ground.p.aim(), { x: 0, z: 0 });
+  const up = run('spike', { mz: 1 }, true),
+    down = run('spike', { mz: -1 }, true);
   assert.ok(up.p.p.z > down.p.p.z + 0.15, 'steers in the air: ' + (up.p.p.z - down.p.p.z));
-  assert.equal(up.p.aim().z, -1);
-  // The left stick alone never aims.
-  assert.deepEqual(run('spike', { mz: 1 }, true).p.aim(), { x: 0, z: 0 });
+  assert.deepEqual(up.p.aim(), { x: 0, z: 0 });
+  // Held, the same stick aims and leaves the feet alone. The right stick does nothing.
+  const hold = run('spike', { mz: -1, callL: true }, true),
+    still = run('spike', {}, true);
+  assert.equal(hold.p.aim().z, -1);
+  assert.ok(Math.abs(hold.p.p.z - still.p.p.z) < 0.01, 'aiming does not push: ' + (hold.p.p.z - still.p.p.z));
+  assert.deepEqual(run('spike', { az: -1 }, true).p.aim(), { x: 0, z: 0 });
+});
+
+test('at the net with the ball over there, the aim button is a partner call and the stick keeps moving', () => {
+  const w = crew({ drill: 'block' }),
+    p = w.players[0];
+  for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+  assert.ok(w.directs(p));
+  const z = p.p.z;
+  for (let k = 0; k < 30; k++) w.step([{ ...noInput(), twin: true, callL: true, mz: 1 }]);
+  assert.ok(p.p.z > z + 0.3, 'still walks: ' + (p.p.z - z));
+  assert.equal(p.aiming, false);
+  assert.equal(w.orders[0], -1);
 });
 
 test('an aim outlives the stick springing back, but not for long', () => {
@@ -821,4 +837,82 @@ test('the triggers send a computer partner left, right or, together, to the midd
   for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
   for (let k = 0; k < 40; k++) w.step([{ ...noInput(), callL: true }]);
   assert.ok(!w.events.some((e) => e.t === 'call'));
+});
+
+/** Puts a live ball somewhere in a rally, last touched by `last`, and plays on without anybody going for it. */
+const loose = (last: 0 | 1, p: [number, number, number], v: [number, number, number], kind = 'spike', touches = 3): World => {
+  const w = crew();
+  for (let k = 0; k < 3000 && w.phase !== 'rally'; k++) w.step([{ ...noInput(), jump: k % 40 < 5 }]);
+  assert.equal(w.phase, 'rally');
+  for (const q of w.players) q.p.x = q.side * 7.5;
+  Object.assign(w.ball, {
+    p: { x: p[0], y: p[1], z: p[2] },
+    v: { x: v[0], y: v[1], z: v[2] },
+    w: { x: 0, y: 0, z: 0 },
+    float: 0,
+    live: true,
+  });
+  w.ball.side = Math.sign(p[0]);
+  w.lastTeam = last;
+  w.lastPlayer = last * 2;
+  w.lastKind = kind as World['lastKind'];
+  w.lastBlock = kind === 'block';
+  w.touches = touches;
+  w.attacker = -1;
+  w.repath();
+  w.events.length = 0;
+  return w;
+};
+const winner = (w: World): 0 | 1 => {
+  for (let k = 0; k < 600; k++) {
+    w.step([noInput()]);
+    const e = w.events.find((q) => q.t === 'point');
+    if (e?.t === 'point') return e.team;
+  }
+  throw new Error('no point');
+};
+
+test('a ball that goes under the net is lost by the side it left, whoever touched it last', () => {
+  for (const s of [-1, 1]) {
+    const mine = s < 0 ? 0 : 1,
+      theirs = (1 - mine) as 0 | 1;
+    // Sent under by the team on that side
+    assert.equal(winner(loose(mine, [s * 1, 0.9, 0], [-s * 9, 0, 0])), theirs);
+    // Blocked down on that side, then rolling back under to the blockers: their point, not their fault
+    assert.equal(winner(loose(theirs, [s * 1, 0.9, 0], [-s * 9, 0, 0], 'block', 0)), theirs);
+  }
+});
+
+test('a ball that comes down partly under the net is still on its own side', () => {
+  for (const s of [-1, 1])
+    for (const over of [0.04, 0.08, 0.12]) {
+      const w = loose(s < 0 ? 0 : 1, [-s * over, 0.3, 0.5], [0, -3, 0]);
+      w.ball.side = s;
+      assert.equal(winner(w), s < 0 ? 1 : 0);
+    }
+});
+
+test('hard hits into the net drop back and never score for the hitter', () => {
+  for (const s of [-1, 1])
+    for (const v of [8, 13, 18, 24])
+      for (const y of [1.35, 1.5, 1.8, 2.1]) {
+        const w = loose(s < 0 ? 0 : 1, [s * 0.8, y, 0.7], [-s * v, 0, 0]);
+        assert.equal(winner(w), s < 0 ? 1 : 0, `${v} m/s at ${y} m`);
+      }
+});
+
+test('nobody plays a ball through or under the net, but over the tape a hand may reach across', () => {
+  const w = loose(0, [-0.05, 0.6, 0], [0, 0, 0]),
+    rival = w.players[2],
+    mate = w.players[1];
+  w.touches = 1;
+  for (const p of w.players) p.cool = 0;
+  assert.equal(w.canTouch(rival), false);
+  assert.equal(w.canTouch(mate), true);
+  // Partly across under the net it still belongs to the side it came from.
+  w.ball.p.x = 0.1;
+  assert.equal(w.canTouch(rival), false);
+  assert.equal(w.canTouch(mate), true);
+  w.ball.p = { x: -0.05, y: 2.6, z: 0 };
+  assert.equal(w.canTouch(rival), true);
 });

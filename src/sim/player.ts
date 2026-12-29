@@ -7,8 +7,8 @@ export interface PInput {
   mx: number;
   mz: number; // move stick, screen directions
   ax: number;
-  az: number; // aim stick
-  /** Two sticks: one only moves, the other only aims. Without it (keyboards, the computer) the move stick aims too. */
+  az: number; // where the stick aims while the aim button is held; on a real controller this starts out as the right stick, for photo mode
+  /** A controller: the stick moves, and aims only while the aim button is held. Without it (keyboards, the computer) moving aims too. */
   twin: boolean;
   jump: boolean;
   hit: boolean;
@@ -16,7 +16,7 @@ export interface PInput {
   set: boolean;
   dive: boolean;
   special: boolean;
-  /** At the net: send your partner left, right, or with both to the middle. */
+  /** At the net: send your partner left, right, or with both to the middle. Anywhere else the left one is the aim button. */
   callL: boolean;
   callR: boolean;
 }
@@ -36,7 +36,7 @@ export const noInput = (): PInput => ({
   callR: false,
 });
 
-/** How long an aim stays after the stick is let go: the same thumb has to reach the button. */
+/** How long an aim stays after the aim button is let go, so you can aim first and then run or jump to the ball. */
 const AIM_KEEP = 1.6;
 /** A stick springing back passes through every smaller aim; this long at a smaller one means it. */
 const AIM_EASE = 0.1;
@@ -81,7 +81,7 @@ export class Player {
   cool = 0; // no ball contact while > 0
   inp: PInput = noInput();
   old: PInput = noInput();
-  /** The last aim of the second stick, how long ago it was let go, and how long it has been eased off. */
+  /** The last aim of the stick, how long ago it was let go, and how long it has been eased off. */
   held = { x: 0, z: 0, age: 9, ease: 0 };
   serve: { kind: ServeKind; t: number; tc: number; x0: number; x1: number; jumped: boolean; done: boolean } | null = null;
   serveTries = 0;
@@ -110,7 +110,14 @@ export class Player {
   pressed(k: 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special' | 'callL' | 'callR'): boolean {
     return this.inp[k] && !this.old[k];
   }
-  /** Remembers the aim stick for a moment after it is let go. */
+  /** With the aim button held the stick aims and the feet get no orders; without it the stick only moves. */
+  splitStick(aims: boolean): void {
+    const i = this.inp;
+    i.ax = aims ? i.mx : 0;
+    i.az = aims ? i.mz : 0;
+    if (aims) i.mx = i.mz = 0;
+  }
+  /** Remembers an aim for a moment after it is let go. */
   trackAim(dt: number): void {
     const { twin, ax, az } = this.inp,
       h = this.held,
@@ -128,7 +135,7 @@ export class Player {
       h.z = az;
     }
   }
-  /** The aim stick is pushed, or was a moment ago. */
+  /** The stick is aiming, or was a moment ago. */
   get aiming(): boolean {
     return this.inp.twin && this.held.age < AIM_KEEP;
   }
@@ -154,7 +161,7 @@ export class Player {
     }
     return { x, z };
   }
-  /** A block's hands follow whichever stick is pushed. */
+  /** A block's hands follow the stick, whether or not the aim button is held. */
   hands(): { x: number; z: number } {
     const i = this.inp,
       second = i.twin && Math.hypot(i.ax, i.az) > 0.3;

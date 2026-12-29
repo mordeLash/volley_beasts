@@ -5,7 +5,7 @@ import type { World, GameEvent } from '../sim/world.ts';
 import { COURT, BALL, BALLS, type BallKind } from '../sim/constants.ts';
 import { CHARS, CHAR_IDS } from '../sim/characters.ts';
 import { CROUCH, tUp, spikeY } from '../sim/player.ts';
-import { type V3, clamp, damp, lerp } from '../core/math.ts';
+import { type Behind, type V3, clamp, damp, lerp, toScreen } from '../core/math.ts';
 import { Beach } from './env.ts';
 import { GYM, Gym } from './gym.ts';
 import { Lamp, Net, type VenueId } from './stage.ts';
@@ -25,6 +25,9 @@ const SHOTS: ([number, number, number, number] | null)[] = [
 ];
 /** How far round photo mode may swing: the painted scenery stops behind the players. */
 const PHOTO_YAW = 1.55;
+/** How tall the picture is, in degrees: a wider lens behind the court keeps the nearest player and a high ball both in view. */
+const LENS = 31,
+  LENS_BEHIND = 40;
 export type CamMode = 'photo' | 'line' | 'replay' | 'match' | 'title' | 'select' | 'win';
 export const SLOT_COLORS = ['#ff4d5e', '#2f8bff', '#ffb000', '#1fc77a'];
 
@@ -45,7 +48,7 @@ const skin = (f: (x: number, y: number, z: number, lo: number) => Rgb): THREE.Ca
 export class View {
   gl: THREE.WebGLRenderer;
   scene = new THREE.Scene();
-  cam = new THREE.PerspectiveCamera(31, 16 / 9, 0.5, 400);
+  cam = new THREE.PerspectiveCamera(LENS, 16 / 9, 0.5, 400);
   beach = new Beach();
   gym: Gym | null = null;
   net = new Net();
@@ -267,9 +270,15 @@ export class View {
     this.w = w;
     this.h = h;
     this.gl.setSize(w, h, false);
-    this.fx.setHeight(h * this.gl.getPixelRatio());
-    this.beach.flakeH.value = h * this.gl.getPixelRatio();
     this.cam.aspect = w / h;
+    this.lens(this.cam.fov);
+  }
+  /** Sets how wide the camera sees. Particles and snowflakes are sized for the usual lens, so they are told too. */
+  private lens(deg: number): void {
+    const h = (this.h * this.gl.getPixelRatio() * Math.tan((LENS * Math.PI) / 360)) / Math.tan((deg * Math.PI) / 360);
+    this.fx.setHeight(h);
+    this.beach.flakeH.value = h;
+    this.cam.fov = deg;
     this.cam.updateProjectionMatrix();
   }
   /** World position to screen pixels, for labels drawn in HTML. */
@@ -377,6 +386,9 @@ export class View {
     this.gust(sel ? 0 : dt, w.wind);
     this.markers(w, b, t, sel);
     this.camera(w, b, dt, t);
+    const past = this.mode === 'match' && this.behind ? this.pos.x : 0;
+    this.gym?.clear(past);
+    this.beach.clear(past);
     this.fx.update(sel ? 0 : dt, b, this.cam);
     this.draw();
   }
@@ -535,7 +547,7 @@ export class View {
           }
         }
       }
-      // With a second stick the aim can be set before jumping, so it shows from then on.
+      // On a controller the aim can be set before jumping, so it shows from then on.
       const early = h.aiming && rally && w.lastTeam === h.team && w.touches === 2 && h.state !== 'air';
       if ((h.state === 'air' && h.intent !== 'block' && w.canTouch(h)) || h.state === 'serve' || early) {
         const q = w.aimPoint(h);
@@ -569,11 +581,15 @@ export class View {
       }
       pos.set(2.9 * w.players[0].side + fx * 0.27, 4.9 + clamp(b.y - 5, 0, 5) * 0.12, 15.6 * wide);
       if (this.close) this.frameAll(w, b, wide, at, pos, dt);
+      if (this.behind) {
+        if (this.fly <= 0) k = damp(4, dt);
+        this.frameBehind(w, b, wide, at, pos, dt);
+      } else this.turn = 0;
       if (this.zoom > 0) {
         this.zoom -= dt;
         const near = w.joust ? 0.58 : 0.32;
         at.lerp(new THREE.Vector3(b.x, b.y, b.z), near + 0.08);
-        pos.lerp(new THREE.Vector3(b.x, b.y + 1.5, b.z + 9), near);
+        pos.lerp(new THREE.Vector3(b.x + Math.sin(this.turn) * 9, b.y + 1.5, b.z + Math.cos(this.turn) * 9), near);
         k = damp(w.joust ? 6 : 9, dt);
       }
     } else if (this.mode === 'replay') {
@@ -634,6 +650,8 @@ export class View {
     }
     this.pos.lerp(pos, k);
     this.at.lerp(at, k);
+    const lens = this.mode === 'match' && this.behind ? LENS_BEHIND : LENS;
+    if (Math.abs(this.cam.fov - lens) > 0.01) this.lens(lerp(this.cam.fov, lens, k));
     this.shake *= Math.exp(-7 * dt);
     const s = this.still ? 0 : this.shake;
     this.cam.position.set(this.pos.x + Math.sin(t * 71) * s * 0.16, this.pos.y + Math.sin(t * 83 + 1) * s * 0.16, this.pos.z);
@@ -645,10 +663,56 @@ export class View {
   private cutT = 0;
   /** Opens a match at sand level by the net and rises to the playing view. */
   private fly = 0;
-  flyIn(): void {
+  flyIn(behind: Behind = 0): void {
+    const s = behind || -1;
     this.fly = 2.2;
-    this.pos.set(-4.6, 0.9, 7.4);
-    this.at.set(0.6, 1.9, -1);
+    this.pos.set(4.6 * s, 0.9, 7.4);
+    this.at.set(-0.6 * s, 1.9, -1);
+  }
+  /** The camera behind the court: the side of the net it stands on, or 0 for the view from the side. */
+  behind: Behind = 0;
+  /** Where it is on its way round the court: 0 in front, a quarter turn either way behind a team. */
+  private turn = 0;
+  private back = 17;
+  /** As near as it can be with the team in front, the ball at its highest and its landing spot in the picture. */
+  private frameBehind(w: World, b: V3, wide: number, at: THREE.Vector3, pos: THREE.Vector3, dt: number): void {
+    const s = this.behind,
+      to = (s * Math.PI) / 2;
+    // Teams changing ends: swing round the front, where nothing stands in the way.
+    this.turn = this.cutNext || this.fly > 0 ? to : this.turn + (to - this.turn) * damp(1.7, dt);
+    const V = Math.tan((LENS_BEHIND * Math.PI) / 360),
+      T = V * this.cam.aspect * 0.96,
+      coach = !!w.drill && !w.siege,
+      up = Math.atan((coach ? 0.93 : 0.76) * V),
+      // The server stands deepest, right above the button hints.
+      down = Math.atan((coach ? 0.56 : w.phase === 'serve' || w.phase === 'ready' ? 0.72 : 0.87) * V),
+      vy = w.ball.live ? Math.max(0, w.ball.v.y) : 0,
+      top = Math.min(b.y + (vy * vy) / 19.6, 8.5),
+      mid = clamp(b.z, -4, 4) * 0.22,
+      low = w.players.filter((p) => p.side === s && !w.crossing[p.id]).map((p) => ({ x: p.p.x + p.v.x * 0.2, y: p.p.y, z: p.p.z, m: 0.8 }));
+    if (w.phase === 'rally') low.push({ x: clamp(w.land.x, -8.6, 8.6), y: 0, z: clamp(w.land.z, -4.6, 4.6), m: 0.5 });
+    const eye = (d: number): number => 0.4 * d;
+    // How far down it looks: at least enough for the feet in front, at most enough for the top of the ball's flight.
+    const tilt = (d: number): [number, number] => {
+      let lo = -9;
+      for (const q of low) lo = Math.max(lo, Math.atan((eye(d) - q.y) / (d - s * q.x)) - down);
+      return [lo, Math.atan((eye(d) - top) / (d - s * b.x)) + up];
+    };
+    let d = 15.5 * wide;
+    for (; d < 23 * wide; d += 0.3) {
+      const [lo, hi] = tilt(d);
+      if (lo <= hi && low.every((q) => Math.abs(q.z - mid) + q.m < (d - s * q.x) * T)) break;
+    }
+    this.back += (d - this.back) * (this.cutNext ? 1 : damp(d > this.back ? 4.2 : 1.3, dt));
+    const D = this.back,
+      [lo, hi] = tilt(D),
+      h = eye(D);
+    pos.set(Math.sin(this.turn) * D, h, Math.cos(this.turn) * D + mid);
+    at.set(0, h - D * Math.tan(Math.max(Math.min(Math.atan((h - 1.7) / D), hi), lo)), mid * 0.7);
+  }
+  /** A direction on the court as it looks on the screen, for arrows drawn in HTML. */
+  onScreen(x: number, z: number): { x: number; z: number } {
+    return toScreen(x, z, this.behind);
   }
   /** The close camera: as near as it can be with all four players, the ball and its landing spot in the picture. */
   close = false;

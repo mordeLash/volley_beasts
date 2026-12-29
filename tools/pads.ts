@@ -142,7 +142,8 @@ await adv(0.4);
     for(let f=0;f<9000&&c.mode==='match';f++){
       for(const d of [0,1]){
         const q=c.world.players.find(x=>x.human===d),i=c.world.ai.think(q,1/60),g=__pads[d];
-        g.axes=[i.mx,i.mz,i.mx,i.mz];
+        g.axes=[i.mx,i.mz,0,0];
+        {const h=q.state==='air';g.buttons[6]={pressed:h,value:+h}}
         for(const k in map)g.buttons[map[k]]={pressed:!!i[k],value:+!!i[k]};
       }
       c.advance(1/60);

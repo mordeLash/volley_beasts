@@ -20,6 +20,12 @@ export const len = (a: V3): number => Math.hypot(a.x, a.y, a.z);
 export const dist = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const distXZ = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
+/** The Behind camera looks over the shoulders of the team on `side` (-1 or 1); 0 is the usual view from the side. */
+export type Behind = -1 | 0 | 1;
+/** A push on the stick (x right, z down the screen) as a direction on the court. */
+export const toCourt = (x: number, z: number, s: Behind): { x: number; z: number } => (s ? { x: s * z, z: -s * x } : { x, z });
+/** A direction on the court as it looks on the screen (x right, z down). */
+export const toScreen = (x: number, z: number, s: Behind): { x: number; z: number } => (s ? { x: -s * z, z: s * x } : { x, z });
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (x: number): number => {
   const t = clamp(x, 0, 1);

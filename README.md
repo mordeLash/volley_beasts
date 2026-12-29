@@ -10,7 +10,7 @@
 | | Xbox | PlayStation | Keyboard 1 | Keyboard 2 |
 |---|---|---|---|---|
 | Move | Left stick | Left stick | W A S D | Arrows |
-| Aim | Right stick | Right stick | W A S D | Arrows |
+| Aim | Hold LT + left stick | Hold L2 + left stick | W A S D | Arrows |
 | Jump, block | A | ✕ | Space | Num 0 |
 | Spike, jump serve | X | □ | J | Num 1 |
 | Pass, tip, dump | B | ○ | K | Num 2 |
@@ -20,14 +20,14 @@
 | Blocking: send partner left / right (both: middle) | LT / RT | L2 / R2 | Q / R | Num 7 / Num 9 |
 | Pause | Menu | Options | Esc | Esc |
 
-On a controller the left stick only moves and the right stick only aims, so you can do both at once. An aim stays set for a moment after you let go of the stick, so your thumb can reach the button. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: take the ten short lessons in order, or pick one skill and practise it as long as you like. Set **Game speed** to Relaxed under Options if the ball comes at you too fast.
+On a controller the left stick moves you, also while you hit and in the air. Hold LT (L2) and it aims instead. An aim stays set for a moment after you let go, so you can aim first and then run or jump to the ball. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still, or **Behind** to play from behind your own team. From there the controls turn with the view: up runs to the net and aims deep, left and right are left and right. When people play against each other the camera stays at the side. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: take the ten short lessons in order, or pick one skill and practise it as long as you like. Set **Game speed** to Relaxed under Options if the ball comes at you too fast.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch. When a touch falls short, the game says why: a little early, a little late, or get closer.
 - **Overhand dig.** Caught too far forward, with a hard ball coming at your head? Hold pass and it goes up off your fists. It saves the point, but not neatly.
 - **Shape the set** with your aim: towards the net is low and quick, before the block is ready; away from it is high and off the net; up and down picks the spot along it.
 - **Jump when the rings meet.** They show where and when to take off for a spike.
-- The right stick **aims** (on a keyboard, the move keys once you have pressed a hit): up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
+- Hold LT (L2) and the left stick **aims** (on a keyboard, the move keys do once you have pressed a hit): up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
 - From the eighth touch of a rally a **counter** appears and grows with every one.
 - Watch the beasts: they sit low in defence, hop as the other side hits, and hold their hands up at the net when they mean to block.

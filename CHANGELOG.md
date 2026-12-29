@@ -2,6 +2,15 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.4: From behind the court
+_2026-12-29 20:22_
+
+- New camera: choose Behind under Options to play from behind your own team, with controls and partner calls that turn with the view
+- New scenery past both ends of every court: beach huts, a lifeguard tower, log cabins, and proper end walls in the gym
+- Controller: hold LT (L2) and the left stick aims, and the right stick is no longer needed
+- Fix: a ball that goes under the net now always counts against the side it left
+- Fix: nobody can play a ball under or through the net any more
+
 ## v5.3: Two sticks, clear calls
 _2026-12-29 19:15_
 

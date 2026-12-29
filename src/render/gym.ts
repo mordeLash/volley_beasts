@@ -13,8 +13,161 @@ export const GYM: Mood = {
   shadow: '#4a2618',
   dark: 0.36,
 };
+/** Pixels per metre on the painted walls. */
+const M = 70;
+interface Brush {
+  c: CanvasRenderingContext2D;
+  X: (m: number) => number;
+  Y: (m: number) => number;
+  box: (x0: number, y0: number, x1: number, y1: number, col: string | CanvasGradient) => void;
+}
+/** Paints a wall in metres: x from the middle, y from the floor. */
+function brush(c: CanvasRenderingContext2D, wide: number, high: number): Brush {
+  const X = (m: number): number => (m + wide / 2) * M,
+    Y = (m: number): number => (high - m) * M;
+  return {
+    c,
+    X,
+    Y,
+    box: (x0, y0, x1, y1, col) => {
+      c.fillStyle = col;
+      c.fillRect(X(x0), Y(y1), (x1 - x0) * M, (y1 - y0) * M);
+    },
+  };
+}
+/** A tall window with a bright summer sky behind it. */
+function pane({ c, X, Y, box }: Brush, r: Rng, x0: number, x1: number, y0: number, y1: number): void {
+  box(x0 - 0.12, y0 - 0.12, x1 + 0.12, y1 + 0.12, '#8d99ab');
+  let s = c.createLinearGradient(0, Y(y1), 0, Y(y0));
+  s.addColorStop(0, '#5cb8f5');
+  s.addColorStop(0.6, '#b9e5ff');
+  s.addColorStop(1, '#eafaff');
+  box(x0, y0, x1, y1, s);
+  c.save();
+  c.beginPath();
+  c.rect(X(x0), Y(y1), (x1 - x0) * M, (y1 - y0) * M);
+  c.clip();
+  for (let k = 0; k < 7; k++) {
+    const cx = r.range(x0, x1),
+      cy = y0 + r.range(0.9, 2.2),
+      q = r.range(0.35, 0.8);
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    c.beginPath();
+    c.arc(X(cx), Y(cy), q * M, 0, TAU);
+    c.fill();
+  }
+  for (let k = 0; k < 10; k++) {
+    const cx = r.range(x0 - 0.3, x1 + 0.3),
+      q = r.range(0.35, 0.75);
+    c.fillStyle = ['#4fae5d', '#64c06a', '#3c9a55', '#83d37c'][k % 4];
+    c.beginPath();
+    c.arc(X(cx), Y(y0 + r.range(-0.1, 0.55)), q * M, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(255,255,255,.3)';
+  for (const o of [0.15, 0.62]) {
+    c.beginPath();
+    const a = x0 + (x1 - x0) * o;
+    c.moveTo(X(a), Y(y0));
+    c.lineTo(X(a + 0.45), Y(y0));
+    c.lineTo(X(a + 1.25), Y(y1));
+    c.lineTo(X(a + 0.8), Y(y1));
+    c.fill();
+  }
+  c.restore();
+  const n = Math.round((x1 - x0) / 0.95);
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + ((x1 - x0) * k) / n;
+    box(x - 0.035, y0, x + 0.035, y1, '#eef2f7');
+  }
+  for (const u of [0, 0.36, 0.7, 1]) {
+    const y = y0 + (y1 - y0) * u;
+    box(x0, y - 0.035, x1, y + 0.035, '#eef2f7');
+  }
+}
+/**
+ * The wall behind either end of the court, 26 m wide. `mid` is where the middle of the court is on it: the wall reaches
+ * further past the near sideline than past the far one. Left on the picture is the stage side for the right-hand wall.
+ */
+function endWall(c: CanvasRenderingContext2D, w: number, h: number, s: number, r: Rng): void {
+  const B = brush(c, w / M, h / M),
+    { X, Y, box } = B,
+    W2 = w / M / 2,
+    mid = -2.4 * s;
+  let g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#d2c09c');
+  g.addColorStop(0.35, '#eadcbe');
+  g.addColorStop(1, '#e4d0aa');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  g = c.createLinearGradient(0, Y(2.7), 0, Y(0));
+  g.addColorStop(0, '#bd824c');
+  g.addColorStop(1, '#9c6236');
+  c.fillStyle = g;
+  c.fillRect(0, Y(2.7), w, 2.7 * M);
+  for (let x = -W2; x < W2; x += 0.5) {
+    box(x, 0, x + 0.035, 2.7, 'rgba(94,52,24,.42)');
+    box(x + 0.035, 0, x + 0.07, 2.7, 'rgba(255,224,176,.2)');
+  }
+  box(-W2, 2.7, W2, 2.84, '#8a5530');
+  box(-W2, 2.84, W2, 2.9, '#e8b67e');
+  box(-W2, 0, W2, 0.2, '#7d4c2b');
+  for (const d of [-9.4, -5.6, 5.6, 9.4]) {
+    if (Math.abs(mid + d) < W2 - 1.6) pane(B, r, mid + d - 1.45, mid + d + 1.45, 4.5, 7.6);
+  }
+  for (const d of [-11.4, -7.5, -3.6, 3.6, 7.5, 11.4]) {
+    box(mid + d - 0.22, 2.9, mid + d + 0.22, 8.3, '#d8c49b');
+    box(mid + d + 0.12, 2.9, mid + d + 0.22, 8.3, '#bda578');
+  }
+  box(-W2, 8.1, W2, 8.5, '#7f8a9c');
+  box(-W2, 8.5, W2, 10.5, '#56606f');
+  // Champions' pennants above the hoop
+  ['#2f5fd0', '#d0293f', '#ff8f2d', '#1f8a5b', '#7a4fc0'].forEach((col, k) => {
+    const x = mid + (k - 2) * 1.28;
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(X(x - 0.5), Y(7.7));
+    c.lineTo(X(x + 0.5), Y(7.7));
+    c.lineTo(X(x + 0.5), Y(6.1));
+    c.lineTo(X(x), Y(5.6));
+    c.lineTo(X(x - 0.5), Y(6.1));
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    c.font = `400 ${0.62 * M}px "Lilita One", "Segoe UI Black", sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('★', X(x), Y(7.05));
+    c.font = `400 ${0.34 * M}px "Lilita One", "Segoe UI Black", sans-serif`;
+    c.fillText("'" + (18 + k * 2 - (s > 0 ? 1 : 0)), X(x), Y(6.35));
+  });
+  // Climbing bars either side, a team-colour stripe, and the changing-room doors
+  for (const d of [-7.4, 6.2])
+    for (let q = 0; q < 2; q++) {
+      const x = mid + d + q * 1.25;
+      box(x, 0.2, x + 0.09, 2.62, '#f0cf9a');
+      box(x + 1.16, 0.2, x + 1.25, 2.62, '#f0cf9a');
+      for (let y = 0.4; y < 2.6; y += 0.24) {
+        box(x + 0.05, y - 0.04, x + 1.2, y, 'rgba(70,36,14,.4)');
+        box(x + 0.05, y, x + 1.2, y + 0.07, '#ffe2b0');
+      }
+    }
+  box(-W2, 3.5, W2, 3.72, s > 0 ? '#ff8f2d' : '#2f5fd0');
+  const door = mid + 10.6 * s < W2 - 1.2 && mid + 10.6 * s > -W2 + 1.2 ? mid + 10.6 * s : mid - 9.6 * s;
+  box(door - 1.1, 0, door + 1.1, 2.5, '#5b7f9b');
+  box(door - 1, 0, door - 0.03, 2.4, '#7fa6c3');
+  box(door + 0.03, 0, door + 1, 2.4, '#7fa6c3');
+  for (const d of [-0.52, 0.52]) box(door + d - 0.28, 1.35, door + d + 0.28, 2.1, '#d9f0ff');
+}
 /** A school gym on a summer afternoon: wooden floor, tall windows, a curtained stage and team banners. */
 export class Gym {
+  /** The basketball hoops, left and right. */
+  private hoops: THREE.Group[] = [];
+  /** Puts away the hoop a camera behind the court would look through. */
+  clear(camX: number): void {
+    this.hoops.forEach((h, i) => {
+      h.visible = camX * (i ? 1 : -1) < 11;
+    });
+  }
   root = new THREE.Group();
   /** Everything lying on or glowing over the floor: left out of its own reflection. */ ground = new THREE.Group();
   private motes: THREE.Points;
@@ -113,16 +266,11 @@ export class Gym {
       ),
     );
     // Back wall, painted in one piece: 38 m wide, 11 m high
-    const M = 70,
-      WW = 38,
+    const WW = 38,
       HH = 10.5,
       wall = canvasTex(WW * M, HH * M, (c, w, h) => {
-        const X = (m: number): number => (m + WW / 2) * M,
-          Y = (m: number): number => h - m * M,
-          box = (x0: number, y0: number, x1: number, y1: number, col: string | CanvasGradient): void => {
-            c.fillStyle = col;
-            c.fillRect(X(x0), Y(y1), (x1 - x0) * M, (y1 - y0) * M);
-          };
+        const B = brush(c, WW, HH),
+          { X, Y, box } = B;
         let g = c.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, '#d8c7a4');
         g.addColorStop(0.35, '#f4e8cd');
@@ -143,55 +291,6 @@ export class Gym {
         box(-19, 2.84, 19, 2.9, '#e8b67e');
         box(-19, 0, 19, 0.2, '#7d4c2b');
         // Windows with a bright summer sky behind them
-        const win = (x0: number, x1: number, y0: number, y1: number): void => {
-          box(x0 - 0.12, y0 - 0.12, x1 + 0.12, y1 + 0.12, '#8d99ab');
-          let s = c.createLinearGradient(0, Y(y1), 0, Y(y0));
-          s.addColorStop(0, '#5cb8f5');
-          s.addColorStop(0.6, '#b9e5ff');
-          s.addColorStop(1, '#eafaff');
-          box(x0, y0, x1, y1, s);
-          c.save();
-          c.beginPath();
-          c.rect(X(x0), Y(y1), (x1 - x0) * M, (y1 - y0) * M);
-          c.clip();
-          for (let k = 0; k < 7; k++) {
-            const cx = r.range(x0, x1),
-              cy = y0 + r.range(0.9, 2.2),
-              q = r.range(0.35, 0.8);
-            c.fillStyle = 'rgba(255,255,255,.92)';
-            c.beginPath();
-            c.arc(X(cx), Y(cy), q * M, 0, TAU);
-            c.fill();
-          }
-          for (let k = 0; k < 10; k++) {
-            const cx = r.range(x0 - 0.3, x1 + 0.3),
-              q = r.range(0.35, 0.75);
-            c.fillStyle = ['#4fae5d', '#64c06a', '#3c9a55', '#83d37c'][k % 4];
-            c.beginPath();
-            c.arc(X(cx), Y(y0 + r.range(-0.1, 0.55)), q * M, 0, TAU);
-            c.fill();
-          }
-          c.fillStyle = 'rgba(255,255,255,.3)';
-          for (const o of [0.15, 0.62]) {
-            c.beginPath();
-            const a = x0 + (x1 - x0) * o;
-            c.moveTo(X(a), Y(y0));
-            c.lineTo(X(a + 0.45), Y(y0));
-            c.lineTo(X(a + 1.25), Y(y1));
-            c.lineTo(X(a + 0.8), Y(y1));
-            c.fill();
-          }
-          c.restore();
-          const n = Math.round((x1 - x0) / 0.95);
-          for (let k = 0; k <= n; k++) {
-            const x = x0 + ((x1 - x0) * k) / n;
-            box(x - 0.035, y0, x + 0.035, y1, '#eef2f7');
-          }
-          for (const u of [0, 0.36, 0.7, 1]) {
-            const y = y0 + (y1 - y0) * u;
-            box(x0, y - 0.035, x1, y + 0.035, '#eef2f7');
-          }
-        };
         for (const [a, b] of [
           [-18.4, -14.6],
           [-13.9, -10.1],
@@ -200,7 +299,7 @@ export class Gym {
           [10.1, 13.9],
           [14.6, 18.4],
         ])
-          win(a, b, 4.3, 7.7);
+          pane(B, r, a, b, 4.3, 7.7);
         // Beams between the windows, and the roof line
         for (const x of [-14.25, -9.75, -5.95, 5.95, 9.75, 14.25]) {
           box(x - 0.24, 2.9, x + 0.24, 8.4, '#e2cfa6');
@@ -296,13 +395,13 @@ export class Gym {
     wm.position.set(0, HH / 2, -10.4);
     R.add(wm);
     for (const s of [-1, 1]) {
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(26, HH), new THREE.MeshBasicMaterial({ color: '#dcc79c' }));
+      const q = new THREE.Mesh(
+        new THREE.PlaneGeometry(26, HH),
+        new THREE.MeshBasicMaterial({ map: canvasTex(26 * M, HH * M, (c, w, h) => endWall(c, w, h, s, new Rng(90 + s))) }),
+      );
       q.rotation.y = (-s * Math.PI) / 2;
       q.position.set(s * 19, HH / 2, 2.4);
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.7), new THREE.MeshBasicMaterial({ color: '#a86f41' }));
-      d.rotation.y = q.rotation.y;
-      d.position.set(s * 18.98, 1.35, 2.4);
-      R.add(q, d);
+      R.add(q);
     }
     // The wall behind the camera shows only from inside, for photo mode.
     for (const [h, y, c, z] of [
@@ -328,13 +427,19 @@ export class Gym {
         place(new THREE.BoxGeometry(13.2, 0.05, 0.05), rail, [s * 12.5, 3.8, -9.15]),
       );
       for (let k = 0; k <= 22; k++) g.push(place(new THREE.BoxGeometry(0.04, 0.95, 0.04), rail, [s * (6 + k * 0.59), 3.77, -9.15]));
-      g.push(
+      const hoop = [
         place(new THREE.BoxGeometry(0.1, 1.1, 1.8), '#ffffff', [s * 14.2, 3.5, 0]),
         place(new THREE.BoxGeometry(0.11, 0.5, 0.65), '#ef5a4a', [s * 14.19, 3.35, 0]),
         place(new THREE.BoxGeometry(0.115, 0.42, 0.57), '#ffffff', [s * 14.18, 3.35, 0]),
         place(new THREE.TorusGeometry(0.23, 0.022, 6, 20), '#ff6a2b', [s * 13.86, 3.05, 0], [Math.PI / 2, 0, 0]),
         place(new THREE.CylinderGeometry(0.09, 0.09, 4.8, 8), '#7f8a9c', [s * 16.6, 3.4, 0], [0, 0, s * 1.45]),
-      );
+      ];
+      const hm = new THREE.Mesh(merge(hoop), toon({ side: THREE.DoubleSide }));
+      hm.castShadow = true;
+      const both = new THREE.Group();
+      both.add(hm, new THREE.Mesh(hm.geometry, ink('#6b5138', 0.8)));
+      this.hoops.push(both);
+      R.add(both);
       g.push(
         place(new THREE.BoxGeometry(2.6, 0.08, 0.42), '#e7b57c', [s * 8.7, 0.45, -7.9]),
         ...[-1, 1].map((q) => place(new THREE.BoxGeometry(0.08, 0.45, 0.36), '#8d99ab', [s * 8.7 + q * 1.1, 0.22, -7.9])),

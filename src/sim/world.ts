@@ -277,6 +277,7 @@ export class World {
           : this.drill?.frozen(p, this.me())
             ? { ...noInput(), jump: !!this.drill.spar?.(this, p, this.me()) }
             : this.ai.think(p, dt);
+      if (p.human >= 0 && p.inp.twin) p.splitStick(p.inp.callL && !this.directs(p));
       p.trackAim(dt);
       if (p.human >= 0) this.listen(p, dt);
     }
@@ -352,7 +353,8 @@ export class World {
   }
   canTouch(p: Player): boolean {
     if (this.phase !== 'rally' || p.cool > 0 || p.state === 'stun') return false;
-    if (this.ball.p.x * p.side < -0.12) return false;
+    // Over the tape a hand may reach a little way across. Under it or through it, never.
+    if (this.ball.p.y < COURT.netH ? this.ball.side !== p.side : this.ball.p.x * p.side < -0.12) return false;
     if (this.lastTeam !== p.team) return true;
     return this.touches < 3 && (this.lastPlayer !== p.id || this.lastBlock);
   }
@@ -445,8 +447,8 @@ export class World {
           tz = d > 0.05 ? ((z - p.p.z) / d) * q : 0;
         }
         if (p.intent && p.intent !== 'block') {
-          // Committed to a touch: the feet shuffle under the ball. A lone stick now aims; with a second one to do that,
-          // the first still moves: it steers the shuffle, and walks away if pulled away.
+          // Committed to a touch: the feet shuffle under the ball. On a keyboard the move keys now aim; a controller has
+          // a button for that, so its stick still moves: it steers the shuffle, and walks away if pulled away.
           const spot = this.meet(p);
           if (!i.twin) tx = tz = 0;
           if (spot) {
@@ -1435,7 +1437,8 @@ export class World {
       if (this.joust) return;
       const sp = Math.hypot(b.v.x, b.v.y, b.v.z);
       for (const p of this.players) {
-        if (p.cool > 0) continue;
+        // Nobody blocks or gets hit through the net either.
+        if (p.cool > 0 || (b.side !== p.side && b.p.y < COURT.netH - BALL.r)) continue;
         if (p.blocking() && this.lastTeam !== p.team) {
           const s = p.blockShape();
           plates.push(...s.plates);
@@ -1464,6 +1467,7 @@ export class World {
         }
     }
     this.hits.length = 0;
+
     stepBall(b, dt, this.hits, plates, caps);
     let touched = false;
     for (const h of this.hits) {
@@ -1490,12 +1494,14 @@ export class World {
           this.emit({ t: 'body', player: p.id, p: h.p, speed: h.speed });
         }
         this.repath();
+      } else if (h.kind === 'under') {
+        if (this.phase === 'rally') this.under(-h.n.x, h.p);
       } else {
         this.emit({ t: 'ball', kind: h.kind, p: h.p, n: h.n, speed: h.speed });
         if (h.kind !== 'ground') this.repath();
         if (this.phase === 'rally') {
           if (h.kind === 'ground') {
-            this.floor(h.p);
+            this.floor(h.p, h.side!);
           } else if (h.kind === 'antenna') this.award(this.lastTeam === 0 ? 1 : 0, 'antenna', this.lastPlayer, h.p, false);
         }
       }
@@ -1503,15 +1509,25 @@ export class World {
     if (this.phase === 'rally' && px * b.p.x < 0) {
       const k = px / (px - b.p.x),
         y = lerp(py, b.p.y, k),
-        z = lerp(pz, b.p.z, k);
-      if (y < COURT.netBottom || (Math.abs(z) > COURT.antennaZ && y < 6))
-        this.award(this.lastTeam === 0 ? 1 : 0, y < COURT.netBottom ? 'net' : 'out', this.lastPlayer, copy(b.p), false);
+        z = Math.abs(lerp(pz, b.p.z, k));
+      // Round the outside. Between the posts and below the tape the net itself decides, see under().
+      if (y < 6 && z > (y < COURT.netH ? COURT.postZ : COURT.antennaZ))
+        this.award(this.lastTeam === 0 ? 1 : 0, 'out', this.lastPlayer, copy(b.p), false);
     }
     if (this.phase === 'rally' && this.time - this.pathT > 0.2) this.repath();
   }
-  private floor(p: V3): void {
+  /** All of the ball has gone under the net, away from side `from`. The team it left could not keep it up, whoever touched it last. */
+  private under(from: number, p: V3): void {
+    const team = this.teamOn(from);
+    if (team === this.lastTeam) this.award(team === 0 ? 1 : 0, 'net', this.lastPlayer, copy(p), false);
+    // It came over fairly, off a block or a trickling tape, and then rolled back underneath: as good as down on that side.
+    else this.floor(v3(from * BALL.r, 0, clamp(p.z, -COURT.halfW, COURT.halfW)), from);
+  }
+  private floor(p: V3, side: number): void {
     const inside = Math.abs(p.x) <= COURT.halfL + BALL.r * 0.6 && Math.abs(p.z) <= COURT.halfW + BALL.r * 0.6;
-    const team = this.teamOn(p.x),
+    if (p.x * side < 0) p = { ...p, x: 0.01 * side };
+    // Not simply where p is: right under the net, a ball that is not wholly across is still down on the side it came from.
+    const team = this.teamOn(side),
       last = this.lastTeam as 0 | 1,
       other = (t: number): 0 | 1 => (t === 0 ? 1 : 0);
     if (inside && team !== last) {

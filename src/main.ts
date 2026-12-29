@@ -2,6 +2,7 @@ import '@fontsource/lilita-one/latin-400.css';
 import '@fontsource/nunito/latin-800.css';
 import './ui/style.css';
 import { World, type GameEvent, type MatchConfig } from './sim/world.ts';
+import type { Behind } from './core/math.ts';
 import type { Difficulty } from './sim/ai.ts';
 import { Clip } from './clip.ts';
 import { addMatch, favourite, newCareer } from './career.ts';
@@ -57,6 +58,7 @@ const DEF = {
   learned: [] as string[],
   change: true,
   close: true,
+  behind: false,
   binds: null as Binds | null,
 };
 const opt = { ...DEF };
@@ -310,6 +312,8 @@ function controls(back: () => void): void {
     );
   });
 }
+const CAMS = ['Close', 'Wide', 'Behind'];
+const camera = (): number => (opt.behind ? 2 : opt.close ? 0 : 1);
 function options(back: () => void): void {
   const num =
       (k: 'music' | 'sfx') =>
@@ -339,9 +343,11 @@ function options(back: () => void): void {
     },
     {
       label: 'Camera',
-      value: () => (opt.close ? 'Close' : 'Wide'),
-      change: () => {
-        opt.close = !opt.close;
+      value: () => CAMS[camera()],
+      change: (d) => {
+        const c = (camera() + d + 3) % 3;
+        opt.behind = c === 2;
+        if (c < 2) opt.close = c === 0;
         save();
       },
     },
@@ -791,7 +797,7 @@ function startMatch(): void {
   ui.clear();
   ui.startHud(world);
   audio.play('whistle2');
-  view.flyIn();
+  view.flyIn(behind());
   overAt = 0;
   slow = 1;
   const T = tour ? cup()[stage()] : null;
@@ -896,7 +902,7 @@ function castles(who: Device[] = [input.last]): void {
   ui.startHud(world);
   ui.siege(world, opt[record()]);
   audio.play('whistle2');
-  view.flyIn();
+  view.flyIn(behind());
   if (who.length > 1) ui.announce('Two players!', 'one sets, one hits', 'gold');
   else ui.announce('Sandcastles', 'gold flags are worth most', 'gold');
 }
@@ -1468,6 +1474,13 @@ function finish(): void {
     n > 1 ? `Wins: ${n}` : wild ? 'New outfit for every beast: Captain' : 'New outfit for every beast: Champion. The Wild Cup is open!',
   );
 }
+/** The Behind camera needs everybody holding a controller on the same side; people playing against each other share the side view. */
+function behind(): Behind {
+  if (!opt.behind && q.get('cam') !== 'behind') return 0;
+  const us = world.players.filter((p) => p.human >= 0);
+  if (us.some((p) => p.team !== us[0].team)) return 0;
+  return (us[0] ?? world.players[0]).side < 0 ? -1 : 1;
+}
 let setCall = true,
   held = true;
 const replaySkip = (): boolean => !held;
@@ -1563,7 +1576,7 @@ function advance(dt: number, draw = true): void {
   acc += sim;
   let n = 0;
   while (acc >= DT && n++ < 14) {
-    world.step(mode === 'match' ? devs.map((d) => input.read(d)) : []);
+    world.step(mode === 'match' ? devs.map((d) => input.read(d, behind())) : []);
     input.endFrame();
     acc -= DT;
     replay.record(world, world.events);
@@ -1573,6 +1586,7 @@ function advance(dt: number, draw = true): void {
   if (acc > 0.1) acc = 0;
   if (world.phase === 'over' && mode !== 'match' && mode !== 'results' && mode !== 'pause') world = demo();
   if (keepIn > 0 && (keepIn -= sim) <= 0 && mode === 'match') replay.keep(world, keepWhy, keepSp, 0.45);
+  view.behind = behind();
   if (!draw) {
     view.settle(world);
     if (world.phase === 'over') overAt = Math.max(overAt, 0.01);
