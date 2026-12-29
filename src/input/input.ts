@@ -2,11 +2,11 @@ import { type PInput, noInput } from '../sim/player.ts';
 
 export type Device = { kind: 'kb'; set: 0 | 1 } | { kind: 'pad'; index: number };
 export type Family = 'xbox' | 'ps' | 'switch' | 'kb1' | 'kb2';
-export type Action = 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special';
+export type Action = 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special' | 'callL' | 'callR';
 export type Nav = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'alt';
 
 type KeyMap = Record<'up' | 'down' | 'left' | 'right' | Action, string[]>;
-export const ACTIONS: Action[] = ['jump', 'hit', 'touch', 'set', 'dive', 'special'];
+export const ACTIONS: Action[] = ['jump', 'hit', 'touch', 'set', 'dive', 'special', 'callL', 'callR'];
 const KEYS: KeyMap[] = [
   {
     up: ['KeyW'],
@@ -19,6 +19,8 @@ const KEYS: KeyMap[] = [
     set: ['KeyL'],
     dive: ['ShiftLeft', 'KeyI'],
     special: ['KeyU', 'KeyE'],
+    callL: ['KeyQ'],
+    callR: ['KeyR'],
   },
   {
     up: ['ArrowUp'],
@@ -31,9 +33,11 @@ const KEYS: KeyMap[] = [
     set: ['Numpad3'],
     dive: ['Numpad5', 'ShiftRight'],
     special: ['Numpad4', 'NumpadEnter'],
+    callL: ['Numpad7'],
+    callR: ['Numpad9'],
   },
 ];
-const PAD: Record<Action, number[]> = { jump: [0], touch: [1], hit: [2], set: [3], dive: [5, 7], special: [6, 4] };
+const PAD: Record<Action, number[]> = { jump: [0], touch: [1], hit: [2], set: [3], dive: [5], special: [4], callL: [6], callR: [7] };
 /** The live bindings: defaults until the player changes them. */
 export const MAP = { pad: structuredClone(PAD), keys: structuredClone(KEYS) };
 export type Binds = typeof MAP;
@@ -41,7 +45,25 @@ export function resetBinds(): void {
   MAP.pad = structuredClone(PAD);
   MAP.keys = structuredClone(KEYS);
 }
+/** Buttons saved before there were calls: the triggers now call, and what was on them moves to a free button. */
+function addCalls(b: Binds): void {
+  const give = <T>(m: Record<string, T[]>, l: T, r: T, spare: T[]): void => {
+    if (m.callL && m.callR) return;
+    m.callL = [l];
+    m.callR = [r];
+    for (const a of ACTIONS.slice(0, 6)) {
+      const left = m[a].filter((c) => c !== l && c !== r),
+        free = spare.find((c) => !Object.values(m).some((v) => v.includes(c)));
+      m[a] = left.length || free === undefined ? left : [free];
+    }
+  };
+  give(b.pad, 6, 7, [4, 5, 10, 11]);
+  give(b.keys[0], 'KeyQ', 'KeyR', ['KeyF', 'KeyG', 'KeyH']);
+  give(b.keys[1], 'Numpad7', 'Numpad9', ['Numpad6', 'Numpad8', 'NumpadAdd']);
+}
 export function loadBinds(b: Binds | null | undefined): void {
+  const old = ACTIONS.slice(0, 6);
+  if (b?.pad && b.keys?.length === 2 && [b.pad, ...b.keys].every((m) => old.every((a) => Array.isArray(m[a]) && m[a].length))) addCalls(b);
   if (b?.pad && ACTIONS.every((a) => Array.isArray(b.pad[a]) && b.pad[a].length) && b.keys?.length === 2) {
     MAP.pad = b.pad;
     MAP.keys = b.keys;
@@ -269,6 +291,7 @@ export class Input {
       const k = Math.min(1, (l - DEAD) / (0.95 - DEAD)) / l;
       return [x * k, y * k];
     };
+    o.twin = true;
     [o.mx, o.mz] = stick(g.axes[0] ?? 0, g.axes[1] ?? 0);
     [o.ax, o.az] = stick(g.axes[2] ?? 0, g.axes[3] ?? 0);
     if (b(14)) o.mx = -1;

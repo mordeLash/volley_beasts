@@ -9,33 +9,36 @@
 
 | | Xbox | PlayStation | Keyboard 1 | Keyboard 2 |
 |---|---|---|---|---|
-| Move, aim | Left stick | Left stick | W A S D | Arrows |
+| Move | Left stick | Left stick | W A S D | Arrows |
+| Aim | Right stick | Right stick | W A S D | Arrows |
 | Jump, block | A | ✕ | Space | Num 0 |
 | Spike, jump serve | X | □ | J | Num 1 |
 | Pass, tip, dump | B | ○ | K | Num 2 |
 | Set, fake set | Y | △ | L | Num 3 |
 | Dive, roll shot | RB | R1 | Shift | Num 5 |
-| Special (hold) | LT | L2 | U or E | Num 4 |
+| Special (hold) | LB | L1 | U or E | Num 4 |
+| Blocking: send partner left / right (both: middle) | LT / RT | L2 / R2 | Q / R | Num 7 / Num 9 |
 | Pause | Menu | Options | Esc | Esc |
 
-The right stick also aims. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: take the ten short lessons in order, or pick one skill and practise it as long as you like. Set **Game speed** to Relaxed under Options if the ball comes at you too fast.
+On a controller the left stick only moves and the right stick only aims, so you can do both at once. An aim stays set for a moment after you let go of the stick, so your thumb can reach the button. The camera moves in as close as it can with everyone in the picture; choose **Wide** under Options to keep it still. Buttons can be changed under Controls. Up to four controllers can play at once, and if one drops out the match pauses until it is back. New here? Start with **Training**: take the ten short lessons in order, or pick one skill and practise it as long as you like. Set **Game speed** to Relaxed under Options if the ball comes at you too fast.
 
 ### On the sand
 - **Pass, set, spike.** Press just before the ball reaches you. The later the press, the better the touch. When a touch falls short, the game says why: a little early, a little late, or get closer.
 - **Overhand dig.** Caught too far forward, with a hard ball coming at your head? Hold pass and it goes up off your fists. It saves the point, but not neatly.
-- **Shape the set** with the stick: towards the net is low and quick, before the block is ready; away from it is high and off the net; up and down picks the spot along it.
+- **Shape the set** with your aim: towards the net is low and quick, before the block is ready; away from it is high and off the net; up and down picks the spot along it.
 - **Jump when the rings meet.** They show where and when to take off for a spike.
-- After you press a hit, the stick **aims** it: up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
+- The right stick **aims** (on a keyboard, the move keys once you have pressed a hit): up and down picks the side, left and right the depth. A short, sharp angle is slower than a deep one.
 - Three perfect touches in a row make a **Perfect play**: a harder spike.
 - From the eighth touch of a rally a **counter** appears and grows with every one.
 - Watch the beasts: they sit low in defence, hop as the other side hits, and hold their hands up at the net when they mean to block.
 - Close balls get a **line call** in slow motion, and after a match you can watch the **play of the match** and, with the special button, save it as a video. A **shot chart** shows where every point landed. Between points, press any hit button to show off; the special button does your beast's own celebration.
 
 ### In the air
-- **Spike**, **tip** over the hands (stick forward pokes it deep), or **roll** a looping shot behind the block.
+- **Spike**, **tip** over the hands (aim forward to poke it deep), or **roll** a looping shot behind the block.
 - **Dump** the second ball instead of setting it, or jump as if to hit and **fake-set** your partner.
 - **Mix it up.** Computer defenders remember where each hitter keeps putting the ball. After two or three to the same corner they will be standing there ("Saw that coming!"), sooner at higher levels.
-- **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. When your partner is the one blocking, they tell you which side they are taking: you cover the other. Part of **Timing assist** under Options.
+- **Listen to your partner.** As you go up to hit, a computer partner calls the open shot (Line, Angle, Cut, Tip, No block) with an arrow for the stick. When your partner is the one blocking, they tell you where to stand: **Go left**, **Go right** or **Stay middle**. Part of **Timing assist** under Options.
+- **Tell your partner.** When you are the one at the net, the left and right triggers send your partner left or right, and both together to the middle. Left and right are as you see them facing the net, and an arrow shows the way.
 - **Block** at the net: **hold** jump to bend your knees, and **let go** to jump. You can shuffle along the net while you wait. A quick tap jumps straight away. In the air the stick slides your hands, or pushes them over the tape. The ball really hits the palms: a square hit goes straight down, an edge can fly out for the hitter's point, and the fingertips give, so the ball can loop up behind the block for your partner to chase.
 
 - **Photo mode.** Pause at a good moment, choose Photo mode, walk the camera round it and save the picture.

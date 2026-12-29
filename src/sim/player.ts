@@ -5,28 +5,41 @@ import type { Plate, Capsule } from './ball.ts';
 
 export interface PInput {
   mx: number;
-  mz: number; // move / aim stick, screen directions
+  mz: number; // move stick, screen directions
   ax: number;
-  az: number; // optional second aim stick
+  az: number; // aim stick
+  /** Two sticks: one only moves, the other only aims. Without it (keyboards, the computer) the move stick aims too. */
+  twin: boolean;
   jump: boolean;
   hit: boolean;
   touch: boolean;
   set: boolean;
   dive: boolean;
   special: boolean;
+  /** At the net: send your partner left, right, or with both to the middle. */
+  callL: boolean;
+  callR: boolean;
 }
 export const noInput = (): PInput => ({
   mx: 0,
   mz: 0,
   ax: 0,
   az: 0,
+  twin: false,
   jump: false,
   hit: false,
   touch: false,
   set: false,
   dive: false,
   special: false,
+  callL: false,
+  callR: false,
 });
+
+/** How long an aim stays after the stick is let go: the same thumb has to reach the button. */
+const AIM_KEEP = 1.6;
+/** A stick springing back passes through every smaller aim; this long at a smaller one means it. */
+const AIM_EASE = 0.1;
 
 /** 'load' is a person winding up a block: knees bent for as long as the jump button is held. */
 export type PState = 'ground' | 'load' | 'crouch' | 'air' | 'land' | 'dive' | 'getup' | 'serve' | 'stun';
@@ -68,6 +81,8 @@ export class Player {
   cool = 0; // no ball contact while > 0
   inp: PInput = noInput();
   old: PInput = noInput();
+  /** The last aim of the second stick, how long ago it was let go, and how long it has been eased off. */
+  held = { x: 0, z: 0, age: 9, ease: 0 };
   serve: { kind: ServeKind; t: number; tc: number; x0: number; x1: number; jumped: boolean; done: boolean } | null = null;
   serveTries = 0;
   diveDir: V3 = v3(1, 0, 0);
@@ -92,14 +107,39 @@ export class Player {
   /** Pushing against a rival over the tape, and how hard (0..1). */
   joust = false;
   effort = 0;
-  pressed(k: 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special'): boolean {
+  pressed(k: 'jump' | 'hit' | 'touch' | 'set' | 'dive' | 'special' | 'callL' | 'callR'): boolean {
     return this.inp[k] && !this.old[k];
+  }
+  /** Remembers the aim stick for a moment after it is let go. */
+  trackAim(dt: number): void {
+    const { twin, ax, az } = this.inp,
+      h = this.held,
+      m = Math.hypot(ax, az);
+    if (!twin || m <= 0.3) {
+      h.age += dt;
+      h.ease = 0;
+      return;
+    }
+    const smaller = h.age < AIM_KEEP && m < Math.hypot(h.x, h.z) - 0.05;
+    h.ease = smaller ? h.ease + dt : 0;
+    h.age = 0;
+    if (!smaller || h.ease > AIM_EASE) {
+      h.x = ax;
+      h.z = az;
+    }
+  }
+  /** The aim stick is pushed, or was a moment ago. */
+  get aiming(): boolean {
+    return this.inp.twin && this.held.age < AIM_KEEP;
+  }
+  dropAim(): void {
+    this.held = { x: 0, z: 0, age: 9, ease: 0 };
   }
   aim(): { x: number; z: number } {
     const i = this.inp,
-      m = Math.hypot(i.ax, i.az);
-    let x = m > 0.3 ? i.ax : i.mx,
-      z = m > 0.3 ? i.az : i.mz;
+      from = this.aiming ? this.held : { x: 0, z: 0 };
+    let x = i.twin ? from.x : i.mx,
+      z = i.twin ? from.z : i.mz;
     const l = Math.hypot(x, z);
     if (l > 1) {
       x /= l;
@@ -113,6 +153,12 @@ export class Player {
       z = clamp(z * s, -1, 1);
     }
     return { x, z };
+  }
+  /** A block's hands follow whichever stick is pushed. */
+  hands(): { x: number; z: number } {
+    const i = this.inp,
+      second = i.twin && Math.hypot(i.ax, i.az) > 0.3;
+    return second ? { x: i.ax, z: i.az } : { x: i.mx, z: i.mz };
   }
   go(s: PState): void {
     this.state = s;

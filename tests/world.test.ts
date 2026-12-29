@@ -393,7 +393,7 @@ test('a computer partner calls the open shot in time, and only for a person with
         w.step(human ? [w.ai.think(w.players[0], 1 / 120)] : []);
         for (const e of w.events)
           if (e.t === 'call') {
-            if (e.shot.startsWith('my')) {
+            if (['left', 'right', 'middle'].includes(e.shot)) {
               mine++;
               continue;
             }
@@ -736,4 +736,89 @@ test('a person winds up a block while the button is down and jumps on letting go
   for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
   w.step([down]);
   assert.equal(p.state, 'crouch');
+});
+
+const crew = (over: object = {}): World =>
+  new World({
+    chars: [
+      ['capybara', 'platypus'],
+      ['panda', 'penguin'],
+    ],
+    humans: [0, -1, -1, -1],
+    seed: 5,
+    ...over,
+  });
+
+test('two sticks: the left one moves while the right one aims, on the sand and in the air', () => {
+  const run = (drill: 'pass' | 'spike', go: object, air: boolean): { p: World['players'][0]; z: number } => {
+    const w = crew({ drill }),
+      p = w.players[0];
+    for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+    const z = p.p.z;
+    if (air) for (let k = 0; k < 12; k++) w.step([{ ...noInput(), twin: true, jump: k < 2 }]);
+    else p.p.x = p.side * 9; // far from the ball: here the feet used to stop dead
+    for (let k = 0; k < 24; k++) w.step([{ ...noInput(), twin: true, touch: !air, ...go }]);
+    if (air) assert.equal(p.state, 'air');
+    return { p, z };
+  };
+  const ground = run('pass', { mz: 1, az: -1 }, false);
+  assert.equal(ground.p.intent, 'bump');
+  assert.ok(ground.p.p.z > ground.z + 0.4, 'moves with a hit pressed: ' + (ground.p.p.z - ground.z));
+  assert.equal(ground.p.aim().z, -1);
+  const up = run('spike', { mz: 1, az: -1 }, true),
+    down = run('spike', { mz: -1, az: -1 }, true);
+  assert.ok(up.p.p.z > down.p.p.z + 0.15, 'steers in the air: ' + (up.p.p.z - down.p.p.z));
+  assert.equal(up.p.aim().z, -1);
+  // The left stick alone never aims.
+  assert.deepEqual(run('spike', { mz: 1 }, true).p.aim(), { x: 0, z: 0 });
+});
+
+test('an aim outlives the stick springing back, but not for long', () => {
+  const p = crew().players[0],
+    hold = (az: number, s: number): number => {
+      for (let t = 0; t < s; t += 1 / 120) {
+        p.inp = { ...noInput(), twin: true, az };
+        p.trackAim(1 / 120);
+      }
+      return p.aim().z;
+    };
+  assert.equal(hold(1, 0.2), 1);
+  hold(0.7, 0.02);
+  hold(0.4, 0.02);
+  assert.equal(hold(0, 0.8), 1);
+  assert.equal(hold(0, 1), 0);
+  hold(1, 0.2);
+  assert.ok(Math.abs(hold(0.5, 0.2) - 0.5) < 1e-9, 'easing off on purpose counts');
+});
+
+test('the triggers send a computer partner left, right or, together, to the middle', () => {
+  for (const human of [0, 2])
+    for (const [l, r, shot] of [
+      [1, 0, 'left'],
+      [0, 1, 'right'],
+      [1, 1, 'middle'],
+    ] as const) {
+      const w = crew({ drill: 'block', humans: [0, 1, 2, 3].map((k) => (k === human ? 0 : -1)) }),
+        me = w.players[human],
+        mate = w.mate(me);
+      for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+      w.events.length = 0;
+      const calls: string[] = [],
+        z0 = mate.p.z;
+      // The second trigger comes down a moment after the first, as it does with real fingers.
+      for (let k = 0; k < 90; k++) {
+        w.step([{ ...noInput(), callL: !!l && k < 20, callR: !!r && k > (l ? 5 : 0) && k < 20 }]);
+        for (const e of w.events) if (e.t === 'call' && e.player === me.id) calls.push(e.shot);
+        w.events.length = 0;
+      }
+      assert.deepEqual(calls, [shot]);
+      // Left is your own left, facing the net.
+      const want = shot === 'middle' ? 0 : (shot === 'left' ? 1 : -1) * me.side * 2;
+      assert.ok(Math.abs(mate.p.z - want) < Math.max(0.3, Math.abs(z0 - want) * 0.5), `${human} ${shot}: ${z0} to ${mate.p.z}`);
+    }
+  // Not at the net, or with the ball on your own side, they do nothing.
+  const w = crew({ drill: 'pass' });
+  for (let k = 0; k < 2000 && w.phase !== 'rally'; k++) w.step([noInput()]);
+  for (let k = 0; k < 40; k++) w.step([{ ...noInput(), callL: true }]);
+  assert.ok(!w.events.some((e) => e.t === 'call'));
 });

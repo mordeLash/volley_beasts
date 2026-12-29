@@ -27,6 +27,28 @@ test('default buttons reach the game', () => {
   pad.axes[0] = 0.1;
   assert.equal(inp.read(dev).mx, 0);
   pad.axes[0] = 0;
+  press(6);
+  let i = inp.read(dev);
+  assert.deepEqual([i.callL, i.callR, i.special, i.dive, i.twin], [true, false, false, false, true]);
+  press(6, false);
+  press(7);
+  i = inp.read(dev);
+  assert.deepEqual([i.callL, i.callR, i.special, i.dive], [false, true, false, false]);
+  press(7, false);
+});
+test('buttons saved before there were calls keep working, and the triggers now call', () => {
+  const old = structuredClone(MAP) as unknown as { pad: Record<string, number[]>; keys: Record<string, string[]>[] };
+  for (const m of [old.pad, ...old.keys]) {
+    delete m.callL;
+    delete m.callR;
+  }
+  Object.assign(old.pad, { jump: [2], hit: [0], dive: [7], special: [6, 4] });
+  old.keys[0].hit = ['KeyQ'];
+  loadBinds(old as never);
+  assert.deepEqual([MAP.pad.callL, MAP.pad.callR, MAP.pad.jump, MAP.pad.hit], [[6], [7], [2], [0]]);
+  assert.deepEqual([MAP.pad.special, MAP.pad.dive], [[4], [5]]);
+  assert.deepEqual([MAP.keys[0].callL, MAP.keys[0].hit], [['KeyQ'], ['KeyF']]);
+  resetBinds();
 });
 test('rebinding swaps with the action that had the button, and ignores the press that opened it', () => {
   const inp = new Input();

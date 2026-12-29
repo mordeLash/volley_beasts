@@ -36,12 +36,17 @@ export type GameEvent =
   | { t: 'five'; p: V3 }
   | { t: 'emote'; player: number; kind: number }
   | { t: 'change' }
-  | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free' | 'myline' | 'myangle'; x: number; z: number }
+  | { t: 'call'; player: number; shot: 'line' | 'angle' | 'cut' | 'tip' | 'free' | 'left' | 'right' | 'middle'; x: number; z: number }
   | { t: 'whistle' | 'serveReady' | 'timeSlow' | 'drill' }
   | { t: 'crash'; p: V3; pts: number; size: number }
   | { t: 'wave'; n: number }
   | { t: 'siege'; score: number }
   | { t: 'set' | 'match'; team: 0 | 1 };
+
+/** Left, middle or right of your own court, facing the net. */
+export type Side = -1 | 0 | 1;
+/** Two buttons pressed this close together count as both. */
+const CALL_WAIT = 0.09;
 
 export interface MatchConfig {
   chars: [[CharId, CharId], [CharId, CharId]];
@@ -105,6 +110,12 @@ export class World {
   land: V3 = v3();
   landT = 0;
   private called = -1;
+  /** Where each team's blocker has sent the partner behind them, until the ball is theirs again. */
+  orders: [Side | null, Side | null] = [null, null];
+  /** Who a call has just sent somewhere, and where along the net they stood: the hitter, eyes on the ball, half misses the move. */
+  sent: [{ id: number; z: number } | null, { id: number; z: number } | null] = [null, null];
+  /** Per player: call buttons pressed a moment ago, waiting to see whether the other one follows. */
+  private saying: ({ l: boolean; r: boolean; t: number } | null)[] = [null, null, null, null];
   toPlay: 0 | 1 = 0;
   chaser: [number, number] = [0, 2];
   events: GameEvent[] = [];
@@ -215,6 +226,9 @@ export class World {
     this.crossed = false;
     this.chain = 0;
     this.fived = false;
+    this.orders = [null, null];
+    this.sent = [null, null];
+    this.saying = [null, null, null, null];
     const s = this.server();
     this.holder = s.id;
     s.serveTries = 0;
@@ -237,6 +251,7 @@ export class World {
       p.mood = 0;
       p.disarm();
       p.serve = null;
+      p.dropAim();
       if (p.state !== 'ground') p.go('ground');
       p.p.y = 0;
       p.v = v3();
@@ -262,6 +277,8 @@ export class World {
           : this.drill?.frozen(p, this.me())
             ? { ...noInput(), jump: !!this.drill.spar?.(this, p, this.me()) }
             : this.ai.think(p, dt);
+      p.trackAim(dt);
+      if (p.human >= 0) this.listen(p, dt);
     }
     if (this.phase === 'ready') this.readyStep(dt);
     for (const p of this.players) if (!p.joust) this.stepPlayer(p, dt);
@@ -428,18 +445,24 @@ export class World {
           tz = d > 0.05 ? ((z - p.p.z) / d) * q : 0;
         }
         if (p.intent && p.intent !== 'block') {
-          // Committed to a touch: the stick now aims, and the feet shuffle under the ball.
+          // Committed to a touch: the feet shuffle under the ball. A lone stick now aims; with a second one to do that,
+          // the first still moves: it steers the shuffle, and walks away if pulled away.
           const spot = this.meet(p);
-          tx = 0;
-          tz = 0;
+          if (!i.twin) tx = tz = 0;
           if (spot) {
             const dx = spot.x - p.p.x,
               dz = spot.z - p.p.z,
-              d = Math.hypot(dx, dz);
-            if (d > 0.03 && d < 2.2) {
+              d = Math.hypot(dx, dz),
+              leaving = d > 0.5 && tx * dx + tz * dz < -0.35 * sp * d;
+            if (d > 0.03 && d < 2.2 && !leaving) {
               const q = Math.min(sp * 0.72, d * 11);
-              tx = (dx / d) * q;
-              tz = (dz / d) * q;
+              tx = tx * 0.5 + (dx / d) * q;
+              tz = tz * 0.5 + (dz / d) * q;
+              const v = Math.hypot(tx, tz);
+              if (v > sp) {
+                tx *= sp / v;
+                tz *= sp / v;
+              }
             }
           }
         }
@@ -523,7 +546,7 @@ export class World {
         p.v.y -= PG * dt;
         const sp1 = i.special && p.hype >= 100;
         if (p.intent === 'block') {
-          const a = p.aim();
+          const a = p.hands();
           p.lean += (a.z - p.lean) * damp(14, dt);
           p.push += (clamp(a.x * -p.side, 0, 1) - p.push) * damp(10, dt);
           p.v.z += (a.z * 1.3 - p.v.z) * damp(3, dt);
@@ -535,6 +558,7 @@ export class World {
           p.v.x += clamp(dx * 9, -7, 7) * dt;
           p.v.z += clamp(dz * 9, -7, 7) * dt;
         }
+        if (i.twin && p.intent !== 'block') this.steer(p, dt);
         p.turn(toNet, dt, 10);
         const kind: Intent | null = p.pressed('hit')
           ? 'spike'
@@ -608,6 +632,20 @@ export class World {
     }
     if (nx > 12) p.p.x = p.side * 12;
     p.p.z = clamp(p.p.z, -6.4, 6.2);
+  }
+  /** The move stick in mid-air: a gentle push, firmer towards the ball than away from it. */
+  private steer(p: Player, dt: number): void {
+    const { mx, mz } = p.inp,
+      m = Math.hypot(mx, mz);
+    if (m < 0.1) return;
+    const x = mx / m,
+      z = mz / m,
+      to = x * (this.ball.p.x + p.side * 0.28 - p.p.x) + z * (this.ball.p.z - p.p.z),
+      room = 2.4 - (p.v.x * x + p.v.z * z);
+    if (room <= 0) return;
+    const dv = Math.min(room, Math.min(1, m) * (to > 0.1 ? 10 : 4) * dt);
+    p.v.x += x * dv;
+    p.v.z += z * dv;
   }
   private near(p: Player, r: number): boolean {
     return distXZ(p.p, this.ball.p) < r;
@@ -759,6 +797,37 @@ export class World {
     else this.contact(p, k, 1 - Math.sqrt(Math.min(1, Math.min(c, was))));
   }
 
+  /** Whether this player is up at the net while the other side has the ball, and so directs the partner behind. */
+  directs(p: Player): boolean {
+    return (this.phase === 'rally' || this.phase === 'serve') && this.toPlay !== p.team && Math.abs(p.p.x) < 2.8 && !p.joust;
+  }
+  /** The call buttons: left, right, or both for the middle. */
+  private listen(p: Player, dt: number): void {
+    const i = p.inp;
+    let s = this.saying[p.id];
+    if ((p.pressed('callL') || p.pressed('callR')) && this.directs(p)) s = this.saying[p.id] ??= { l: false, r: false, t: 0 };
+    if (!s) return;
+    s.l ||= i.callL;
+    s.r ||= i.callR;
+    s.t += dt;
+    if (!(s.l && s.r) && s.t < CALL_WAIT) return;
+    this.saying[p.id] = null;
+    if (!this.directs(p)) return;
+    const to: Side = s.l && s.r ? 0 : s.l ? -1 : 1;
+    this.orders[p.team] = to;
+    if (this.mate(p).human < 0) this.ai.blocker[p.team] = p.id;
+    this.say(p, to);
+  }
+  private say(p: Player, to: Side): void {
+    const m = this.mate(p);
+    this.sent[p.team] ??= { id: m.id, z: m.p.z };
+    this.emit({ t: 'call', player: p.id, shot: to ? (to < 0 ? 'left' : 'right') : 'middle', x: 0, z: this.sideZ(p.team, to) });
+  }
+  /** Which way along the net that is on the court: -1, 0 or 1. */
+  sideZ(team: 0 | 1, to: Side): number {
+    return to ? -to * this.players[team * 2].side : 0;
+  }
+
   /** Just before a person goes up to hit, the computer partner who set them calls the open shot, as beach players do. */
   private shout(): void {
     if (
@@ -769,7 +838,7 @@ export class World {
       this.lastPlayer < 0
     )
       return;
-    // The other way round: a computer blocker tells the person behind which side the block takes.
+    // The other way round: a computer blocker tells the person behind where to stand.
     const d = (1 - this.toPlay) as 0 | 1,
       bl = this.players[this.ai.blocker[d]];
     if (bl.human < 0 && this.mate(bl).human >= 0) {
@@ -777,14 +846,9 @@ export class World {
         g = this.ai.when(f, spikeY(f.c));
       if (!g || g.t > 1.05 || Math.abs(g.p.x) > 3) return;
       this.called = this.contactId;
-      if (Math.abs(bl.p.x) < 2.2 && this.ai.goesUp(bl, g.t))
-        this.emit({
-          t: 'call',
-          player: bl.id,
-          shot: this.ai.signal() ? 'myangle' : 'myline',
-          x: 0,
-          z: Math.sign(g.p.z || 1) * (this.ai.signal() ? -1 : 1),
-        });
+      // The side the block leaves open, or the middle when there is no block or it stands in the middle itself.
+      const open = Math.abs(bl.p.x) < 2.2 && this.ai.goesUp(bl, g.t) ? this.ai.open(d, g.p.z) : 0;
+      this.say(bl, (open * -bl.side || 0) as Side);
       return;
     }
     const m = this.players[this.lastPlayer],
@@ -927,6 +991,8 @@ export class World {
   }
 
   private registerTouch(p: Player, kind: Intent | 'serve', block = false): void {
+    p.dropAim();
+    if (!block && kind !== 'serve') this.orders[p.team] = this.sent[p.team] = null;
     if (this.lastTeam !== p.team) {
       this.touches = 0;
     }
@@ -1563,6 +1629,8 @@ export class World {
     to.human = from.human;
     from.human = -1;
     to.inp = { ...from.inp };
+    to.held = { ...from.held };
+    from.dropAim();
     from.inp = noInput();
     from.disarm();
     if (from.state === 'load') from.go('ground');

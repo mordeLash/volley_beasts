@@ -10,16 +10,19 @@ import type { View } from '../render/view.ts';
 import { SLOT_COLORS } from '../render/view.ts';
 import type { Round } from '../tour.ts';
 
-const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | 'alt', string>> = {
+const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'aim' | 'ok' | 'back' | 'alt', string>> = {
   xbox: {
     jump: 'A|a',
     touch: 'B|b',
     hit: 'X|x',
     set: 'Y|y',
     dive: 'RB',
-    special: 'LT',
+    special: 'LB',
+    callL: 'LT',
+    callR: 'RT',
     start: '☰',
-    move: 'L',
+    move: 'LS',
+    aim: 'RS',
     ok: 'A|a',
     back: 'B|b',
     alt: 'Y|y',
@@ -30,9 +33,12 @@ const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | '
     hit: '□|b',
     set: '△|a',
     dive: 'R1',
-    special: 'L2',
+    special: 'L1',
+    callL: 'L2',
+    callR: 'R2',
     start: 'OPT',
-    move: 'L',
+    move: 'LS',
+    aim: 'RS',
     ok: '✕|x',
     back: '○|b',
     alt: '△|a',
@@ -43,9 +49,12 @@ const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | '
     hit: 'Y|y',
     set: 'X|x',
     dive: 'R',
-    special: 'ZL',
+    special: 'L',
+    callL: 'ZL',
+    callR: 'ZR',
     start: '+',
-    move: 'L',
+    move: 'LS',
+    aim: 'RS',
     ok: 'B|b',
     back: 'A|a',
     alt: 'X|x',
@@ -57,8 +66,11 @@ const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | '
     set: 'L|key',
     dive: 'Shift|key',
     special: 'E|key',
+    callL: 'Q|key',
+    callR: 'R|key',
     start: 'Esc|key',
     move: 'WASD|key',
+    aim: 'WASD|key',
     ok: 'Enter|key',
     back: 'K|key',
     alt: 'L|key',
@@ -70,8 +82,11 @@ const GLYPH: Record<Family, Record<Action | 'start' | 'move' | 'ok' | 'back' | '
     set: 'Num 3|key',
     dive: 'Num 5|key',
     special: 'Num 4|key',
+    callL: 'Num 7|key',
+    callR: 'Num 9|key',
     start: 'Esc|key',
     move: 'Arrows|key',
+    aim: 'Arrows|key',
     ok: 'Num 0|key',
     back: 'Num 2|key',
     alt: 'Num 3|key',
@@ -126,8 +141,9 @@ const CALLS = {
   cut: 'Cut!',
   tip: 'Tip!',
   free: 'No block!',
-  myline: 'I take the line!',
-  myangle: 'I take the angle!',
+  left: 'Go left!',
+  right: 'Go right!',
+  middle: 'Stay middle!',
 };
 /** Metres a second, as people say it. */
 export const kmh = (v: number): string => `${Math.round(v * 3.6)} km/h`;
@@ -299,7 +315,7 @@ export class UI {
   lesson(w: World, dev: Device, solo = false): void {
     const f = this.input.family(dev),
       g = (a: Action): string => glyph(f, a),
-      st = glyph(f, 'move'),
+      st = glyph(f, 'aim'),
       id = w.cfg.drill!,
       sp = (n: number): string =>
         '<span class="pips" style="font-size:1.3em">' +
@@ -315,7 +331,7 @@ export class UI {
       dump: `Nobody expects it: send the second touch straight over. Jump with ${g('jump')} when the ring turns green, then ${g('touch')} at the top.`,
       fake: `Jump as if to spike the second touch, then ${g('set')} in the air. In a match the blocker jumps with you, and your partner has a clear net.`,
       serve: `Toss with ${g('hit')} jump serve, ${g('set')} jump float, ${g('jump')} float or ${g('touch')} underhand. Press again as the ball reaches your hand. ${st} aims.`,
-      block: `Line up with the hitter and <strong>hold</strong> ${g('jump')} to bend your knees. <strong>Let go</strong> to jump, just after they do. In the air ${st} slides your hands; push towards the net to reach over it.`,
+      block: `Line up with the hitter and <strong>hold</strong> ${g('jump')} to bend your knees. <strong>Let go</strong> to jump, just after they do. In the air ${st} slides your hands; push towards the net to reach over it. ${g('callL')} ${g('callR')} send your partner left or right, both together to the middle.`,
       joust: `The set is right on the net and a rival jumps with you. Jump, ${g('hit')} into their hands, then hammer any hit button to shove the ball down on their side.`,
       castles: '',
       dive: `Too far to run? Press ${g('dive')} and dive for it. Pip slides the furthest.`,
@@ -365,6 +381,8 @@ export class UI {
         set: 'Set and fake set',
         dive: 'Dive and roll shot',
         special: 'Special (hold)',
+        callL: 'Blocking: partner left',
+        callR: 'Blocking: partner right',
       };
     this.menu(
       'dim',
@@ -395,11 +413,12 @@ export class UI {
   controls(back: () => void, change?: () => void): void {
     const f = this.fam(),
       g = (a: Action): string => glyph(f, a),
+      kb = f === 'kb1' || f === 'kb2',
       r = (k: string, t: string): string => `<span>${k}</span><span>${t}</span>`;
     this.menu(
       'dim',
-      `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), 'Move. After you press a hit, the stick aims it')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Push to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. To block, hold it at the net and let go')}${r(g('dive'), 'Dive')}
-    <h3>In the air</h3>${r(g('hit'), 'Spike. Stick picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r('Joust', 'Both on the ball at the net: hammer any hit button')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
+      `<div class="h big">Controls</div><div class="panel"><div class="ctl"><h3>On the sand</h3>${r(glyph(f, 'move'), kb ? 'Move. After you press a hit, these aim it' : 'Move, also while you hit')}${kb ? '' : r(glyph(f, 'aim'), 'Aim. It stays set while you reach for the button')}${r(g('touch'), 'Pass or dig')}${r(g('set'), 'Set. Aim to the net for a quick one')}${r(g('hit'), 'Send it over the net')}${r(g('jump'), 'Jump. To block, hold it at the net and let go')}${r(g('dive'), 'Dive')}
+    <h3>In the air</h3>${r(g('hit'), 'Spike. Your aim picks the corner')}${r(g('touch'), 'Tip, or dump on the second touch')}${r(g('dive'), 'Roll shot over the block')}${r(g('set'), 'Fake the spike and set')}${r('Block + stick', 'Move your hands, or press over the net')}${r(g('callL') + ' ' + g('callR'), 'Blocking: send your partner left or right, both for middle')}${r('Joust', 'Both on the ball at the net: hammer any hit button')}${r(`Hold ${g('special')}`, 'Special move when the hype bar is full')}
     <h3>Serving</h3>${r(g('hit'), 'Jump serve: fast topspin')}${r(g('set'), 'Jump float: wobbles')}${r(g('jump'), 'Standing float')}${r(g('touch'), 'Underhand sky ball')}<span style="grid-column:1/-1">Press once to toss, then again as the ball meets your hand.</span></div></div>`,
       [...(change ? [{ label: 'Change buttons', act: change }] : []), { label: 'Back', act: back }],
     );
@@ -665,6 +684,7 @@ export class UI {
     if (k + f === this.hintKey) return;
     this.hintKey = k + f;
     const g = (a: Action, t: string): string => `<span>${glyph(f, a)} ${t}</span>`;
+    const partner = `<span>${glyph(f, 'callL')} ${glyph(f, 'callR')} Partner left, right, both: middle</span>`;
     const T: Record<string, string> = {
       serve: g('hit', 'Jump serve') + g('set', 'Jump float') + g('jump', 'Float') + g('touch', 'Underhand'),
       swing: g('hit', 'Hit it at the top!'),
@@ -672,10 +692,10 @@ export class UI {
       set: g('set', 'Set') + g('jump', 'Jump, then dump or fake'),
       att: g('jump', 'Jump when the rings meet'),
       air: g('hit', 'Spike') + g('touch', 'Tip') + g('dive', 'Roll shot') + g('set', 'Fake set'),
-      load: g('jump', 'Let go to jump!'),
-      def: g('jump', 'Hold, let go to block') + g('dive', 'Dive'),
+      load: g('jump', 'Let go to jump!') + partner,
+      def: g('jump', 'Hold, let go to block') + g('dive', 'Dive') + partner,
       joust: g('hit', 'Hammer it!'),
-      blk: '<span>Stick moves your hands</span>',
+      blk: '<span>Stick moves your hands</span>' + partner,
       wait: '<span>Get ready to attack</span>',
     };
     h.innerHTML = T[k] ?? '';
@@ -808,7 +828,9 @@ export class UI {
         view,
         { x: p.p.x, y: p.p.y + p.c.height + 0.5, z: p.p.z },
         CALLS[e.shot] +
-          ` <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`,
+          (e.shot === 'middle'
+            ? ''
+            : ` <i style="transform:rotate(${Math.round(Math.atan2(e.z, e.x) * 57.3)}deg)"><svg viewBox="0 0 24 24"><path d="M2.5 8.6h9V2.8L22 12l-10.500 9.200v-5.800h-9z"/></svg></i>`),
         'call',
       );
     } else if (e.t === 'block') this.pop(view, e.p, e.edge > 0.25 ? 'Off the edge!' : 'Block!', 'good');

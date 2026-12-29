@@ -117,6 +117,11 @@ export class AI {
     const k = Math.sin(this.w.contactId * 12.9898 + this.w.players[0].c.height * 7) * 43758.5453;
     return k - Math.floor(k) < 0.4;
   }
+  /** Which side of the court (the sign of z) the block leaves to the defender; 0 when the hitter is central and it could be either. */
+  open(team: 0 | 1, z: number): number {
+    if (Math.abs(z) < 0.6 && this.w.players[team * 2].human + this.w.players[team * 2 + 1].human > -2) return 0;
+    return Math.sign(z || 1) * (this.signal() ? 1 : -1);
+  }
   private trust(h: Player, L: Level): number {
     return this.sure(h) * (0.1 + 0.86 * Math.sqrt(L.iq));
   }
@@ -206,7 +211,7 @@ export class AI {
       [a, b],
       [b, a],
     ])
-      if (h.human >= 0 && m.human < 0) this.blocker[t] = Math.abs(h.p.x) < 2.4 ? h.id : m.id;
+      if (h.human >= 0 && m.human < 0) this.blocker[t] = Math.abs(h.p.x) < (w.orders[t] === null ? 2.4 : 3) ? h.id : m.id;
   }
   private go(p: Player, i: PInput, x: number, z: number, sharp = 0.4): number {
     const dx = x - p.p.x,
@@ -438,7 +443,9 @@ export class AI {
         open = 9;
       for (const q of foes) {
         const reach = q.p.y > 0.1 || q.state === 'crouch' ? 2 : 0;
-        open = Math.min(open, Math.hypot(tx - q.p.x, tz - q.p.z) + reach);
+        const from = w.sent[q.team],
+          qz = from?.id === q.id ? lerp(from.z, q.p.z, 0.5 * L.iq) : q.p.z;
+        open = Math.min(open, Math.hypot(tx - q.p.x, tz - qz) + reach);
         // Would the ball run straight into this player's hands?
         if (Math.abs(q.p.x) < 1.4) {
           const k = Math.abs(ball.x) / (Math.abs(ball.x) + depth),
@@ -534,7 +541,7 @@ export class AI {
         return;
       }
       let z = q ? q.p.z * 0.93 + (b.r2 - 0.5) * (0.9 - 0.7 * L.iq) : clamp(w.ball.p.z * 0.4, -1.6, 1.6);
-      if (q && this.signal()) z -= Math.sign(q.p.z || 1) * 0.45;
+      if (q && this.signal() && this.open(p.team, q.p.z)) z -= Math.sign(q.p.z || 1) * 0.45;
       if (q) {
         const m = this.habits[h.id],
           x = Math.abs(q.p.x);
@@ -549,7 +556,13 @@ export class AI {
       return;
     }
     const blk = w.players[this.blocker[p.team]],
-      up = Math.abs(blk.p.x) < 1.8 && !serving;
+      up = Math.abs(blk.p.x) < 1.8 && !serving,
+      order = w.orders[p.team];
+    // The person at the net has said where to stand: go there, and stay there.
+    if (order !== null && blk.human >= 0) {
+      this.go(p, i, s * 4.9, w.sideZ(p.team, order) * 2);
+      return;
+    }
     if (up) {
       // One up, one back: stand in the lane the block leaves open.
       const z = q

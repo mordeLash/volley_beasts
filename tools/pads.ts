@@ -94,7 +94,7 @@ const ph = (): Promise<any> => run('({...__cap.view.ph})'),
   const slid = Math.hypot(a.x - b.x, a.z - b.z) > 0.8;
   [a, b] = await hold('__pads[1].buttons[5]={pressed:true,value:1}', '__pads[1].buttons[5]={pressed:false,value:0}');
   const near = b.dist < a.dist * 0.75;
-  [a, b] = await hold('__pads[1].buttons[6]={pressed:true,value:1}', '__pads[1].buttons[6]={pressed:false,value:0}');
+  [a, b] = await hold('__pads[1].buttons[4]={pressed:true,value:1}', '__pads[1].buttons[4]={pressed:false,value:0}');
   ok('sticks turn, tilt and slide, shoulder buttons zoom', turned && up && slid && near && b.dist > a.dist * 1.3);
 }
 await shot('photo');
@@ -138,11 +138,11 @@ await adv(0.4);
   await btn(0, 1);
   await adv(0.3);
   ok('a second controller joins Sandcastles', (await run('__cap.world.players.filter(p=>p.human>=0).length')) === 2);
-  await run(`(()=>{const c=__cap,map={jump:0,touch:1,hit:2,set:3,dive:5,special:6};
+  await run(`(()=>{const c=__cap,map={jump:0,touch:1,hit:2,set:3,dive:5,special:4};
     for(let f=0;f<9000&&c.mode==='match';f++){
       for(const d of [0,1]){
         const q=c.world.players.find(x=>x.human===d),i=c.world.ai.think(q,1/60),g=__pads[d];
-        g.axes=[i.mx,i.mz,i.ax,i.az];
+        g.axes=[i.mx,i.mz,i.mx,i.mz];
         for(const k in map)g.buttons[map[k]]={pressed:!!i[k],value:+!!i[k]};
       }
       c.advance(1/60);

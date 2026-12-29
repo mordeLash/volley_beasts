@@ -2,6 +2,15 @@
 
 Every version is playable: open `versions/<version>/index.html`.
 
+## v5.3: Two sticks, clear calls
+_2026-12-29 19:15_
+
+- Controller: the left stick moves and the right stick aims, so you can aim a spike and still reach the ball
+- A blocking partner now says only Go left, Go right or Stay middle, with an arrow
+- When you block, tell your partner where to go with the left or right trigger, or both for the middle (Q and R on the keyboard)
+- Special is now on the left bumper and dive on the right bumper
+- Computer hitters no longer always see through a called move, so following the call pays off
+
 ## v5.2: Three new songs
 _2026-12-25 10:21_
 

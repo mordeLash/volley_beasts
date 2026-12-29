@@ -535,7 +535,9 @@ export class View {
           }
         }
       }
-      if ((h.state === 'air' && h.intent !== 'block' && w.canTouch(h)) || h.state === 'serve') {
+      // With a second stick the aim can be set before jumping, so it shows from then on.
+      const early = h.aiming && rally && w.lastTeam === h.team && w.touches === 2 && h.state !== 'air';
+      if ((h.state === 'air' && h.intent !== 'block' && w.canTouch(h)) || h.state === 'serve' || early) {
         const q = w.aimPoint(h);
         aim = true;
         this.aim.position.set(q.x, 0.035, q.z);
